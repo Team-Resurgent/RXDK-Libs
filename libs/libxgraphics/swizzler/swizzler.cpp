@@ -1028,6 +1028,18 @@ __forceinline VOID XGInternalUnswizzle2x1(XGINTERNALSWIZZLE* ps)
 // texture and will swizzle the whole thing.  This routine will run
 // considerably faster in that case.
 //
+// Fixed in RXDK:
+//  - The SSE/MMX block loops of XGSwizzleRect and XGUnswizzleRect stepped
+//    through the linear buffer by Width * BytesPerPixel instead of Pitch. Rows
+//    inside each 8x4 / 8x8 / 16x4 block came from (or went to) the wrong
+//    buffer rows whenever Pitch != Width * BytesPerPixel, i.e. for almost
+//    every sub-rectangle; the step between block rows already used Pitch.
+//    Whole-level swizzles were unaffected (Pitch == Width * BytesPerPixel).
+//  - Levels with Width <= 2 or Height <= 1 were memcpy'd whole, ignoring
+//    pRect, pPoint and Pitch; they now copy just the rectangle, row by row.
+//  - XGSwizzleBox / XGUnswizzleBox added pBox->Left / pPoint->u to the linear
+//    pointer as bytes instead of texels (wrong for 2 and 4 bytes per pixel).
+//
 extern "C"
 VOID WINAPI XGSwizzleRect(
     LPCVOID pSource,      // The buffer that contains the source rectangle
@@ -1092,17 +1104,32 @@ VOID WINAPI XGSwizzleRect(
         }
     }
 
-	//tiny textures
-	if (Width <= 2 || Height <= 1) 
-	{		
-		memcpy(pDest, pSource, Width * Height * BytesPerPixel);
+	//tiny textures: with Width <= 2 or Height <= 1 the swizzled layout is the
+	//linear one (index = x + y * Width), so copy rows, honouring the rectangle,
+	//point and pitch. (The XDK memcpy'd the whole level here even for a
+	//sub-rectangle.)
+	if (Width <= 2 || Height <= 1)
+	{
+		if (!pRect && !pPoint && Pitch == 0) {
+			memcpy(pDest, pSource, Width * Height * BytesPerPixel);
+			return;
+		}
+		DWORD SLeft = pRect ? pRect->left : 0, STop = pRect ? pRect->top : 0;
+		DWORD RWidth = pRect ? pRect->right - pRect->left : Width;
+		DWORD RHeight = pRect ? pRect->bottom - pRect->top : Height;
+		DWORD DLeft = pPoint ? pPoint->x : 0, DTop = pPoint ? pPoint->y : 0;
+		DWORD SrcPitch = Pitch ? Pitch : Width * BytesPerPixel;
+		for (DWORD y = 0; y < RHeight; y++)
+			memcpy((BYTE*)pDest + ((DTop + y) * Width + DLeft) * BytesPerPixel,
+			       (const BYTE*)pSource + (STop + y) * SrcPitch + SLeft * BytesPerPixel,
+			       RWidth * BytesPerPixel);
 		return;
-	} 
+	}
 
 	//full-texture swizzles
 	if (!pRect && !pPoint && Pitch == 0)
 	{
-		if (BytesPerPixel == 4) 
+		if (BytesPerPixel == 4)
 		{
 			if(Width >= MinBlockWidth[2] && Height >= MinBlockHeight[2]) {
 				//32-bit swizzler does 8x4 blocks
@@ -1285,8 +1312,7 @@ VOID WINAPI XGSwizzleRect(
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
-			shl edx, 2 //size of each destination row
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width * 4)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -1374,8 +1400,7 @@ Start32:
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
-			shl edx, 1 //size of each destination row
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width * 2)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -1461,7 +1486,7 @@ Start16:
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -1612,17 +1637,30 @@ VOID WINAPI XGUnswizzleRect(
         }
     }
 
-	//tiny textures
-	if (Width <= 2 || Height <= 1) 
-	{		
-		memcpy(pDest, pSource, Width * Height * BytesPerPixel);
+	//tiny textures: the swizzled layout is the linear one; copy rows,
+	//honouring the rectangle, point and pitch (see XGSwizzleRect).
+	if (Width <= 2 || Height <= 1)
+	{
+		if (!pRect && !pPoint && Pitch == 0) {
+			memcpy(pDest, pSource, Width * Height * BytesPerPixel);
+			return;
+		}
+		DWORD SLeft = pRect ? pRect->left : 0, STop = pRect ? pRect->top : 0;
+		DWORD RWidth = pRect ? pRect->right - pRect->left : Width;
+		DWORD RHeight = pRect ? pRect->bottom - pRect->top : Height;
+		DWORD DLeft = pPoint ? pPoint->x : 0, DTop = pPoint ? pPoint->y : 0;
+		DWORD DstPitch = Pitch ? Pitch : Width * BytesPerPixel;
+		for (DWORD y = 0; y < RHeight; y++)
+			memcpy((BYTE*)pDest + (DTop + y) * DstPitch + DLeft * BytesPerPixel,
+			       (const BYTE*)pSource + ((STop + y) * Width + SLeft) * BytesPerPixel,
+			       RWidth * BytesPerPixel);
 		return;
-	} 
+	}
 
 	//full-texture swizzles
 	if (!pRect && !pPoint && Pitch == 0)
 	{
-		if (BytesPerPixel == 4) 
+		if (BytesPerPixel == 4)
 		{
 			if(Width >= MinBlockWidth[2] && Height >= MinBlockHeight[2]) {
 				//32-bit unswizzler does 8x4 blocks
@@ -1807,8 +1845,7 @@ VOID WINAPI XGUnswizzleRect(
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
-			shl edx, 2 //size of each destination row
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width * 4)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -1895,8 +1932,7 @@ Start32:
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
-			shl edx, 1 //size of each destination row
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width * 2)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -1979,7 +2015,7 @@ Start16:
 		_asm {
 			mov esi, [s.pSource]
 			mov edi, [s.pDest]
-			mov edx, [s.Width]
+			mov edx, [s.Pitch] //row pitch of the linear buffer (not Width)
 			mov ebx, [StartU]
 			mov ecx, [StartV]
 
@@ -2115,7 +2151,8 @@ VOID WINAPI XGSwizzleBox(
             DXGRIP("XGSwizzleBox - either all of pBox, pPoint, RowPitch and SlicePitch can be zero or none.");
         }
 
-        pSource = (void *)((BYTE *)pSource + pBox->Left + pBox->Top * RowPitch + pBox->Front * SlicePitch);
+        // Left is in texels (the XDK added it as bytes).
+        pSource = (void *)((BYTE *)pSource + pBox->Left * BytesPerPixel + pBox->Top * RowPitch + pBox->Front * SlicePitch);
 
         RWidth = pBox->Right - pBox->Left;
         RHeight = pBox->Bottom - pBox->Top;
@@ -2301,7 +2338,8 @@ VOID WINAPI XGUnswizzleBox(
             DXGRIP("XGSwizzleBox - either all of pBox, pPoint, RowPitch and SlicePitch can be zero or none.");
         }
 
-        pDest = (void *)((BYTE *)pDest + pPoint->u + pPoint->v * RowPitch + pPoint->w * SlicePitch);
+        // u is in texels (the XDK added it as bytes).
+        pDest = (void *)((BYTE *)pDest + pPoint->u * BytesPerPixel + pPoint->v * RowPitch + pPoint->w * SlicePitch);
 
         RWidth = pBox->Right - pBox->Left;
         RHeight = pBox->Bottom - pBox->Top;
@@ -2313,9 +2351,9 @@ VOID WINAPI XGUnswizzleBox(
 
         if (DBG_CHECK(TRUE))
         {
-            if (pPoint->u + RWidth > Width
-                || pPoint->v + RHeight > Height
-                || pPoint->w + RDepth > Depth)
+            if (pBox->Left + RWidth > Width
+                || pBox->Top + RHeight > Height
+                || pBox->Front + RDepth > Depth)
             {
                 DXGRIP("XGUnswizzleBox - The swizzled rectangle must fit completely inside of the source texture, this routine does no clipping.");
             }

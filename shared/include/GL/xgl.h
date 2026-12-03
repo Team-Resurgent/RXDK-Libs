@@ -1,0 +1,117 @@
+/*
+ * GL/xgl.h -- context setup for RXDK libgl (the Xbox stand-in for WGL/GLX).
+ *
+ * Typical use:
+ *
+ *     #include <GL/gl.h>
+ *     #include <GL/xgl.h>
+ *
+ *     xglInit(NULL);               // 640x480, 32-bit colour, 24-bit depth + 8 stencil, vsync
+ *     for (;;) {
+ *         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+ *         ... draw ...
+ *         xglSwapBuffers();
+ *     }
+ *
+ * libgl drives the Xbox Direct3D 8 device. A title that also draws with D3D
+ * directly can create the device itself and call xglInitWithDevice(), and must
+ * call xglInvalidateState() after its own D3D calls so libgl re-sends its state.
+ *
+ * Link: libgl.lib + libd3d8.lib + libxgraphics.lib (+ the usual xapi/libc set).
+ *
+ * Part of RXDK-Libs, GPLv3 (see LICENSE.md).
+ */
+#ifndef __xgl_h_
+#define __xgl_h_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct XGLConfig {
+    /* Back buffer size. 0 (or a NULL config) = the mode the console's video
+     * settings ask for: 1280x720 when 720p is enabled on the HDTV pack,
+     * 720x480 progressive for 480p, 720x480 when widescreen is on, else
+     * 640x480. Read the result with xglGetDrawableSize. */
+    unsigned int width;
+    unsigned int height;
+    unsigned int colorBits;       /* 32 (default) or 16 */
+    unsigned int depthBits;       /* 24 (default), 16, or XGL_NO_DEPTH */
+    unsigned int stencilBits;     /* 8 (default, needs 24-bit depth) or XGL_NO_STENCIL */
+    unsigned int swapInterval;    /* 1 = wait for vblank (default); XGL_SWAP_IMMEDIATE = don't wait */
+    unsigned int flags;           /* XGL_FLAG_* */
+} XGLConfig;
+
+#define XGL_NO_DEPTH          0xFFFFFFFFu
+#define XGL_NO_STENCIL        0xFFFFFFFFu
+#define XGL_SWAP_IMMEDIATE    0xFFFFFFFFu
+
+/* Ask for 16-bit storage for textures whose internal format is a plain
+ * GL_RGB / GL_RGBA / 3 / 4 (sized formats like GL_RGBA8 still get 32 bits).
+ * Halves texture memory on a 64 MB console. */
+#define XGL_FLAG_PREFER_16BIT_TEXTURES  0x00000001u
+
+/* With an automatic size, never pick 720p (stay at 480 lines) to save the
+ * ~3 MB of extra frame buffer memory. */
+#define XGL_FLAG_SD_ONLY                0x00000002u
+
+/* A multisampled (antialiased) back buffer, 2 or 4 samples a pixel
+ * (GL_SAMPLE_BUFFERS 1, GL_SAMPLES 2/4; GL_MULTISAMPLE turns it on and off).
+ * The back buffer is 2x (4x) the size in memory. */
+#define XGL_FLAG_MULTISAMPLE_2          0x00000004u
+#define XGL_FLAG_MULTISAMPLE_4          0x00000008u
+
+/* A 32-bit back buffer without alpha (X8R8G8B8, GL_ALPHA_BITS 0): GL's RGB
+ * visual, where destination alpha reads as 1. */
+#define XGL_FLAG_NO_ALPHA               0x00000010u
+
+/* Light spotlights on the GPU even when its spot falloff cannot match GL's
+ * cos^exponent (up to about 2% off for exponents above ~3). By default such
+ * spotlights are lit on the processor, exactly, which is slower. */
+#define XGL_FLAG_HARDWARE_SPOTLIGHTS    0x00000020u
+
+/* Clip by user clip planes per fragment on the GPU (in free texture stages)
+ * instead of cutting primitives on the CPU. Faster for draws that cross a
+ * plane, but pixels whose centres lie within about 1/100 pixel of a plane
+ * can fall on the wrong side (GL clips geometrically: the cut edge is
+ * rasterized like any polygon edge). By default libgl clips exactly on the
+ * CPU and draws primitives wholly inside the planes unchanged on the GPU. */
+#define XGL_FLAG_FAST_CLIP_PLANES       0x00000040u
+
+/* Create the D3D device and the GL context. cfg may be NULL for the defaults.
+ * Returns 1 on success, 0 on failure. */
+int  xglInit(const XGLConfig *cfg);
+
+/* Create the GL context on a D3D device the title already created. */
+int  xglInitWithDevice(void);
+
+/* Destroy the context (and the device, if xglInit created it). */
+void xglShutdown(void);
+
+/* Present the back buffer. */
+void xglSwapBuffers(void);
+
+/* Change the swap interval (1 = vsync, XGL_SWAP_IMMEDIATE = none). */
+void xglSwapInterval(unsigned int interval);
+
+/* Address of a GL entry point by name (for code that loads extensions). */
+void *xglGetProcAddress(const char *name);
+
+/* Tell libgl the title changed D3D state behind its back. */
+void xglInvalidateState(void);
+
+/* Back-buffer size in pixels. */
+void xglGetDrawableSize(int *width, int *height);
+
+/* Make GL's window smaller than the back buffer: a width x height window
+ * in the top-left corner of the screen. Nothing is drawn, cleared, read or
+ * copied outside it, as with a desktop window of that size. The GL
+ * viewport and scissor box are left as they are. 0 x 0 = the whole back
+ * buffer (the default). */
+void xglSetWindowSize(int width, int height);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __xgl_h_ */

@@ -3,7 +3,7 @@
     "libc", "libcpp", "libxapi",
     "libd3d8", "libd3d8i", "libd3dx8", "libxgraphics",
     "libdsound", "libxnet", "libxneto", "libxmv", "libxact",
-    "libxonline", "libuix", "libxvoice", "libdmusic",
+    "libxonline", "libuix", "libxvoice", "libdmusic", "libgl", "libglu",
     "libkernel", "libxbdm"
   ],
   "extraObjects": [

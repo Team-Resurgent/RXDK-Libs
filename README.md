@@ -70,6 +70,8 @@ libs/libxact/              XACT audio engine (→ libxact.lib)
 libs/libxonline/           Xbox Live client + UIX (→ libxonline.lib / libuix.lib)
 libs/libxvoice/            Xbox Communicator voice (→ libxvoice.lib)
 libs/libdmusic/            DirectMusic (→ libdmusic.lib)
+libs/libgl/                OpenGL 1.x on the D3D8 driver, hardware accelerated (→ libgl.lib; GL/gl.h, GL/xgl.h)
+libs/libglu/               GLU 1.3 on libgl, from the SGI reference GLU (→ libglu.lib; GL/glu.h)
 vendor/picolibc/           picolibc C library sources (submodule)
 vendor/llvm-project/       libc++ / libcxxabi sources (submodule, sparse)
 build-out/lib/               Staged .lib outputs + object response files (engine build-sdk output)
@@ -114,6 +116,8 @@ rxdk build-sdk-lib --repo-root . --manifest build\sdk\libxapi.json --config Rele
 | `build-out/lib/libxonline.lib` / `libuix.lib` | Xbox Live client / UIX drop-in UI |
 | `build-out/lib/libxvoice.lib` | Xbox Communicator voice |
 | `build-out/lib/libdmusic.lib` | DirectMusic |
+| `build-out/lib/libgl.lib` | OpenGL on the NV2A via D3D8 (see [libs/libgl/README.md](libs/libgl/README.md)) |
+| `build-out/lib/libglu.lib` | GLU 1.3 on libgl (see [libs/libglu/README.md](libs/libglu/README.md)) |
 | `build-out/include/` | picolibc + `xbox/` + `xboxkrnl/` + `c++/v1/` + public subsystem headers (`xt.h`/`xapi.h`/`xbox.h`/`xkbd.h`/`d3d8.h`/`dsound.h`/`xnet.h`/…) |
 
 `build.ps1` packages the same set — plus `libcompat.lib` — into `dist\lib\{debug,release}` with the public headers in `dist\include`, ready to ship.

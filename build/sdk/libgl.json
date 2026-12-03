@@ -1,0 +1,70 @@
+{
+  "name": "libgl",
+  "triple": "gnu",
+  "batches": [
+    {
+      "cpp": true,
+      "outSubdir": "gl",
+      "flags": [
+        "-std=c++17",
+        "-ffreestanding",
+        "-fno-stack-protector",
+        "-fdata-sections",
+        "-ffunction-sections",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-nostdinc",
+        "-nostdinc++",
+        "-fms-extensions",
+        "-fms-compatibility",
+        "-fno-sanitize=undefined",
+        "-fno-builtin",
+        "-Wall",
+        "-Wno-unused-parameter",
+        "-Wno-unused-function",
+        "-Wno-unknown-pragmas",
+        "-Wno-microsoft-anon-tag",
+        "-Wno-ignored-attributes",
+        "-Wno-pragma-pack",
+        "-include",
+        "picolibc.h"
+      ],
+      "includeDirs": [
+        "libs/libgl/src",
+        "dist-include",
+        "shared/include",
+        "libs/libc/c23",
+        "build/generated",
+        "vendor/picolibc/libc/include",
+        "vendor/picolibc/libc/machine/x86"
+      ],
+      "sources": [
+        "libs/libgl/src/gl_context.cpp",
+        "libs/libgl/src/gl_state.cpp",
+        "libs/libgl/src/gl_matrix.cpp",
+        "libs/libgl/src/gl_vertex.cpp",
+        "libs/libgl/src/gl_arrays.cpp",
+        "libs/libgl/src/gl_texture.cpp",
+        "libs/libgl/src/gl_pixels.cpp",
+        "libs/libgl/src/gl_get.cpp",
+        "libs/libgl/src/gl_light.cpp",
+        "libs/libgl/src/gl_texgen.cpp",
+        "libs/libgl/src/gl_combine.cpp",
+        "libs/libgl/src/gl_cputnl.cpp",
+        "libs/libgl/src/gl_select.cpp",
+        "libs/libgl/src/gl_raster.cpp",
+        "libs/libgl/src/gl_buffer.cpp",
+        "libs/libgl/src/gl_eval.cpp",
+        "libs/libgl/src/gl_attrib.cpp",
+        "libs/libgl/src/gl_list.cpp",
+        "libs/libgl/src/gl_names.cpp",
+        "libs/libgl/src/gl_fbo.cpp",
+        "libs/libgl/src/gl_vprog.cpp",
+        "libs/libgl/src/gl_aliases.cpp",
+        "libs/libgl/src/gl_imaging.cpp",
+        "libs/libgl/src/gl_dispatch.cpp",
+        "libs/libgl/src/gl_procaddress.cpp"
+      ]
+    }
+  ]
+}

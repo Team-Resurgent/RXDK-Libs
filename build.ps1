@@ -85,6 +85,9 @@ function Invoke-DistBuild {
         'libxnet.lib', 'libxneto.lib',
         # Middleware (opt-in via <RxdkLibraries>, but shipped).
         'libxact.lib', 'libxonline.lib', 'libxvoice.lib', 'libdmusic.lib',
+        # OpenGL 1.x on the D3D8 driver (libgl: GL/gl.h, GL/xgl.h) and GLU 1.3 on
+        # top of it (libglu: GL/glu.h).
+        'libgl.lib', 'libglu.lib',
         # The UIX drop-in Live UI (its own uix.lib in 5849; calls into libxonline).
         'libuix.lib',
         # The COMDAT-fix lib (picolibc math + msvc_lldiv), now assembled by the engine's

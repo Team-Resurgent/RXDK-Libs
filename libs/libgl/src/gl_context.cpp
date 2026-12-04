@@ -354,6 +354,7 @@ int xglInit(const XGLConfig *cfg)
     g_ctx->dirty |= DIRTY_VIEWPORT | DIRTY_SCISSOR;
     g_ctx->flags = def.flags;
     g_ctx->presentInterval = pp.FullScreen_PresentationInterval;
+    g_ctx->presentParams = pp;
     if (def.depthBits == XGL_NO_DEPTH) {
         g_ctx->depthBits = 0;
         g_ctx->stencilBits = 0;
@@ -431,10 +432,31 @@ void xglSwapInterval(unsigned int interval)
 {
     if (!g_ctx)
         return;
+    Context *c = g_ctx;
     DWORD v = (interval == XGL_SWAP_IMMEDIATE || interval == 0)
                   ? D3DPRESENT_INTERVAL_IMMEDIATE : D3DPRESENT_INTERVAL_ONE;
-    g_ctx->presentInterval = v;
+    if (v == c->presentInterval || c->inBegin)
+        return;
+    c->presentInterval = v;
     D3DDevice_SetRenderState(D3DRS_PRESENTATIONINTERVAL, v);
+    // This libd3d8 copies the interval from the present parameters when it
+    // makes the frame buffers and Swap reads only that copy, never
+    // D3DRS_PRESENTATIONINTERVAL (changing it alone left the frame rate capped at
+    // 60 fps). Reset with the new interval:
+    // on Xbox it only remakes the frame buffers and keeps all other state.
+    // The window's depth buffer is one of them, so libgl's reference to the
+    // old one is dropped first and the new one taken after.
+    if (!c->ownsDevice)
+        return;
+    gpu_idle();
+    if (c->winDepth) {
+        D3DResource_Release((D3DResource *)c->winDepth);
+        c->winDepth = nullptr;
+    }
+    c->presentParams.FullScreen_PresentationInterval = v;
+    D3DDevice_Reset(&c->presentParams);
+    c->winDepth = D3DDevice_GetDepthStencilSurface2();
+    apply_draw_buffer();                 // the new back buffer, or the bound FBO
 }
 
 void xglInvalidateState(void)

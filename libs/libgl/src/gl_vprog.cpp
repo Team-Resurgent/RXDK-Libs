@@ -1935,7 +1935,14 @@ static void matrix_of(int which, int index, Mat4 &m)
     }
 }
 
-static void param_value(const VpProgram *p, const VpParam &q, GLfloat *v)
+// The last matrix a state binding made (vp_flush): a matrix binding's rows
+// are consecutive parameters, so its product or inverse is made once.
+struct MatMemo {
+    int key;                          // matrix, index and modifier; -1: none
+    Mat4 m;
+};
+
+static void param_value(const VpProgram *p, const VpParam &q, GLfloat *v, MatMemo *memo = nullptr)
 {
     Context *c = g_ctx;
     switch (q.kind) {
@@ -2021,11 +2028,20 @@ static void param_value(const VpProgram *p, const VpParam &q, GLfloat *v)
         return;
     case S_MATRIX: {
         Mat4 m, r;
-        matrix_of(q.a, q.b, m);
-        if (q.c == MOD_INVERSE || q.c == MOD_INVTRANS) {
-            if (!mat_invert(r, m))
-                mat_identity(r);
-            m = r;
+        int key = (uint8_t)q.a | (uint8_t)q.b << 8 | (uint8_t)q.c << 16;
+        if (memo && memo->key == key) {
+            m = memo->m;                             // another row of the matrix just made
+        } else {
+            matrix_of(q.a, q.b, m);
+            if (q.c == MOD_INVERSE || q.c == MOD_INVTRANS) {
+                if (!mat_invert(r, m))
+                    mat_identity(r);
+                m = r;
+            }
+            if (memo) {
+                memo->key = key;
+                memo->m = m;
+            }
         }
         bool transpose = q.c == MOD_TRANSPOSE || q.c == MOD_INVTRANS;
         for (int k = 0; k < 4; k++)                  // row d: m[k*4 + d] (column-major)
@@ -2632,12 +2648,20 @@ void vp_flush()
     VpProgram *p = c->vpCurrent;
     track_matrices();
     vp_send_matrix_index();
-    for (int i = 0; i < kVpSlots; i++) {
-        if (!p->slotUsed[i])
-            continue;
-        GLfloat v[4];
-        param_value(p, p->slot[i], v);
-        D3DDevice_SetVertexShaderConstant(i - 96, v, 1);
+    // The parameters, each run of consecutive slots in one upload.
+    static GLfloat values[kVpSlots][4];
+    MatMemo memo;
+    memo.key = -1;
+    int run = -1;
+    for (int i = 0; i <= kVpSlots; i++) {
+        if (i < kVpSlots && p->slotUsed[i]) {
+            param_value(p, p->slot[i], values[i], &memo);
+            if (run < 0)
+                run = i;
+        } else if (run >= 0) {
+            D3DDevice_SetVertexShaderConstant(run - 96, values[run], (DWORD)(i - run));
+            run = -1;
+        }
     }
     // D3D's programmable-shader viewport maps z from [0, w]; GL's clip z
     // is [-w, w]. The GL viewport may also be folded into a clamped D3D one

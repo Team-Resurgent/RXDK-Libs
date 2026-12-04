@@ -119,6 +119,115 @@ static uint32_t swizzle_spread(uint32_t mask, uint32_t v)
     return r;
 }
 
+// The even bits of v, packed together (the x of a Morton index).
+static inline uint32_t morton_even(uint32_t v)
+{
+    v &= 0x55555555u;
+    v = (v ^ (v >> 1)) & 0x33333333u;
+    v = (v ^ (v >> 2)) & 0x0f0f0f0fu;
+    v = (v ^ (v >> 4)) & 0x00ff00ffu;
+    return (v ^ (v >> 8)) & 0x0000ffffu;
+}
+
+template <unsigned B> static inline void swz_texel(uint8_t *d, const uint8_t *s)
+{
+    if (B == 4)
+        *(uint32_t *)d = *(const uint32_t *)s;
+    else if (B == 2)
+        *(uint16_t *)d = *(const uint16_t *)s;
+    else
+        memcpy(d, s, B);
+}
+
+// A 4x4 block of linear texels at `a` (rows `pitch` bytes apart) into the 16
+// consecutive texels of a swizzled level that hold it. With both sides of
+// the level at least 4, an index's low bits are x0 y0 x1 y1.
+template <unsigned B>
+static inline void swizzle_block(uint8_t *dst, const uint8_t *a, size_t pitch)
+{
+    for (uint32_t q = 0; q < 4; q++) {
+        const uint8_t *p = a + (size_t)(q >> 1) * 2 * pitch + (size_t)(q & 1) * 2 * B;
+        swz_texel<B>(dst, p);
+        swz_texel<B>(dst + B, p + B);
+        swz_texel<B>(dst + 2 * B, p + pitch);
+        swz_texel<B>(dst + 3 * B, p + pitch + B);
+        dst += 4 * B;
+    }
+}
+
+// A whole w x h level (powers of two, both at least 4) from linear rows into
+// swizzled order: the layout of swizzle_masks. The low bits of a texel's
+// index interleave x and y up to the smaller side s; the bits above belong to
+// the longer side. So the level is a row (or column) of s x s Morton tiles,
+// copied here in 4x4 blocks of 16 consecutive texels, writing the
+// destination in order (texture memory is write-combined).
+template <unsigned B>
+static void swizzle_level(uint8_t *dst, const uint8_t *src, uint32_t w, uint32_t h)
+{
+    const uint32_t s = w < h ? w : h;
+    const uint32_t tiles = (w > h ? w : h) / s, blocks = (s / 4) * (s / 4);
+    const size_t pitch = (size_t)w * B;
+    for (uint32_t t = 0; t < tiles; t++) {
+        const uint8_t *tile = w > h ? src + (size_t)t * s * B : src + (size_t)t * s * pitch;
+        for (uint32_t j = 0; j < blocks; j++, dst += 16 * B)
+            swizzle_block<B>(dst, tile + (size_t)morton_even(j >> 1) * 4 * pitch + (size_t)morton_even(j) * 4 * B,
+                             pitch);
+    }
+}
+
+// A w x h rectangle at (x, y), all multiples of 4, of linear texels (rows
+// `pitch` bytes apart) into a swizzled level with masks mx, my (both sides
+// at least 4): block by block. A block's first index is the x and y parts
+// spread by the masks; stepping x (or y) by 4 is a masked add.
+template <unsigned B>
+static void swizzle_rect(uint8_t *dst, uint32_t mx, uint32_t my, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                         const uint8_t *src, size_t pitch)
+{
+    const uint32_t sx4 = swizzle_spread(mx, 4), sy4 = swizzle_spread(my, 4), ox0 = swizzle_spread(mx, x);
+    uint32_t oy = swizzle_spread(my, y);
+    for (uint32_t r = 0; r < h; r += 4, src += 4 * pitch) {
+        uint32_t ox = ox0;
+        for (uint32_t q = 0; q < w; q += 4) {
+            swizzle_block<B>(dst + (size_t)(ox | oy) * B, src + (size_t)q * B, pitch);
+            ox = ((ox | ~mx) + sx4) & mx;
+        }
+        oy = ((oy | ~my) + sy4) & my;
+    }
+}
+
+// swizzle_rect for `bpp`-byte texels; false if this path does not take the
+// rectangle (not 4-aligned, or a side of the level under 4).
+static bool swizzle_rect_bpp(uint8_t *dst, uint32_t sw, uint32_t sh, uint32_t x, uint32_t y, uint32_t w,
+                             uint32_t h, const uint8_t *src, size_t pitch, uint32_t bpp)
+{
+    if (sw < 4 || sh < 4 || ((x | y | w | h) & 3))
+        return false;
+    uint32_t mx, my;
+    swizzle_masks(sw, sh, mx, my);
+    switch (bpp) {
+    case 1: swizzle_rect<1>(dst, mx, my, x, y, w, h, src, pitch); return true;
+    case 2: swizzle_rect<2>(dst, mx, my, x, y, w, h, src, pitch); return true;
+    case 4: swizzle_rect<4>(dst, mx, my, x, y, w, h, src, pitch); return true;
+    case 8: swizzle_rect<8>(dst, mx, my, x, y, w, h, src, pitch); return true;
+    case 16: swizzle_rect<16>(dst, mx, my, x, y, w, h, src, pitch); return true;
+    }
+    return false;
+}
+
+// Swizzles a whole level of `bpp`-byte texels; false if this path does not
+// take it (the caller uses XGSwizzleRect).
+static bool swizzle_whole_level(uint8_t *dst, const uint8_t *src, uint32_t w, uint32_t h, uint32_t bpp)
+{
+    if (w < 4 || h < 4 || (w & (w - 1)) || (h & (h - 1)))
+        return false;
+    switch (bpp) {
+    case 1: swizzle_level<1>(dst, src, w, h); return true;
+    case 2: swizzle_level<2>(dst, src, w, h); return true;
+    case 4: swizzle_level<4>(dst, src, w, h); return true;
+    }   // XGSwizzleRect lays 8- and 16-byte texels out otherwise
+    return false;
+}
+
 // A rectangle texture starts out clamped to the edge with linear filtering.
 static void target_defaults(Texture *t)
 {
@@ -812,6 +921,9 @@ static void palette_release(Palette &p)
             D3DDevice_SetPalette(s, nullptr);
         D3DResource_Release((D3DResource *)p.pal);
         p.pal = nullptr;
+        tex_bind_reset();                 // no stage has a palette now: a full flush sets them again
+        if (g_ctx)
+            g_ctx->dirty |= DIRTY_TEXTURES;
     }
     free(p.rgba);
     p.rgba = nullptr;
@@ -1183,9 +1295,73 @@ static DWORD tex_cover(DWORD seq, bool insert)
     tex_fence_now();
     return s_texFences[s_texFenceCount - 1].fence;
 }
-static TexUse s_use[48];
-static int s_useCount;
+// The table holds more storages than the draws of a frame or two use (the
+// GPU may be that far behind): an entry is free again only once a fence
+// after its use has passed, and a full table has to wait for one.
+static const int kUses = 256;
+static TexUse s_use[kUses];
+static int s_useCount;                    // entries below this are used (or free: tex null)
+static uint16_t s_useHint[256];           // a storage's likely entry, by its address (tex_find)
+static uint16_t s_onStage[32];            // the entries on a stage (tex_stage_reset)
+static int s_onStageCount;
+static bool s_onStageAll;                 // s_onStage overflowed: every entry is looked at
 static DWORD s_allEpoch = 0xffffffffu;   // g_gpuEpoch when gpu_blit last ran
+static DWORD s_doneSeq;                   // a fence after this stage reset has passed
+
+static inline unsigned use_hash(const D3DBaseTexture *x)
+{
+    uintptr_t p = (uintptr_t)x;
+    return (unsigned)((p >> 4) ^ (p >> 12)) & 255u;
+}
+
+// x's entry, or -1.
+static int tex_find(const D3DBaseTexture *x)
+{
+    unsigned h = use_hash(x);
+    int i = s_useHint[h];
+    if (i < s_useCount && s_use[i].tex == x)
+        return i;
+    for (i = 0; i < s_useCount; i++)
+        if (s_use[i].tex == x) {
+            s_useHint[h] = (uint16_t)i;
+            return i;
+        }
+    return -1;
+}
+
+static void tex_on_stage(int i)
+{
+    if (s_use[i].onStage)
+        return;
+    s_use[i].onStage = true;
+    if (s_onStageCount < (int)(sizeof(s_onStage) / sizeof(s_onStage[0])))
+        s_onStage[s_onStageCount++] = (uint16_t)i;
+    else
+        s_onStageAll = true;
+}
+
+// The newest fence the GPU has passed (they pass in order: a binary
+// search, as each query is an uncached read of a few hundred cycles).
+static void tex_fences_poll()
+{
+    int lo = -1, hi = s_texFenceCount;    // [0, lo] passed, [hi, count) pending
+    while (hi - lo > 1) {
+        int m = (lo + hi) / 2;
+        if (D3DDevice_IsFencePending(s_texFences[m].fence))
+            hi = m;
+        else
+            lo = m;
+    }
+    if (lo >= 0 && (int)(s_texFences[lo].seq - s_doneSeq) > 0)
+        s_doneSeq = s_texFences[lo].seq;
+}
+
+// A use known to be over without asking the GPU.
+static bool tex_use_over(const TexUse &u)
+{
+    return !u.onStage && u.drawnEpoch != g_gpuEpoch + 1 &&
+           (u.leftEpoch != g_gpuEpoch || (int)(s_doneSeq - u.leftSeq) >= 0);
+}
 
 // Storage leaving the stages: its use ends with the draws so far.
 static bool tex_use_live(const TexUse &u)
@@ -1194,6 +1370,8 @@ static bool tex_use_live(const TexUse &u)
         return true;
     if (u.leftEpoch != g_gpuEpoch)
         return false;                     // a full wait since it left its stage
+    if ((int)(s_doneSeq - u.leftSeq) >= 0)
+        return false;                     // a fence after it has passed
     DWORD f = tex_cover(u.leftSeq, false);
     return f == 0xffffffffu || D3DDevice_IsFencePending(f);
 }
@@ -1202,48 +1380,86 @@ static void tex_stage_reset()
 {
     XGL_PROF(PROF_FENCE);
     bool any = false;
-    for (int i = 0; i < s_useCount; i++) {
-        if (s_use[i].onStage) {
+    int n = s_onStageAll ? s_useCount : s_onStageCount;
+    for (int k = 0; k < n; k++) {
+        TexUse &u = s_use[s_onStageAll ? k : s_onStage[k]];
+        if (u.onStage) {                  // (an entry freed and used again may be listed twice)
             if (!any)
                 s_resetSeq++;
             any = true;
-            s_use[i].onStage = false;
-            s_use[i].leftSeq = s_resetSeq;
-            s_use[i].leftEpoch = g_gpuEpoch;
+            u.onStage = false;
+            u.leftSeq = s_resetSeq;
+            u.leftEpoch = g_gpuEpoch;
         }
     }
+    s_onStageCount = 0;
+    s_onStageAll = false;
     if (any && s_resetSeq - s_fencedSeq >= 16)
         tex_fence_now();
+}
+
+static int tex_over_entry()
+{
+    for (int i = 0; i < s_useCount; i++)
+        if (!s_use[i].tex || tex_use_over(s_use[i]))
+            return i;
+    return -1;
+}
+
+// An entry for new storage: a free one or one whose use is known to be
+// over, else a new one, else one found over once the fences are asked (a
+// bind per draw would otherwise ask the GPU about every entry), else the
+// one whose use ended first, once the GPU is past it.
+static int tex_new_entry()
+{
+    int i = tex_over_entry();
+    if (i >= 0)
+        return i;
+    if (s_useCount < kUses)
+        return s_useCount++;
+    tex_fences_poll();
+    i = tex_over_entry();
+    if (i >= 0)
+        return i;
+    int oldest = -1;
+    for (i = 0; i < s_useCount; i++) {
+        const TexUse &u = s_use[i];
+        if (!u.onStage && u.drawnEpoch != g_gpuEpoch + 1 &&
+            (oldest < 0 || (int)(u.leftSeq - s_use[oldest].leftSeq) < 0))
+            oldest = i;
+    }
+    if (oldest >= 0) {
+        DWORD f = tex_cover(s_use[oldest].leftSeq, true);
+        D3DDevice_KickPushBuffer();
+        while (D3DDevice_IsFencePending(f)) {
+        }
+        tex_fences_poll();                // (s_doneSeq: past the oldest use and maybe more)
+        return oldest;
+    }
+    gpu_idle();                           // every entry on a stage or drawn into: cannot happen
+    for (i = 0; i < s_useCount; i++)
+        if (!tex_use_live(s_use[i]))
+            return i;
+    return -1;
 }
 
 static void tex_busy(D3DBaseTexture *x)
 {
     if (!x)
         return;
-    int free = -1;
-    for (int i = 0; i < s_useCount; i++) {
-        if (s_use[i].tex == x) {
-            s_use[i].onStage = true;
+    int i = tex_find(x);
+    if (i < 0) {
+        i = tex_new_entry();
+        if (i < 0)
             return;
-        }
-        if (free < 0 && !tex_use_live(s_use[i]))
-            free = i;                   // its use is over
+        s_use[i].tex = x;
+        s_use[i].onStage = false;
+        s_use[i].leftSeq = 0;
+        s_use[i].leftEpoch = 0;
+        s_use[i].drawnEpoch = 0;
+        s_useHint[use_hash(x)] = (uint16_t)i;
     }
-    if (free < 0 && s_useCount < (int)(sizeof(s_use) / sizeof(s_use[0])))
-        free = s_useCount++;
-    if (free < 0) {
-        gpu_idle();                     // full: every fenced use is over now
-        for (int i = 0; i < s_useCount && free < 0; i++)
-            if (!tex_use_live(s_use[i]))
-                free = i;
-        if (free < 0)
-            return;                     // cannot happen: at most 4 stages and 2 attachments
-    }
-    s_use[free].tex = x;
-    s_use[free].onStage = true;
-    s_use[free].leftSeq = 0;
-    s_use[free].leftEpoch = 0;
-    s_use[free].drawnEpoch = 0;
+    tex_on_stage(i);
 }
 
 // x is drawn into (a framebuffer object attachment): in use until the next
@@ -1253,16 +1469,14 @@ static void tex_drawn(D3DBaseTexture *x)
 {
     if (!x)
         return;
-    for (int i = 0; i < s_useCount; i++) {
-        if (s_use[i].tex == x) {
-            s_use[i].drawnEpoch = g_gpuEpoch + 1;
+    int i = tex_find(x);
+    if (i < 0) {
+        tex_busy(x);                    // a new entry, on a stage until the next flush ...
+        i = tex_find(x);
+        if (i < 0)
             return;
-        }
     }
-    tex_busy(x);                        // a new entry, on a stage until the next flush ...
-    for (int i = 0; i < s_useCount; i++)
-        if (s_use[i].tex == x)
-            s_use[i].drawnEpoch = g_gpuEpoch + 1;   // ... and drawn into until a full wait
+    s_use[i].drawnEpoch = g_gpuEpoch + 1;   // ... and drawn into until a full wait
 }
 
 static void tex_busy_all()
@@ -1277,37 +1491,40 @@ static void tex_wait(D3DBaseTexture *x)
         gpu_idle();
         return;
     }
-    for (int i = 0; i < s_useCount; i++) {
-        if (s_use[i].tex != x)
-            continue;
-        if (s_use[i].onStage || s_use[i].drawnEpoch == g_gpuEpoch + 1) {
-            gpu_idle();
-        } else if (s_use[i].leftEpoch == g_gpuEpoch) {
-            DWORD f = tex_cover(s_use[i].leftSeq, true);
-            if (D3DDevice_IsFencePending(f)) {
-                D3DDevice_KickPushBuffer();
-                while (D3DDevice_IsFencePending(f)) {
-                }
+    int i = tex_find(x);
+    if (i < 0)
+        return;
+    if (s_use[i].onStage || s_use[i].drawnEpoch == g_gpuEpoch + 1) {
+        gpu_idle();
+    } else if (s_use[i].leftEpoch == g_gpuEpoch) {
+        DWORD f = tex_cover(s_use[i].leftSeq, true);
+        if (D3DDevice_IsFencePending(f)) {
+            D3DDevice_KickPushBuffer();
+            while (D3DDevice_IsFencePending(f)) {
             }
         }
-        return;
     }
 }
 
 static void tex_use_reset()
 {
     s_useCount = 0;
+    s_onStageCount = 0;
+    s_onStageAll = false;
     s_allEpoch = 0xffffffffu;
     s_texFenceCount = 0;
-    s_resetSeq = s_fencedSeq = 0;
+    s_resetSeq = s_fencedSeq = s_doneSeq = 0;
 }
 
-// Storage being freed: no longer tracked.
+// Storage being freed: no longer tracked (its entry is free).
 static void tex_forget(D3DBaseTexture *x)
 {
-    for (int i = 0; i < s_useCount; i++)
-        if (s_use[i].tex == x)
-            s_use[i] = s_use[--s_useCount];
+    int i = tex_find(x);
+    if (i < 0)
+        return;
+    s_use[i].tex = nullptr;
+    s_use[i].onStage = false;
+    s_use[i].drawnEpoch = 0;
 }
 
 static void lock_level(D3DBaseTexture *tex, GLenum target, int face, int level, LevelMap &m, bool readOnly)
@@ -1837,6 +2054,7 @@ void texture_gpu_written(Texture *t)
         tex_drawn(t->tex);
 }
 
+
 // Writes linear data into a region of a level. `lin` holds storage texels,
 // or RGBA8 for S3TC (compressed here, a whole level at a time).
 static void write_level(Texture *t, int face, int level, GLint x, GLint y, GLint z,
@@ -1895,7 +2113,8 @@ static void write_level(Texture *t, int face, int level, GLint x, GLint y, GLint
         XGSwizzleBox(lin, w * t->bpp, w * h * t->bpp, &box, m.bits, store_dim(t, t->width, level),
                      store_dim(t, t->height, level), store_dim(t, t->depth, level), &p, t->bpp);
     } else if (x == 0 && y == 0 && w == lw && h == lh && !padded(t)) {
-        XGSwizzleRect(lin, 0, nullptr, m.bits, lw, lh, nullptr, t->bpp);
+        if (!swizzle_whole_level(m.bits, lin, (uint32_t)lw, (uint32_t)lh, t->bpp))
+            XGSwizzleRect(lin, 0, nullptr, m.bits, lw, lh, nullptr, t->bpp);
     } else if (store_dim(t, t->width, level) <= 2 || store_dim(t, t->height, level) <= 1) {
         // XGSwizzleRect copies levels this small whole, ignoring the
         // rectangle and point; their swizzled order is the linear one.
@@ -1903,6 +2122,10 @@ static void write_level(Texture *t, int face, int level, GLint x, GLint y, GLint
         for (GLsizei r = 0; r < h; r++)
             memcpy(m.bits + ((size_t)(y + r) * sw + x) * t->bpp,
                    lin + (size_t)r * w * t->bpp, (size_t)w * t->bpp);
+    } else if (swizzle_rect_bpp(m.bits, (uint32_t)store_dim(t, t->width, level),
+                                (uint32_t)store_dim(t, t->height, level), (uint32_t)x, (uint32_t)y, (uint32_t)w,
+                                (uint32_t)h, lin, (size_t)w * t->bpp, t->bpp)) {
+        // Part of a swizzled level in 4x4 blocks.
     } else {
         // Part of a swizzled level, texel by texel. XGSwizzleRect's
         // sub-rectangle path misplaces rows (measured on the console: 16x16
@@ -2471,6 +2694,58 @@ static void convert_shutdown()
     s_convRow = 0;
 }
 
+// convert_image's row buffers, for rows of at least w pixels.
+static bool convert_rows(GLsizei w)
+{
+    if (w > s_convRow) {
+        free(s_convTmp);
+        free(s_convRgba);
+        s_convTmp = (GLfloat *)malloc(sizeof(GLfloat) * 4 * (size_t)w);
+        s_convRgba = (uint8_t *)malloc((size_t)w * 4);
+        s_convRow = s_convTmp && s_convRgba ? w : 0;
+    }
+    return s_convTmp && s_convRgba;
+}
+
+// The common uploads go straight into 32-bit storage: RGBA, BGRA and RGB
+// bytes, no pixel transfer (decoding and encoding each texel through the
+// general paths cost ~45 ns a texel, perf-bench subimage). *alphaOr is what
+// each texel is ORed with (opaque alpha for X8R8G8B8).
+static bool direct_format(const Texture *t, GLenum format, GLenum type, uint32_t *alphaOr)
+{
+    bool argb = t->fmt == D3DFMT_A8R8G8B8 || t->fmt == D3DFMT_LIN_A8R8G8B8;
+    bool xrgb = t->fmt == D3DFMT_X8R8G8B8 || t->fmt == D3DFMT_LIN_X8R8G8B8;
+    *alphaOr = xrgb ? 0xff000000u : 0u;
+    return !unpack_needs_float(format, type) && !is_depth(t) && !is_index(t) && !nv_texels(t) &&
+           !compressed(t) && type == GL_UNSIGNED_BYTE &&
+           (format == GL_RGBA || format == GL_BGRA || format == GL_RGB) &&
+           ((argb && t->baseFormat == GL_RGBA) || xrgb);
+}
+
+// One row of a direct_format upload.
+static void direct_row(const uint8_t *row, GLsizei w, GLenum format, uint32_t alphaOr, uint32_t *o)
+{
+    if (format == GL_BGRA) {
+        for (GLsizei i = 0; i < w; i++) {
+            uint32_t v;
+            __builtin_memcpy(&v, row + 4 * i, 4);   // B, G, R, A: A8R8G8B8 in memory order
+            o[i] = v | alphaOr;
+        }
+    } else if (format == GL_RGBA) {
+        for (GLsizei i = 0; i < w; i++) {
+            uint32_t v;
+            __builtin_memcpy(&v, row + 4 * i, 4);   // R, G, B, A: swap R and B
+                                                     // (a load: libgl builds with -fno-builtin)
+            o[i] = ((v & 0xff00ff00u) | ((v & 0xffu) << 16) | ((v >> 16) & 0xffu)) | alphaOr;
+        }
+    } else {
+        for (GLsizei i = 0; i < w; i++) {
+            const uint8_t *q = row + 3 * i;
+            o[i] = 0xff000000u | ((uint32_t)q[0] << 16) | ((uint32_t)q[1] << 8) | q[2];
+        }
+    }
+}
+
 static uint8_t *convert_image(const Texture *t, GLsizei w, GLsizei h, GLsizei d,
                               GLenum format, GLenum type, const void *pixels)
 {
@@ -2492,27 +2767,14 @@ static uint8_t *convert_image(const Texture *t, GLsizei w, GLsizei h, GLsizei d,
     GLsizei imageRows = c->unpackImageHeight > 0 ? c->unpackImageHeight : h;
     size_t imageBytes = (size_t)rowBytes * imageRows;
     bool fast = !unpack_needs_float(format, type) && !is_depth(t) && !is_index(t) && !nv_texels(t);
-    // The common uploads go straight into 32-bit storage: RGBA, BGRA and
-    // RGB bytes, no pixel transfer (decoding and encoding each texel
-    // through the general paths cost ~45 ns a texel, perf-bench subimage).
-    bool argb = t->fmt == D3DFMT_A8R8G8B8 || t->fmt == D3DFMT_LIN_A8R8G8B8;
-    bool xrgb = t->fmt == D3DFMT_X8R8G8B8 || t->fmt == D3DFMT_LIN_X8R8G8B8;
-    bool direct = fast && !compressed(t) && type == GL_UNSIGNED_BYTE &&
-                  (format == GL_RGBA || format == GL_BGRA || format == GL_RGB) &&
-                  ((argb && t->baseFormat == GL_RGBA) || xrgb);
-    if (w > s_convRow) {
-        free(s_convTmp);
-        free(s_convRgba);
-        s_convTmp = (GLfloat *)malloc(sizeof(GLfloat) * 4 * (size_t)w);
-        s_convRgba = (uint8_t *)malloc((size_t)w * 4);
-        s_convRow = s_convTmp && s_convRgba ? w : 0;
-    }
-    GLfloat *tmp = s_convTmp;
-    uint8_t *rgba = s_convRgba;
-    if (!tmp || !rgba) {
+    uint32_t alphaOr;
+    bool direct = direct_format(t, format, type, &alphaOr);
+    if (!convert_rows(w)) {
         convert_release(out);
         return nullptr;
     }
+    GLfloat *tmp = s_convTmp;
+    uint8_t *rgba = s_convRgba;
     for (GLsizei k = 0; k < d; k++) {
         const uint8_t *image = (const uint8_t *)pixels +
                                (size_t)(t->target == GL_TEXTURE_3D ? c->unpackSkipImages + k : 0) * imageBytes;
@@ -2545,27 +2807,7 @@ static uint8_t *convert_image(const Texture *t, GLsizei w, GLsizei h, GLsizei d,
                 continue;
             }
             if (direct) {
-                uint32_t *o = (uint32_t *)dst;
-                const uint32_t alphaOr = xrgb ? 0xff000000u : 0u;
-                if (format == GL_BGRA) {
-                    for (GLsizei i = 0; i < w; i++) {
-                        uint32_t v;
-                        __builtin_memcpy(&v, row + 4 * i, 4);   // B, G, R, A: A8R8G8B8 in memory order
-                        o[i] = v | alphaOr;
-                    }
-                } else if (format == GL_RGBA) {
-                    for (GLsizei i = 0; i < w; i++) {
-                        uint32_t v;
-                        __builtin_memcpy(&v, row + 4 * i, 4);   // R, G, B, A: swap R and B
-                                                                 // (a load: libgl builds with -fno-builtin)
-                        o[i] = ((v & 0xff00ff00u) | ((v & 0xffu) << 16) | ((v >> 16) & 0xffu)) | alphaOr;
-                    }
-                } else {
-                    for (GLsizei i = 0; i < w; i++) {
-                        const uint8_t *q = row + 3 * i;
-                        o[i] = 0xff000000u | ((uint32_t)q[0] << 16) | ((uint32_t)q[1] << 8) | q[2];
-                    }
-                }
+                direct_row(row, w, format, alphaOr, (uint32_t *)dst);
                 continue;
             }
             if (fast) {
@@ -3373,10 +3615,11 @@ static D3DBaseTexture *npot_view(Texture *t)
 // What a texture gives its stage in flush_textures apart from the storage
 // pointer, for textures whose stage is set up from these alone
 // (rebind_simple): flush_texture_bindings compares a newly bound texture
-// with this snapshot of the one the last full flush set up.
+// with this snapshot of the one the last full flush set up. The storage
+// format is not in it: the stage reads it from the texture itself, and the
+// combiners read only the base format (an index texture's is its palette's).
 struct StageSig {
-    GLenum target, baseFormat, minFilter, magFilter, wrapS, wrapT, wrapR, compareMode;
-    D3DFORMAT fmt;
+    GLenum target, base, minFilter, magFilter, wrapS, wrapT, wrapR, compareMode;
     int levels, lastLevel;
     GLint baseLevel, maxLevel;
     GLfloat minLod, maxLod, lodBias, maxAnisotropy, borderColor[4];
@@ -3385,6 +3628,7 @@ static struct {
     bool valid;                       // the unit's stage was set up from a StageSig alone
     StageSig sig;
     D3DBaseTexture *tex;              // the storage on the stage
+    D3DPalette *pal;                  // an index texture's palette on the stage
 } s_flushed[kMaxUnits];
 static bool s_flushedPlain;           // no texture shader, sprites, round points, raster image, CPU coordinates
 
@@ -3398,19 +3642,27 @@ static void tex_bind_reset()
 
 static bool rebind_simple(const Texture *t)
 {
-    return t && t->tex && texture_complete(t) && !is_depth(t) && !is_index(t) && !padded(t) &&
+    return t && t->tex && texture_complete(t) && !is_depth(t) && !padded(t) &&
            !t->linearDepth && !border_hw_needed(t) && !t->signMask && !t->nvBase;
 }
 
 static void stage_sig(const Texture *t, StageSig &s)
 {
     memset(&s, 0, sizeof(s));
-    s.target = t->target; s.baseFormat = t->baseFormat; s.fmt = t->fmt;
+    s.target = t->target; s.base = is_index(t) ? texture_palette(t).base : t->baseFormat;   // bases[] in flush_textures
     s.minFilter = t->minFilter; s.magFilter = t->magFilter;
     s.wrapS = t->wrapS; s.wrapT = t->wrapT; s.wrapR = t->wrapR; s.compareMode = t->compareMode;
     s.levels = t->levels; s.lastLevel = last_level(t); s.baseLevel = t->baseLevel; s.maxLevel = t->maxLevel;
     s.minLod = t->minLod; s.maxLod = t->maxLod; s.lodBias = t->lodBias; s.maxAnisotropy = t->maxAnisotropy;
     memcpy(s.borderColor, t->borderColor, sizeof(s.borderColor));
+    // The level count reaches the stage only through the LOD clamps
+    // (plan_lod): a 2D texture whose clamps take in every level it has sets
+    // the stage up as any other such texture, whatever its size (a model
+    // per draw, each with a skin of its own size, rebinds only the storage).
+    int top = t->levels - 1;
+    if (t->target == GL_TEXTURE_2D && t->baseLevel == 0 && t->minLod <= 0.0f && t->maxLod >= (GLfloat)top &&
+        s.lastLevel >= top)
+        s.levels = s.lastLevel = -1;
 }
 
 // Only bindings changed since the last full flush (texture state, unit
@@ -3457,6 +3709,10 @@ bool flush_texture_bindings()
         if (t->tex != s_flushed[u].tex)
             D3DDevice_SetTexture((DWORD)c->stageOfUnit[u], t->tex);
         s_flushed[u].tex = t->tex;
+        if (is_index(t) && texture_palette(t).pal != s_flushed[u].pal) {
+            s_flushed[u].pal = texture_palette(t).pal;
+            D3DDevice_SetPalette((DWORD)c->stageOfUnit[u], s_flushed[u].pal);
+        }
         tex_busy(t->tex);
     }
     for (int s = 0; s < kMaxUnits; s++)
@@ -3676,10 +3932,11 @@ void flush_textures()
         if (is_depth(t) && !depthView)
             depthFix[k] = (depthFix[k] & ~0xf) | shadow_plan(t->compareFunc, hwShadow, &rOffset, &pair, &rOffset2);
 
-        if (!ts && rebind_simple(t)) {
+        if (!ts && rebind_simple(t)) {        // (complete: an index texture has its palette)
             s_flushed[u].valid = true;
             stage_sig(t, s_flushed[u].sig);
             s_flushed[u].tex = t->tex;
+            s_flushed[u].pal = is_index(t) ? texture_palette(t).pal : nullptr;
         }
         tss(st, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT4 | D3DTTFF_PROJECTED);
         Mat4 m;
@@ -4358,6 +4615,52 @@ static bool sub_region_ok(Texture *t, int face, GLint level, GLint x, GLint y, G
     return true;
 }
 
+// A direct_format sub-image straight into a swizzled level: converted four
+// rows at a time (they stay in the cache) and written in 4x4 blocks, instead
+// of converting the whole image into a buffer and swizzling that (memory
+// traffic, not arithmetic, is what an upload costs). Same texels as
+// convert_image + write_level. False if the upload does not qualify.
+static bool write_direct(Texture *t, int face, int level, GLint x, GLint y, GLsizei w, GLsizei h, GLsizei d,
+                         GLenum format, GLenum type, const void *pixels)
+{
+    uint32_t alphaOr;
+    if (d != 1 || t->target == GL_TEXTURE_3D || linear_storage(t) || padded(t) ||
+        level_has_border(t, face, level) || !direct_format(t, format, type, &alphaOr))
+        return false;
+    GLsizei sw = store_dim(t, t->width, level), sh = store_dim(t, t->height, level);
+    if (sw < 4 || sh < 4 || ((x | y | w | h) & 3) || !convert_rows(w))
+        return false;
+    PixelStore ps = unpack_store();
+    uint32_t mx, my;
+    swizzle_masks((uint32_t)sw, (uint32_t)sh, mx, my);
+    uint32_t *band = (uint32_t *)s_convTmp;   // four rows of w texels (16 w bytes)
+    t->contentGen++;
+    LevelMap m;
+    lock_level(t->tex, t->target, face, level, m, false);   // waits for the GPU
+    for (GLsizei r = 0; r < h; r += 4) {
+        for (int k = 0; k < 4; k++) {
+            int bit;
+            direct_row(pixel_row(pixels, w, r + k, format, type, ps, &bit), w, format, alphaOr, band + (size_t)k * w);
+        }
+        swizzle_rect<4>(m.bits, mx, my, (uint32_t)x, (uint32_t)(y + r), (uint32_t)w, 4, (const uint8_t *)band,
+                        (size_t)w * 4);
+    }
+    unlock_level(t->tex, t->target, face, level);
+    return true;
+}
+
+// After a sub-image's texels are in.
+static void sub_image_done(Texture *t, int face, GLint level)
+{
+    if (t->generateMipmap && level == t->baseLevel)
+        auto_mipmaps(t, face);
+    // New texels in the same storage: the stages stay as they are, except
+    // where what is sampled is made from the texels (NPOT padding and cube
+    // copies, border textures), which the flush brings up to date.
+    if (!rebind_simple(t))
+        g_ctx->dirty |= DIRTY_TEXTURES;
+}
+
 static void tex_sub_image(GLenum target, int dims, GLint level, GLint x, GLint y, GLint z,
                           GLsizei w, GLsizei h, GLsizei d, GLenum format, GLenum type,
                           const GLvoid *pixels)
@@ -4419,6 +4722,10 @@ static void tex_sub_image(GLenum target, int dims, GLint level, GLint x, GLint y
         GL_ERROR_RETURN(GL_INVALID_OPERATION);   // EXT_paletted_texture: COLOR_INDEX only
     if (w == 0 || h == 0 || d == 0 || !pixels)
         return;
+    if (write_direct(t, face, level, x, y, w, h, d, format, type, pixels)) {
+        sub_image_done(t, face, level);
+        return;
+    }
     uint8_t *lin;
     {
         XGL_PROF(PROF_CONVERT);
@@ -4431,13 +4738,7 @@ static void tex_sub_image(GLenum target, int dims, GLint level, GLint x, GLint y
         write_region(t, face, level, x, y, z, w, h, d, lin);
     }
     convert_release(lin);
-    if (t->generateMipmap && level == t->baseLevel)
-        auto_mipmaps(t, face);
-    // New texels in the same storage: the stages stay as they are, except
-    // where what is sampled is made from the texels (NPOT padding and cube
-    // copies, border textures), which the flush brings up to date.
-    if (!rebind_simple(t))
-        g_ctx->dirty |= DIRTY_TEXTURES;
+    sub_image_done(t, face, level);
 }
 
 // ---------------------------------------------------------------------------

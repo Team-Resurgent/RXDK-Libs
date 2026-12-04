@@ -325,6 +325,8 @@ struct IndexSource {
     GLint first;                      // DrawArrays
     const void *indices;              // DrawElements (NULL for DrawArrays)
     GLenum type;
+    bool ranged = false;              // DrawRangeElements: every index is in start..end
+    GLuint start = 0, end = 0;
     inline GLuint get(GLsizei k) const
     {
         if (!indices)
@@ -1021,7 +1023,10 @@ static bool draw_hw(GLenum mode, GLsizei count, const IndexSource &src)
     s_spanCount = 0;
     s_lockDraw = false;
     if (count > 0 && !cpu_prim_needed(mode)) {
-        if (src.indices) {
+        if (src.ranged) {
+            lo = src.start;              // the application's promise (GL 1.2 2.8): no scan
+            hi = src.end;
+        } else if (src.indices) {
             index_bounds(src, count, lo, hi);
         } else {
             lo = (GLuint)src.first;
@@ -2096,9 +2101,27 @@ void APIENTRY glMultiDrawElements(GLenum mode, const GLsizei *count, GLenum type
 void APIENTRY glDrawRangeElements(GLenum mode, GLuint start, GLuint end, GLsizei count,
                                   GLenum type, const GLvoid *indices)
 {
-    if (end < start)
+    if (!valid_mode(mode))
+        GL_ERROR_RETURN(GL_INVALID_ENUM);
+    if (count < 0 || end < start)
         GL_ERROR_RETURN(GL_INVALID_VALUE);
-    glDrawElements(mode, count, type, indices);
+    if (type != GL_UNSIGNED_BYTE && type != GL_UNSIGNED_SHORT && type != GL_UNSIGNED_INT)
+        GL_ERROR_RETURN(GL_INVALID_ENUM);
+    CHECK_NOT_IN_BEGIN();
+    if (GLenum e = primitive_draw_check(mode))
+        GL_ERROR_RETURN(e);
+    indices = resolve_pointer(g_ctx->elementBuffer, indices);
+    if (!indices)
+        return;
+    // The range bounds the vertices the draw reads, so the client arrays
+    // are staged from it without scanning the indices. Indices outside it
+    // are an application error with implementation-dependent results (GL
+    // 1.2 2.8): here they read other staged data.
+    IndexSource src = { 0, indices, type };
+    src.ranged = true;
+    src.start = start;
+    src.end = end;
+    draw(mode, count, src);
 }
 
 void APIENTRY glInterleavedArrays(GLenum format, GLsizei stride, const GLvoid *pointer)

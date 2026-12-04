@@ -397,6 +397,7 @@ struct Context {
     D3DFORMAT colorFormat;
     int depthBits, stencilBits;
     UINT presentInterval;
+    D3DPRESENT_PARAMETERS presentParams;  // xglInit's device (xglSwapInterval resets it)
     unsigned flags;
 
     GLenum error;

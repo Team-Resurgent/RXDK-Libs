@@ -167,6 +167,43 @@ extern "C" unsigned int xglGetGpuWaitMicroseconds(int reset)
 
 namespace xgl {
 
+// Display pacing (xglGetDisplayFrameMicroseconds). D3D calls the swap
+// callback from the GPU's interrupt when it reaches a swap, with the
+// vertical blank the frame goes on screen at: kept here, with its distance
+// from the one before (whole numbers only; the interrupt has no FPU state).
+static volatile DWORD s_flipVBlank, s_flipInterval, s_flipSeen;
+
+static void __cdecl swap_reached(D3DSWAPDATA *data)
+{
+    if (s_flipSeen)
+        s_flipInterval = data->SwapVBlank - s_flipVBlank;
+    s_flipVBlank = data->SwapVBlank;
+    s_flipSeen = 1;
+}
+
+} // namespace xgl
+
+extern "C" unsigned int xglGetDisplayFrameMicroseconds(void)
+{
+    using namespace xgl;
+    if (!g_ctx || !g_ctx->ownsDevice || g_ctx->presentInterval == D3DPRESENT_INTERVAL_IMMEDIATE)
+        return 0;
+    DWORD blanks = s_flipInterval;
+    if (blanks == 0)
+        return 0;
+    static UINT hz;
+    if (!hz) {
+        D3DDISPLAYMODE mode;
+        memset(&mode, 0, sizeof(mode));
+        D3DDevice_GetDisplayMode(&mode);
+        hz = mode.RefreshRate ? mode.RefreshRate : 60;
+    }
+    unsigned long long us = ((unsigned long long)blanks * 1000000ull + hz / 2) / hz;
+    return us > 0xFFFFFFFFull ? 0xFFFFFFFFu : (unsigned int)us;
+}
+
+namespace xgl {
+
 void gpu_idle()
 {
     XGL_PROF(PROF_IDLE);
@@ -433,6 +470,10 @@ int xglInit(const XGLConfig *cfg)
         g_ctx->depthBits = 0;
         g_ctx->stencilBits = 0;
     }
+    // The device is libgl's, so is its swap callback (display pacing).
+    s_flipSeen = 0;
+    s_flipInterval = 0;
+    D3DDevice_SetSwapCallback(swap_reached);
     return 1;
 }
 
@@ -472,6 +513,9 @@ void xglShutdown(void)
     g_ctx = nullptr;
     if (owns) {
         gpu_idle();
+        D3DDevice_SetSwapCallback(nullptr);
+        s_flipSeen = 0;
+        s_flipInterval = 0;
         D3DDevice_Release();
     }
 }

@@ -126,6 +126,21 @@ void xglSetWindowSize(int width, int height);
  * processor to the title's other threads. */
 unsigned int xglGetGpuWaitMicroseconds(int reset);
 
+/* Display pacing: how long the display showed the last frame it moved on
+ * from, in microseconds -- the refresh period times the vertical blanks
+ * between the two swaps (16667 at 60 Hz while every frame is ready for its
+ * vertical blank, 33333 for a frame that was late).
+ *
+ * Step a frame's animation by this rather than by a clock read at the top of
+ * the loop. A title whose GPU is busy most of the frame has its processor
+ * wait for the GPU at a different point in each frame, so the clock reads
+ * 8 ms one frame and 25 ms the next while the display shows a new frame
+ * every 16.7 ms: motion stepped by the clock stutters, motion stepped by this
+ * is even. 0 when it is not known (before the second swap, with
+ * XGL_SWAP_IMMEDIATE, or on a device made by the title, xglInitWithDevice,
+ * whose swap callback is the title's): use a clock then. */
+unsigned int xglGetDisplayFrameMicroseconds(void);
+
 #ifdef __cplusplus
 }
 #endif

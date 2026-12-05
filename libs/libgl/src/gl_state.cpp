@@ -1003,13 +1003,18 @@ void push_fog_gen_mode()
 // NV097_SET_CLIP_MIN/MAX: the window depth range the NV2A culls to (or,
 // with GL_NV_depth_clamp, clamps to). D3D programs viewport MinZ..MaxZ for
 // the fixed pipeline, which is backwards for a reversed glDepthRange
-// (near > far), and 0..1 for vertex programs. GL wants min(n, f)..max(n, f).
+// (near > far), and 0..1 for vertex programs. GL wants min(n, f)..max(n, f):
+// a vertex program's primitives are clipped at its near and far planes
+// (2.11), which after the viewport transform is the depth range, so a
+// program under a partial glDepthRange needs it whether or not depth clamp
+// is on (left at 0..1, what lies past the far plane of a glDepthRange(0,
+// 0.5) pass was drawn into the depth range's other half).
 static bool clip_range_needed()
 {
     const Context *c = g_ctx;
     if (c->depthNear > c->depthFar)
         return true;
-    return c->depthClamp && vp_active() && (c->depthNear != 0.0f || c->depthFar != 1.0f);
+    return vp_active() && (c->depthNear != 0.0f || c->depthFar != 1.0f);
 }
 
 static void push_clip_range()

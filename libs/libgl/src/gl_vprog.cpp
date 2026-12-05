@@ -1752,6 +1752,96 @@ static void gen_insn(Build &b, const VInsn &in)
     }
 }
 
+// ---------------------------------------------------------------------------
+// The XDK's microcode optimizer (libxgraphics, XGOptimizeVertexShader)
+// ---------------------------------------------------------------------------
+//
+// The translation above emits one hardware instruction (or a few) per ARB
+// instruction, in program order. The NV2A runs a vertex program at its
+// dependencies' pace: an instruction that reads a result of the one before
+// waits for it, and a MAC and an ILU operation can issue together. The
+// XDK's optimizer (the one XGAssembleShader and XGSpliceVertexShaders run)
+// strips dead code, renames temporaries, reorders independent instructions
+// into the stalls and pairs MAC with ILU operations, then checks that the
+// result computes what the input did. libgl keeps its own code when that
+// check fails.
+
+// D3DVsInstruction (libxgraphics shadeasm/microcodeformat.h): the fields of
+// one instruction, which the optimizer works on.
+struct XgVsInstruction {
+    unsigned long eos:1, cin:1, om:1, oc:9, owm:4, swm:4, rw:4, rwm:4, cmx:2;
+    unsigned long crr:4, cws:2, czs:2, cys:2, cxs:2, cne:1, bmx:2, brr:4, bws:2, bzs:2, bys:2, bxs:2, bne:1,
+        amx:2;
+    unsigned long arr:4, aws:2, azs:2, ays:2, axs:2, ane:1, va:4, ca:8, mac:4, ilu:3;
+};
+static_assert(sizeof(XgVsInstruction) == 12, "D3DVsInstruction is three words");
+
+struct XgVsProgram {                  // D3DVertexShaderProgram
+    long length;
+    XgVsInstruction ucode[136 * 3];
+};
+
+extern "C" HRESULT XGOptimizeVertexShader(bool optimize, bool globalOptimize, bool verifyOptimizer,
+                                          DWORD shaderType, XgVsProgram *ucode);
+
+// Nonzero: programs keep the translation's code as it is (tests and
+// benches compare the two).
+extern "C" int xgl_vp_unoptimized;
+int xgl_vp_unoptimized = 0;
+
+// From {x, y, z, w} dwords (libxgraphics' ConvertPackedDWordsToUCode).
+static void ucode_unpack(const DWORD *in, XgVsInstruction *u)
+{
+    memset(u, 0, sizeof(*u));
+    DWORD y = in[1], z = in[2], w = in[3];
+    u->aws = y >> 0; u->azs = y >> 2; u->ays = y >> 4; u->axs = y >> 6; u->ane = y >> 8;
+    u->va = y >> 9; u->ca = y >> 13; u->mac = y >> 21; u->ilu = y >> 25;
+    u->crr = (0xc & (z << 2)) | ((w >> 30) & 0x3);
+    u->cws = z >> 2; u->czs = z >> 4; u->cys = z >> 6; u->cxs = z >> 8; u->cne = z >> 10;
+    u->bmx = z >> 11; u->brr = z >> 13; u->bws = z >> 17; u->bzs = z >> 19; u->bys = z >> 21; u->bxs = z >> 23;
+    u->bne = z >> 25; u->amx = z >> 26; u->arr = z >> 28;
+    u->eos = w >> 0; u->cin = w >> 1; u->om = w >> 2; u->oc = w >> 3; u->owm = w >> 12; u->swm = w >> 16;
+    u->rw = w >> 20; u->rwm = w >> 24; u->cmx = w >> 28;
+}
+
+// To {x, y, z, w} dwords (microcodeformat.h's PGM_UWORD*).
+static void ucode_pack(const XgVsInstruction *u, DWORD *out)
+{
+    out[0] = 0;
+    out[1] = (DWORD)u->aws | (DWORD)u->azs << 2 | (DWORD)u->ays << 4 | (DWORD)u->axs << 6 | (DWORD)u->ane << 8 |
+             (DWORD)u->va << 9 | (DWORD)u->ca << 13 | (DWORD)u->mac << 21 | (DWORD)u->ilu << 25;
+    out[2] = (DWORD)u->crr >> 2 | (DWORD)u->cws << 2 | (DWORD)u->czs << 4 | (DWORD)u->cys << 6 |
+             (DWORD)u->cxs << 8 | (DWORD)u->cne << 10 | (DWORD)u->bmx << 11 | (DWORD)u->brr << 13 |
+             (DWORD)u->bws << 17 | (DWORD)u->bzs << 19 | (DWORD)u->bys << 21 | (DWORD)u->bxs << 23 |
+             (DWORD)u->bne << 25 | (DWORD)u->amx << 26 | (DWORD)u->arr << 28;
+    out[3] = (DWORD)u->eos | (DWORD)u->cin << 1 | (DWORD)u->om << 2 | (DWORD)u->oc << 3 | (DWORD)u->owm << 12 |
+             (DWORD)u->swm << 16 | (DWORD)u->rw << 20 | (DWORD)u->rwm << 24 | (DWORD)u->cmx << 28 |
+             (DWORD)u->crr << 30;
+}
+
+// Optimizes b.code (b.ncode instructions, the epilogue included, no end
+// flag) in place when the optimizer makes it shorter and vouches for it.
+static void optimize_ucode(Build &b)
+{
+    if (xgl_vp_unoptimized || b.ncode <= 2)
+        return;
+    XgVsProgram *prog = (XgVsProgram *)malloc(sizeof(XgVsProgram));
+    if (!prog)
+        return;
+    prog->length = b.ncode;
+    for (int i = 0; i < b.ncode; i++)
+        ucode_unpack(b.code + i * 4, &prog->ucode[i]);
+    HRESULT hr = XGOptimizeVertexShader(true, true, true, SASMT_VERTEXSHADER, prog);
+    if (SUCCEEDED(hr) && prog->length > 0 && prog->length <= b.ncode) {
+        for (int i = 0; i < prog->length; i++) {
+            prog->ucode[i].eos = 0;
+            ucode_pack(&prog->ucode[i], b.code + i * 4);
+        }
+        b.ncode = (int)prog->length;
+    }
+    free(prog);
+}
+
 static void generate(Build &b)
 {
     VpProgram *p = b.prog;
@@ -1820,6 +1910,8 @@ static void generate(Build &b)
         return;
     memcpy(b.code + b.ncode * 4, kEpilogue, sizeof(kEpilogue));
     b.ncode += 2;
+    optimize_ucode(b);
+    p->nativeInstructions = b.ncode;
     b.code[(b.ncode - 1) * 4 + 3] |= 1;                               // end of shader
     free(p->ucode);
     p->ucode = (DWORD *)malloc(4 + (size_t)b.ncode * 16);
@@ -2273,6 +2365,11 @@ static void vsp_run(const VspCode &k, const GLfloat *params)
 // reach the GPU through a pass-through program.
 // ---------------------------------------------------------------------------
 
+// Nonzero: every program runs on the CPU (a reference for the GPU's
+// translation; tests and benches set it, as xgl_fbo_force_linear).
+extern "C" int xgl_vp_force_cpu;
+int xgl_vp_force_cpu = 0;
+
 bool vp_cpu()
 {
     if (!vp_active())
@@ -2280,7 +2377,7 @@ bool vp_cpu()
     const VpProgram *p = g_ctx->vpCurrent;
     if (!p->cpuInsn)
         return false;
-    if (!p->native)
+    if (!p->native || xgl_vp_force_cpu)
         return true;
     // Native only without the texture coordinate scaling: on the CPU while
     // a unit's texture needs it (the pass-through program applies it).

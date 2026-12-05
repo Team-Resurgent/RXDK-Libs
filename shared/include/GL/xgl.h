@@ -78,6 +78,13 @@ typedef struct XGLConfig {
  * CPU and draws primitives wholly inside the planes unchanged on the GPU. */
 #define XGL_FLAG_FAST_CLIP_PLANES       0x00000040u
 
+/* Triple buffering: two back buffers, so the GPU starts the next frame while
+ * a finished one waits for the vertical blank. A frame a little over the
+ * refresh period then costs one late frame instead of halving the frame
+ * rate (30 fps on a 60 Hz display). One more back buffer of memory; double
+ * buffered when the device cannot be made with two. */
+#define XGL_FLAG_TRIPLE_BUFFER          0x00000080u
+
 /* Create the D3D device and the GL context. cfg may be NULL for the defaults.
  * Returns 1 on success, 0 on failure. */
 int  xglInit(const XGLConfig *cfg);

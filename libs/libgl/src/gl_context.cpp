@@ -385,7 +385,7 @@ int xglInit(const XGLConfig *cfg)
     pp.BackBufferHeight = h;
     pp.BackBufferFormat = (def.colorBits == 16) ? D3DFMT_R5G6B5
                           : (def.flags & XGL_FLAG_NO_ALPHA) ? D3DFMT_X8R8G8B8 : D3DFMT_A8R8G8B8;
-    pp.BackBufferCount = 1;
+    pp.BackBufferCount = (def.flags & XGL_FLAG_TRIPLE_BUFFER) ? 2 : 1;
     pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
     if (def.depthBits != XGL_NO_DEPTH) {
         pp.EnableAutoDepthStencil = TRUE;
@@ -404,8 +404,16 @@ int xglInit(const XGLConfig *cfg)
     D3DDevice *dev = nullptr;
     unsigned kb0 = avail_kb();
     if (Direct3D_CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr,
-                              D3DCREATE_HARDWARE_VERTEXPROCESSING, &pp, &dev) != S_OK)
-        return 0;
+                              D3DCREATE_HARDWARE_VERTEXPROCESSING, &pp, &dev) != S_OK) {
+        // Triple buffering asked for and the device not made so (memory):
+        // double buffered, as XGL_FLAG_TRIPLE_BUFFER promises.
+        if (pp.BackBufferCount < 2)
+            return 0;
+        pp.BackBufferCount = 1;
+        if (Direct3D_CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, nullptr,
+                                  D3DCREATE_HARDWARE_VERTEXPROCESSING, &pp, &dev) != S_OK)
+            return 0;
+    }
     unsigned kb1 = avail_kb();
     if (!create_context())
         return 0;

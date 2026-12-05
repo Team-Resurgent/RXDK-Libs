@@ -40,6 +40,7 @@
  */
 #include "gl_internal.h"
 #include "gl_pixels.h"
+#include "gl_s3tc.h"
 
 namespace xgl {
 
@@ -2057,41 +2058,47 @@ static void write_level(Texture *t, int face, int level, GLint x, GLint y, GLint
     GLsizei lw = level_dim(t->width, level), lh = level_dim(t->height, level);
     GLsizei ld = t->target == GL_TEXTURE_3D ? level_dim(t->depth, level) : 1;
     if (compressed(t)) {
-        // Patch the decoded level, then compress it again (padded to 4x4).
-        uint8_t *rgba;
-        bool whole = x == 0 && y == 0 && w == lw && h == lh;
-        if (whole || !(t->definedLevels[face] & (1u << level))) {
-            rgba = (uint8_t *)calloc((size_t)lw * lh, 4);
-        } else {
-            rgba = read_level_linear(t, face, level);
+        // The whole level is compressed again: the new texels, patched into
+        // the decoded level when they are only part of it.
+        const uint8_t *rgba = lin;
+        uint8_t *patched = nullptr;
+        if (!(x == 0 && y == 0 && w == lw && h == lh)) {
+            patched = (t->definedLevels[face] & (1u << level)) ? read_level_linear(t, face, level)
+                                                                : (uint8_t *)calloc((size_t)lw * lh, 4);
+            if (!patched)
+                GL_ERROR_RETURN(GL_OUT_OF_MEMORY);
+            for (GLsizei r = 0; r < h; r++)
+                memcpy(patched + ((size_t)(y + r) * lw + x) * 4, lin + (size_t)r * w * 4, (size_t)w * 4);
+            rgba = patched;
         }
-        if (!rgba)
-            GL_ERROR_RETURN(GL_OUT_OF_MEMORY);
-        for (GLsizei r = 0; r < h; r++)
-            memcpy(rgba + ((size_t)(y + r) * lw + x) * 4, lin + (size_t)r * w * 4, (size_t)w * 4);
-        GLsizei pw = (lw + 3) & ~3, ph = (lh + 3) & ~3;
         // GL_COMPRESSED_RGB_S3TC_DXT1 has no alpha: every texel is opaque
         // (the source's alpha would make DXT1 blocks transparent black).
-        bool opaque = t->baseFormat == GL_RGB;
-        uint32_t *argb = (uint32_t *)malloc((size_t)pw * ph * 4);
-        if (!argb) {
-            free(rgba);
-            GL_ERROR_RETURN(GL_OUT_OF_MEMORY);
-        }
-        for (GLsizei r = 0; r < ph; r++) {
-            for (GLsizei q = 0; q < pw; q++) {
-                const uint8_t *p = rgba + ((size_t)(r < lh ? r : lh - 1) * lw + (q < lw ? q : lw - 1)) * 4;
-                argb[(size_t)r * pw + q] = (opaque ? 0xFF000000u : (uint32_t)p[3] << 24) | (uint32_t)p[0] << 16 |
-                                           (uint32_t)p[1] << 8 | p[2];
-            }
-        }
+        S3tcMode mode = t->fmt == D3DFMT_DXT1 ? (t->baseFormat == GL_RGB ? S3TC_DXT1_OPAQUE : S3TC_DXT1_PUNCH)
+                        : t->fmt == D3DFMT_DXT3 ? S3TC_DXT3 : S3TC_DXT5;
+        GLsizei bw = (lw + 3) / 4, bh = (lh + 3) / 4;
         LevelMap m;
         lock_level(t->tex, t->target, face, level, m, false);
-        XGCompressRect(m.bits, t->fmt, (DWORD)(pw / 4 * t->blockBytes), pw, ph, argb,
-                       D3DFMT_LIN_A8R8G8B8, pw * 4, 0.5f, 0);
+        uint8_t block[64];
+        for (GLsizei by = 0; by < bh; by++) {
+            for (GLsizei bx = 0; bx < bw; bx++) {
+                // A block past the level's edge repeats its last row and column.
+                for (int r = 0; r < 4; r++) {
+                    GLsizei sy = by * 4 + r < lh ? by * 4 + r : lh - 1;
+                    const uint8_t *row = rgba + (size_t)sy * lw * 4;
+                    if (bx * 4 + 4 <= lw) {
+                        memcpy(block + r * 16, row + (size_t)bx * 16, 16);
+                    } else {
+                        for (int c = 0; c < 4; c++) {
+                            GLsizei sx = bx * 4 + c < lw ? bx * 4 + c : lw - 1;
+                            memcpy(block + r * 16 + c * 4, row + (size_t)sx * 4, 4);
+                        }
+                    }
+                }
+                s3tc_compress_block(block, mode, m.bits + ((size_t)by * bw + bx) * t->blockBytes);
+            }
+        }
         unlock_level(t->tex, t->target, face, level);
-        free(argb);
-        free(rgba);
+        free(patched);
         return;
     }
     LevelMap m;

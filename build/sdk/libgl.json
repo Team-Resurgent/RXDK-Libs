@@ -45,6 +45,7 @@
         "libs/libgl/src/gl_vertex.cpp",
         "libs/libgl/src/gl_arrays.cpp",
         "libs/libgl/src/gl_texture.cpp",
+        "libs/libgl/src/gl_s3tc.cpp",
         "libs/libgl/src/gl_pixels.cpp",
         "libs/libgl/src/gl_get.cpp",
         "libs/libgl/src/gl_light.cpp",

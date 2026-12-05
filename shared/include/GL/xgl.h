@@ -141,6 +141,25 @@ unsigned int xglGetGpuWaitMicroseconds(int reset);
  * whose swap callback is the title's): use a clock then. */
 unsigned int xglGetDisplayFrameMicroseconds(void);
 
+/* Compresses an image to S3TC with libgl's encoder: the same blocks
+ * glTexImage2D stores when it is given uncompressed pixels and an S3TC
+ * internal format. Compressing is processor work (on the order of 100 ms
+ * for a 512x512 image with its mipmaps): call this on a loading thread, any
+ * thread (it touches no GL state), and hand the result to
+ * glCompressedTexImage2DARB, which only copies it. Then the thread that
+ * draws never stalls on it.
+ *
+ * pixels: width x height texels of 4 bytes, rows tightly packed, in GL's
+ *   row order; format GL_RGBA or GL_BGRA (GL_UNSIGNED_BYTE).
+ * internalFormat: GL_COMPRESSED_RGB_S3TC_DXT1_EXT (alpha ignored),
+ *   GL_COMPRESSED_RGBA_S3TC_DXT1_EXT (alpha below 128 transparent),
+ *   GL_COMPRESSED_RGBA_S3TC_DXT3_EXT or GL_COMPRESSED_RGBA_S3TC_DXT5_EXT.
+ * out: room for the compressed image; NULL to ask for its size.
+ * Returns the compressed size in bytes (the imageSize to pass to
+ * glCompressedTexImage2DARB), 0 for an argument it does not take. */
+unsigned int xglCompressS3TC(const void *pixels, int width, int height, unsigned int format,
+                             unsigned int internalFormat, void *out);
+
 #ifdef __cplusplus
 }
 #endif

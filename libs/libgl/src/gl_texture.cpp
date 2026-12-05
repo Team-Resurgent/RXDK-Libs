@@ -3216,6 +3216,26 @@ static Texture *unit_texture(int u)
     return nullptr;
 }
 
+bool texgen_hides_inputs(int u)
+{
+    const TexUnit &tu = g_ctx->unit[u];
+    // The coordinates the unit samples with: s, t and q always (1D textures
+    // are one texel high, but t still picks border texels with GL_CLAMP);
+    // r for 3D and cube maps, shadow compares, and texture shader stages.
+    bool row[4] = { true, true, true, true };
+    if (!shader_on())
+        row[2] = unit_needs_r(u) || shadow_compares(unit_texture(u));
+    const Mat4 &m = tu.stack[tu.depth];
+    for (int k = 0; k < 3; k++) {
+        if (tu.genEnabled[k])
+            continue;
+        for (int r = 0; r < 4; r++)
+            if (row[r] && m.m[k * 4 + r] != 0.0f)
+                return false;
+    }
+    return true;
+}
+
 // Tests and benchmarks: 1 = clip on the CPU, 2 = per fragment where the
 // stages allow (as XGL_FLAG_FAST_CLIP_PLANES), 0 = as the flags say.
 extern "C" int xgl_clip_mode;

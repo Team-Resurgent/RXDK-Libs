@@ -957,6 +957,10 @@ bool texture_overrides_needed();
 // Texture coordinate generation (gl_texgen.cpp)
 void texgen_init();
 bool texgen_active(int unit);
+// Texgen on unit u, 3-wide inputs (q = 1): the coordinates it samples with
+// come only from generated components through the texture matrix, so the
+// input's s, t, r that are not generated can be anything (gl_texture.cpp).
+bool texgen_hides_inputs(int unit);
 void texgen_push_stage(int unit, DWORD stage);
 void texgen_push_clip(DWORD stage, const float planes[16]);
 void plane_to_eye(GLfloat out[4], const GLfloat p[4]);

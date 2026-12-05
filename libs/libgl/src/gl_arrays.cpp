@@ -468,7 +468,8 @@ static void draw_arrays_chunks(GLenum mode, GLsizei count, const IndexSource &sr
 // program the streams go to the registers the program reads (the
 // conventional arrays at D3D's input registers, generic ones at theirs);
 // under the fixed pipeline to D3D's fixed-function inputs. Anything else
-// (client memory, other types, texgen without an array, 4-wide coordinates
+// (client memory, other types, texgen whose non-generated components come
+// from a 1/2/4-wide array or the current coordinate, 4-wide coordinates
 // under the fixed pipeline) takes the packed path below.
 
 static int type_size(GLenum type);
@@ -607,8 +608,35 @@ static int hw_streams(GLenum mode, HwStream *s, int texSize[kMaxUnits], const vo
         texSize[u] = 2;
         if (!unit_textured(u))
             continue;
-        if (texgen_active(u))
-            return -1;                 // generated coordinates want 3-wide inputs
+        if (texgen_active(u)) {
+            // D3D sets a unit's texture transform up only for a coordinate
+            // its declaration has, 3 wide (measured, local/texgen-vbo: with
+            // none, or 2 wide, the coordinates came out constant). A 3-wide
+            // array is that input. Without an array, when the components
+            // not generated do not reach the sampled coordinates, any 3-float
+            // stream will do (the generator replaces the rest): the position
+            // or normal one. Anything else takes the packed path.
+            texSize[u] = 3;
+            const ClientArray &ta = c->texArray[u];
+            if (ta.enabled) {
+                if (ta.size != 3 || !hw_add(s, n, ta, D3DVSDE_TEXCOORD0 + (DWORD)u, 3, 3))
+                    return -1;
+                continue;
+            }
+            if (!texgen_hides_inputs(u) || n >= 16)
+                return -1;
+            int k = 0;
+            while (k < n && !((s[k].reg == D3DVSDE_POSITION || s[k].reg == D3DVSDE_NORMAL) &&
+                              (s[k].type == D3DVSDT_FLOAT3 || s[k].type == D3DVSDT_FLOAT4)))
+                k++;
+            if (k == n)
+                return -1;
+            s[n] = s[k];
+            s[n].reg = D3DVSDE_TEXCOORD0 + (DWORD)u;
+            s[n].type = D3DVSDT_FLOAT3;
+            n++;
+            continue;
+        }
         if (!c->texArray[u].enabled)
             continue;                  // the current coordinate
         if (!hw_add(s, n, c->texArray[u], D3DVSDE_TEXCOORD0 + (DWORD)u, 2, 3))

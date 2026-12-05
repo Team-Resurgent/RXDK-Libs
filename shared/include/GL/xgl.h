@@ -110,6 +110,15 @@ void xglGetDrawableSize(int *width, int *height);
  * buffer (the default). */
 void xglSetWindowSize(int width, int height);
 
+/* Time libgl has spent waiting for the GPU since the last call that reset it,
+ * in microseconds: glFinish, readbacks, buffer and texture updates that had to
+ * wait for draws still in flight, and the swap holding a frame back for the
+ * display (vsync). Read it once a frame, with reset 1: a frame whose wait is
+ * near zero is limited by the processor, one that waits several milliseconds
+ * is limited by the GPU (or by vsync). While libgl waits it gives the
+ * processor to the title's other threads. */
+unsigned int xglGetGpuWaitMicroseconds(int reset);
+
 #ifdef __cplusplus
 }
 #endif

@@ -709,6 +709,7 @@ struct Context {
 extern Context *g_ctx;
 
 void gpu_idle();                      // wait for the GPU (gl_context.cpp)
+void fence_wait(DWORD fence);         // wait for one D3D fence, yielding the CPU
 
 // Cycle counters (RXDK-Libs-Tests/Piglit local/perf-bench prints them): time spent in
 // libgl's main per-draw paths, and full GPU waits. Built in only with

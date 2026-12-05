@@ -1430,9 +1430,7 @@ static int tex_new_entry()
     }
     if (oldest >= 0) {
         DWORD f = tex_cover(s_use[oldest].leftSeq, true);
-        D3DDevice_KickPushBuffer();
-        while (D3DDevice_IsFencePending(f)) {
-        }
+        fence_wait(f);
         tex_fences_poll();                // (s_doneSeq: past the oldest use and maybe more)
         return oldest;
     }
@@ -1497,12 +1495,7 @@ static void tex_wait(D3DBaseTexture *x)
     if (s_use[i].onStage || s_use[i].drawnEpoch == g_gpuEpoch + 1) {
         gpu_idle();
     } else if (s_use[i].leftEpoch == g_gpuEpoch) {
-        DWORD f = tex_cover(s_use[i].leftSeq, true);
-        if (D3DDevice_IsFencePending(f)) {
-            D3DDevice_KickPushBuffer();
-            while (D3DDevice_IsFencePending(f)) {
-            }
-        }
+        fence_wait(tex_cover(s_use[i].leftSeq, true));
     }
 }
 

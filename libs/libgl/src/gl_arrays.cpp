@@ -795,9 +795,7 @@ static uint8_t *stage_alloc(size_t bytes)
         if (s_lock.seg == next)
             s_lock.valid = false;              // the locked copy is about to be overwritten
         if (s_segFenced[next]) {
-            D3DDevice_KickPushBuffer();
-            while (D3DDevice_IsFencePending(s_segFence[next])) {
-            }
+            fence_wait(s_segFence[next]);
             s_segFenced[next] = false;
         }
         s_stagePos = next * kSegmentBytes;

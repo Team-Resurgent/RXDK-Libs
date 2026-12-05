@@ -100,6 +100,73 @@ static unsigned avail_kb()
 extern "C" unsigned long long xgl_prof[18];
 unsigned long long xgl_prof[18];
 
+// Waits for a fence without D3D's sleep (see above). The console has one CPU,
+// so how the wait gives it up decides what the title's other threads (a
+// loader, a sound bank build, a streamer) get and how late the drawing thread
+// comes back:
+// - a bare spin holds the CPU for as long as the GPU is busy, starving them;
+// - yielding (SwitchToThread) hands over the rest of the quantum, and a busy
+//   thread of the same priority keeps it all, 20 ms, which is a whole frame
+//   and more at 60 Hz (measured: every libgl wait came back 20 ms late while
+//   a loader ran);
+// - sleeping one timer tick releases the CPU to any thread at any priority
+//   and returns within about a millisecond, before a thread of lower priority
+//   can hold it up.
+// So a short wait (most of them: a draw or two still in flight) is spun out,
+// and a long one sleeps a tick at a time. A title that keeps worker threads
+// busy should still run its drawing thread above their priority, so that it
+// takes the CPU back as soon as it wakes.
+static const unsigned long long kFenceSpinCycles = 100000; // ~0.14 ms at 733 MHz
+
+// The kernel's delay (xboxkrnl ordinal 99). Sleep(1) asks for a whole
+// millisecond; the shortest relative interval asks only for the next clock
+// tick.
+extern "C" LONG __stdcall KeDelayExecutionThread(CHAR WaitMode, BOOLEAN Alertable, LARGE_INTEGER *Interval);
+
+// Performance counter ticks spent in fence_wait (xglGetGpuWaitMicroseconds).
+static unsigned long long s_waitTicks;
+
+void fence_wait(DWORD fence)
+{
+    if (!D3DDevice_IsFencePending(fence))
+        return;
+    D3DDevice_KickPushBuffer();
+    LARGE_INTEGER start;
+    QueryPerformanceCounter(&start);
+    unsigned long long until = __builtin_ia32_rdtsc() + kFenceSpinCycles;
+    while (D3DDevice_IsFencePending(fence)) {
+        if (__builtin_ia32_rdtsc() < until) {
+            __asm__ __volatile__("rep; nop");   // PAUSE (a plain NOP on the Pentium III)
+        } else {
+            LARGE_INTEGER tick;
+            tick.QuadPart = -1;                 // 100 ns, relative: up to the next tick
+            KeDelayExecutionThread(1 /* UserMode */, FALSE, &tick);
+        }
+    }
+    LARGE_INTEGER end;
+    QueryPerformanceCounter(&end);
+    s_waitTicks += (unsigned long long)(end.QuadPart - start.QuadPart);
+}
+
+} // namespace xgl
+
+extern "C" unsigned int xglGetGpuWaitMicroseconds(int reset)
+{
+    static unsigned long long frequency;
+    if (!frequency) {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        frequency = f.QuadPart > 0 ? (unsigned long long)f.QuadPart : 1;
+    }
+    unsigned long long ticks = xgl::s_waitTicks;
+    unsigned long long us = ticks / frequency * 1000000ull + ticks % frequency * 1000000ull / frequency;
+    if (reset)
+        xgl::s_waitTicks = 0;
+    return us > 0xFFFFFFFFull ? 0xFFFFFFFFu : (unsigned int)us;
+}
+
+namespace xgl {
+
 void gpu_idle()
 {
     XGL_PROF(PROF_IDLE);
@@ -108,8 +175,7 @@ void gpu_idle()
 #endif
     DWORD f = D3DDevice_InsertFence();
     D3DDevice_KickPushBuffer();
-    while (D3DDevice_IsFencePending(f)) {
-    }
+    fence_wait(f);
     g_gpuEpoch++;                     // every draw so far is done (buffer_busy)
 }
 
@@ -402,10 +468,24 @@ void xglShutdown(void)
     }
 }
 
+// D3D throttles a swap on the one two swaps before it (SWAP_THROTTLE_QUEUE_SIZE
+// in libd3d8's device.hpp) and waits with BlockOnTime, which either spins with
+// the CPU held or sleeps on the patched-in interrupt that can be missed (see
+// gpu_idle): measured, a 720p title's loading screen stood still for 1.7 s in
+// one such swap. So libgl waits for that swap itself first, with a fence put in
+// just after it (never earlier than D3D's own), and D3D finds nothing to wait
+// for.
+static DWORD s_swapFence[2];
+static bool s_swapFenced[2];
+static unsigned s_swapCount;
+
 void xglSwapBuffers(void)
 {
     if (!g_ctx)
         return;
+    unsigned slot = s_swapCount & 1;  // holds the fence of the swap two back
+    if (s_swapFenced[slot])
+        fence_wait(s_swapFence[slot]);
     // A multisampled back buffer is resolved by D3D drawing it as a quad
     // through texture stage 0 (present.cpp's copy), which leaves
     // D3DRS_POINTSPRITEENABLE alone; while it is on, D3D's fixed-function
@@ -416,6 +496,9 @@ void xglSwapBuffers(void)
     if (sprite)
         D3DDevice_SetRenderState(D3DRS_POINTSPRITEENABLE, FALSE);
     D3DDevice_Swap(D3DSWAP_DEFAULT);
+    s_swapFence[slot] = D3DDevice_InsertFence();
+    s_swapFenced[slot] = true;
+    s_swapCount++;
     if (sprite)
         apply_point_line();
     if (g_ctx->fbo) {

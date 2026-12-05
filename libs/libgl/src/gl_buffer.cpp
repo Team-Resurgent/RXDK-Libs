@@ -119,8 +119,7 @@ static void reap_deferred(bool wait)
     for (int i = 0; i < s_deferredCount; i++) {
         if (wait || !D3DDevice_IsFencePending(s_deferred[i].fence)) {
             if (wait)
-                while (D3DDevice_IsFencePending(s_deferred[i].fence)) {
-                }
+                fence_wait(s_deferred[i].fence);
             XPhysicalFree(s_deferred[i].data);
         } else {
             s_deferred[k++] = s_deferred[i];
@@ -809,9 +808,10 @@ void APIENTRY glGetOcclusionQueryivNV(GLuint id, GLenum pname, GLint *params)
 }
 
 // ---------------------------------------------------------------------------
-// GL_NV_fence: D3D fences (D3DDevice_InsertFence). Waiting spins on
-// IsFencePending after kicking the push buffer, as gpu_idle does (D3D's
-// BlockOnFence can miss its wake-up).
+// GL_NV_fence: D3D fences (D3DDevice_InsertFence). Waiting polls
+// IsFencePending after kicking the push buffer, yielding the CPU between
+// polls (fence_wait, as gpu_idle does; D3D's BlockOnFence can miss its
+// wake-up).
 // ---------------------------------------------------------------------------
 
 struct Fence {
@@ -916,8 +916,9 @@ void APIENTRY glFinishFenceNV(GLuint fence)
     Fence *f = fence_lookup(fence);
     if (!f || !f->set)
         GL_ERROR_RETURN(GL_INVALID_OPERATION);
-    D3DDevice_KickPushBuffer();
-    while (!fence_done(f)) {
+    if (!fence_done(f)) {
+        fence_wait(f->d3d);
+        f->done = true;
     }
 }
 

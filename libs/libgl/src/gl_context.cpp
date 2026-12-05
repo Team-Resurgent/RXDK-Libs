@@ -373,6 +373,20 @@ using namespace xgl;
 
 extern "C" {
 
+// D3D throttles a swap on the one two swaps before it (SWAP_THROTTLE_QUEUE_SIZE
+// in libd3d8's device.hpp) and waits with BlockOnTime, which either spins with
+// the CPU held or sleeps on the patched-in interrupt that can be missed (see
+// gpu_idle): measured, a 720p title's loading screen stood still for 1.7 s in
+// one such swap. So libgl waits for that swap itself first, with a fence put in
+// just after it (never earlier than D3D's own), and D3D finds nothing to wait
+// for. The fences belong to the device: a new device numbers its fences from
+// the start again, so one kept from the last would not be reached for as many
+// fences as the old device had put in (measured: piglit's next test hung in its
+// first swap). xglShutdown forgets them.
+static DWORD s_swapFence[2];
+static bool s_swapFenced[2];
+static unsigned s_swapCount;
+
 int xglInit(const XGLConfig *cfg)
 {
     if (g_ctx)
@@ -511,6 +525,8 @@ void xglShutdown(void)
     bool owns = g_ctx->ownsDevice;
     free(g_ctx);
     g_ctx = nullptr;
+    s_swapFenced[0] = s_swapFenced[1] = false;
+    s_swapCount = 0;
     if (owns) {
         gpu_idle();
         D3DDevice_SetSwapCallback(nullptr);
@@ -519,17 +535,6 @@ void xglShutdown(void)
         D3DDevice_Release();
     }
 }
-
-// D3D throttles a swap on the one two swaps before it (SWAP_THROTTLE_QUEUE_SIZE
-// in libd3d8's device.hpp) and waits with BlockOnTime, which either spins with
-// the CPU held or sleeps on the patched-in interrupt that can be missed (see
-// gpu_idle): measured, a 720p title's loading screen stood still for 1.7 s in
-// one such swap. So libgl waits for that swap itself first, with a fence put in
-// just after it (never earlier than D3D's own), and D3D finds nothing to wait
-// for.
-static DWORD s_swapFence[2];
-static bool s_swapFenced[2];
-static unsigned s_swapCount;
 
 void xglSwapBuffers(void)
 {

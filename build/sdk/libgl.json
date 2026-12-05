@@ -7,7 +7,6 @@
       "outSubdir": "gl",
       "flags": [
         "-std=c++17",
-        "-ffreestanding",
         "-fno-stack-protector",
         "-fdata-sections",
         "-ffunction-sections",
@@ -18,7 +17,6 @@
         "-fms-extensions",
         "-fms-compatibility",
         "-fno-sanitize=undefined",
-        "-fno-builtin",
         "-Wall",
         "-Wno-unused-parameter",
         "-Wno-unused-function",
@@ -65,7 +63,8 @@
         "libs/libgl/src/gl_imaging.cpp",
         "libs/libgl/src/gl_dispatch.cpp",
         "libs/libgl/src/gl_procaddress.cpp"
-      ]
+      ],
+      "optRelease": "-O2"
     }
   ]
 }

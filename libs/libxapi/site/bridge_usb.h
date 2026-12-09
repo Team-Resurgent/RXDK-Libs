@@ -56,6 +56,34 @@ unsigned long DbgPrint(const char *Format, ...);
 #define RXDK_USB_TRACE_MSG2(msg, a, b) ((void)0)
 #endif
 
+/*
+ * One DbgPrint line per enumeration step and device (descriptors, interfaces,
+ * which driver took it, why it was refused). Off in the shipped libraries; a
+ * build passes -DRXDK_USB_ENUM_TRACE=1 to see why a USB device is not picked up.
+ * The argument is a parenthesised DbgPrint argument list, used where ntos.h is in.
+ */
+#ifndef RXDK_USB_ENUM_TRACE
+#define RXDK_USB_ENUM_TRACE 0
+#endif
+#if RXDK_USB_ENUM_TRACE
+/*
+ * RxdkUsbTrace (usb/xid/xid.cpp) prints the line with DbgPrint and keeps it in
+ * a ring buffer a title drains with RxdkUsbTraceRead, so a retail console (no
+ * debug output) can save the trace to a file.
+ */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void __cdecl RxdkUsbTrace(const char *Format, ...);
+unsigned long __cdecl RxdkUsbTraceRead(char *Buffer, unsigned long Size);
+#ifdef __cplusplus
+}
+#endif
+#define USB_ENUM_TRACE(args) RxdkUsbTrace args
+#else
+#define USB_ENUM_TRACE(args) ((void)0)
+#endif
+
 #ifdef DECLSPEC_IMPORT
 #undef DECLSPEC_IMPORT
 #endif

@@ -13,6 +13,8 @@
 #pragma once
 #define __XID_H__
 
+#include "padcore.h"
+
 
 //-----------------------------------------------
 // Byte align all the structures
@@ -40,6 +42,9 @@ typedef struct _XID_GLOBALS             *PXID_GLOBALS;
 #define HID_BOOT_PROTOCOL     0x00
 #define HID_SET_IDLE          0x0A
 #define HID_IDLE_INFINITE     0x00
+#define HID_DESCRIPTOR_TYPE          0x21
+#define HID_REPORT_DESCRIPTOR_TYPE   0x22
+#define HID_DESCRIPTOR_LENGTH        9
 
 //--------------------------------------------------
 //  XINPUT_KEYBOARD is not defined in public headers
@@ -164,7 +169,7 @@ typedef struct _XID_DEVICE_NODE
     UCHAR                   PendingRemove:1;
     UCHAR                   Opened:1;
     UCHAR                   Ready:1;
-    UCHAR                   Padding:4;
+    UCHAR                   ForeignKind:4;      // RXDK_PAD_* for a translated non-Xbox pad, 0 for XID devices
     UCHAR                   InterfaceNumber;
     UCHAR                   MaxPacketIn;        //MaxPacket is a WORD, but per specification cannot exceed 64.
     UCHAR                   MaxPacketOut;       //MaxPacket is a WORD, but per specification cannot exceed 64.
@@ -219,7 +224,58 @@ typedef struct _XID_OPEN_DEVICE
     UCHAR                 Pad:3;
     PXID_TYPE_INFORMATION TypeInformation;
     PXID_OPEN_DEVICE      NextOpenDevice;
+    //  Added for foreign pads (XID_DEVICE_NODE.ForeignKind), after every XDK
+    //  field so their offsets stay as the XDK had them: the pad's own input
+    //  report, translated into ReportForUrb, and its own output report.
+    UCHAR                 ForeignInput[RXDK_PAD_MAX_INPUT];
+    UCHAR                 ForeignOutput[RXDK_PAD_MAX_OUTPUT];
+    UCHAR                 ForeignErrors;    // polls failed in a row (XID_NewInterruptData)
+    UCHAR                 ForeignSequence;  // the pad's output packet counter (GIP)
+    RXDK_PAD_STATE        ForeignState;     // what the pad told us (calibration)
+    //  The pad's start-up packets (XID_fForeignInitStart), sent with their own
+    //  URB and buffer so they never meet a rumble report in flight.
+    UCHAR                 ForeignInitIndex;
+    UCHAR                 ForeignInitBusy;
+    UCHAR                 ForeignInit[RXDK_PAD_MAX_OUTPUT];
+    URB                   ForeignUrb;
+    //  The wait before and between start-up packets, for a pad that needs one
+    //  (RxdkPadInitSettle, RxdkPadInitWait): until a set time, or until the
+    //  answer in ForeignAwait comes. ForeignInitDpc.DeferredRoutine is zero
+    //  until used.
+    KTIMER                ForeignInitTimer;
+    KDPC                  ForeignInitDpc;
+    RXDK_PAD_AWAIT        ForeignAwait;
+    UCHAR                 ForeignInitLength;    // of the start-up packet last sent
+    //  A pad whose rumble runs out (RxdkPadOutputRefreshMs, a Steam
+    //  Controller) gets it again on this timer while it is not zero, with the
+    //  start-up transfer (both packets, XID_ForeignRumbleRefreshProc).
+    //  ForeignRumbleDpc.DeferredRoutine is zero until used.
+    KTIMER                ForeignRumbleTimer;
+    KDPC                  ForeignRumbleDpc;
+    USHORT                ForeignLeft;
+    USHORT                ForeignRight;
+    UCHAR                 ForeignRumbleOn;
+    //  Until the pad sends anything, its start-up packets are sent again every
+    //  second (XID_ForeignRetryProc): a pad still busy restarting after the box
+    //  rebooted drops the first ones.
+    //  Acknowledgements the pad asks for (a GIP message flagged for one).
+    UCHAR                 ForeignAckBusy;
+    UCHAR                 ForeignAck[16];
+    URB                   ForeignAckUrb;
+    UCHAR                 ForeignHeard;     // the pad has sent something since open
+    UCHAR                 ForeignRetries;
+    KTIMER                ForeignTimer;
+    KDPC                  ForeignDpc;
 } XID_OPEN_DEVICE;
+
+//  Polls of a foreign pad that may fail in a row with a transfer error (CRC,
+//  no response, ...) before the pad is given up as not responding. XID devices
+//  are given up at the first failure, as in the XDK.
+#define XID_FOREIGN_MAX_POLL_ERRORS 10
+
+//  Rounds of start-up packets sent to a silent foreign pad after the first,
+//  one a second.
+#define XID_FOREIGN_INIT_RETRIES    10
 #include <POPPACK.H>
 
 //------------------------------------------------------------
@@ -244,6 +300,9 @@ typedef struct _XID_GLOBALS
     UCHAR                       EnumNode;
     KTIMER                      EnumWatchdogTimer;
     KDPC                        EnumWatchdogTimerDpc;
+    //  Foreign pad enumeration (XID_EnumForeign and the steps after it).
+    PVOID                       EnumForeignReportBuffer;
+    UCHAR                       EnumForeignMaxPacket0;
 } XID_GLOBALS;
 extern XID_GLOBALS XID_Globals;
 
@@ -293,8 +352,24 @@ XID_SyncComplete(
     PKEVENT SyncEvent
     );
 
-__inline 
-PXID_OPEN_DEVICE 
+//  Length of one interrupt-IN transfer: the XID report, or for a foreign pad
+//  its own report, up to its endpoint's packet size.
+__inline
+ULONG
+XID_InputTransferLength(PXID_DEVICE_NODE XidNode)
+{
+    return XidNode->ForeignKind ? XidNode->MaxPacketIn : XidNode->bMaxInputReportSize;
+}
+
+__inline
+PVOID
+XID_InputTransferBuffer(PXID_OPEN_DEVICE OpenDevice)
+{
+    return OpenDevice->XidNode->ForeignKind ? (PVOID)OpenDevice->ForeignInput : (PVOID)OpenDevice->ReportForUrb;
+}
+
+__inline
+PXID_OPEN_DEVICE
 XID_AllocateHandle()
 {
     PXID_OPEN_DEVICE retVal = XID_Globals.DeviceHandles;

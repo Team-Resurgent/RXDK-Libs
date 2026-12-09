@@ -1168,6 +1168,13 @@ HCD_DisableRootHubPort(
     IN ULONG                    PortNumber
     );
 
+VOID
+HCD_SuspendRootHubPort(
+    IN PVOID                    HcdExtension,
+    IN ULONG                    PortNumber,
+    IN BOOLEAN                  Suspend
+    );
+
 #ifdef __cplusplus
 }  /* extern "C" */
 #endif

@@ -285,6 +285,21 @@ XInputGetCapabilities(
     {
         errorCode = ERROR_ACCESS_DENIED;
     }
+    else if(xidNode->ForeignKind)
+    {
+        //
+        //  A foreign pad has no GET_CAPABILITIES; it has every gamepad
+        //  control and both motors, at full resolution.
+        //
+        pCapabilities->In.Gamepad.wButtons = 0x00FF;
+        RtlFillMemory(pCapabilities->In.Gamepad.bAnalogButtons, sizeof(pCapabilities->In.Gamepad.bAnalogButtons), 0xFF);
+        pCapabilities->In.Gamepad.sThumbLX = (SHORT)0xFFFF;
+        pCapabilities->In.Gamepad.sThumbLY = (SHORT)0xFFFF;
+        pCapabilities->In.Gamepad.sThumbRX = (SHORT)0xFFFF;
+        pCapabilities->In.Gamepad.sThumbRY = (SHORT)0xFFFF;
+        pCapabilities->Out.Rumble.wLeftMotorSpeed = 0xFFFF;
+        pCapabilities->Out.Rumble.wRightMotorSpeed = 0xFFFF;
+    }
     else
     {
         //
@@ -656,8 +671,8 @@ XInputPoll(
                 if(xidNode->AlamoHack) XID_AlamoStartPoll(openDevice);
                 else {
                 #endif
-                openDevice->Urb.BulkOrInterruptTransfer.TransferBufferLength = 
-                                            openDevice->XidNode->bMaxInputReportSize;
+                openDevice->Urb.BulkOrInterruptTransfer.TransferBufferLength =
+                                            XID_InputTransferLength(openDevice->XidNode);
                 openDevice->XidNode->Device->SubmitRequest(&openDevice->Urb);  
                 #ifdef ALAMO_RAW_DATA_HACK
                 }

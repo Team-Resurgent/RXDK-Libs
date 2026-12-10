@@ -129,9 +129,14 @@ XID_ClearOutputStallComplete(
 
 VOID XID_EnumLegacy1(PURB Urb, PXID_DEVICE_NODE XidNode);
 VOID XID_EnumForeign(PURB Urb, PXID_DEVICE_NODE XidNode);
+#if RXDK_USB_ENUM_TRACE
+VOID XID_EnumNoInput(PURB Urb, PXID_DEVICE_NODE XidNode);
+#endif
 static VOID XID_fBuildForeignOutput(PXID_OPEN_DEVICE OpenDevice, PURB Urb, PUCHAR Buffer, ULONG Length,
                                     UCHAR ReportId, PURB_COMPLETE_PROC CompleteProc, PVOID Context);
-static VOID XID_fForeignInitStart(PXID_OPEN_DEVICE OpenDevice);
+static VOID XID_fForeignInitStart(PXID_OPEN_DEVICE OpenDevice, UCHAR FirstIndex = 0);
+static VOID XID_fOpenForeignPartner(PXID_OPEN_DEVICE OpenDevice);
+static VOID XID_fGripWatchStart(PXID_OPEN_DEVICE OpenDevice);
 static VOID XID_fForeignInitWait(PXID_OPEN_DEVICE OpenDevice, ULONG Milliseconds);
 static VOID XID_fForeignInitReply(PXID_OPEN_DEVICE OpenDevice, const UCHAR *Report, ULONG Length);
 static VOID XID_fForeignInitNext(PXID_OPEN_DEVICE OpenDevice);
@@ -347,7 +352,7 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     //
     //  Figure out how many nodes we need
     //
-    XID_Globals.DeviceNodeCount = XGetPortCount()*XID_MAX_DEVICE_PER_PORT;
+    XID_Globals.DeviceNodeCount = XGetPortCount()*XID_NODES_PER_PORT;
 
     //
     //  Walk the Device Type Table (and properly register each type)
@@ -383,6 +388,9 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     {
         handleCount = XID_Globals.DeviceNodeCount;
     }
+    //  One more, not counted against the title's: a Joy-Con grip's second
+    //  Joy-Con (XID_fOpenForeignPartner).
+    handleCount++;
 
     //
     //  Allocate a block for the device type table, device nodes and handles
@@ -526,6 +534,24 @@ XID_AddDevice(
             //  Not an input device: XID is also offered vendor-specific interfaces
             //  (other makers' pads), which need not have an interrupt-IN endpoint.
             USB_ENUM_TRACE(("rxdk-usb: XID: interface %u has no interrupt-IN endpoint\n", xidNode->InterfaceNumber));
+#if RXDK_USB_ENUM_TRACE
+            //  A trace build reads the device descriptor first, for the vendor
+            //  and product IDs of a device not supported (XID_EnumNoInput).
+            KeInitializeDpc(&XID_Globals.EnumWatchdogTimerDpc, RXDK_FPU_SAFE_DPC(XID_WatchdogTimerProc), (PVOID)Device);
+            USB_BUILD_GET_DESCRIPTOR(
+                &XID_Globals.EnumUrb.ControlTransfer,
+                USB_DEVICE_DESCRIPTOR_TYPE,
+                0,
+                0,
+                (PVOID)&XID_Globals.EnumDeviceDescriptor,
+                sizeof(USB_DEVICE_DESCRIPTOR),
+                (PURB_COMPLETE_PROC)XID_EnumNoInput,
+                (PVOID)xidNode
+                );
+            XID_SetEnumWatchdog();
+            Device->SubmitRequest(&XID_Globals.EnumUrb);
+            return;
+#endif
             Device->SetExtension(NULL);
             xidNode->Device = NULL;
             xidNode->InUse = FALSE;
@@ -683,9 +709,19 @@ XID_RemoveDevice(
 --*/
 {
     PXID_DEVICE_NODE xidNode = (PXID_DEVICE_NODE)Device->GetExtension();
-    ASSERT(NULL != xidNode);
-    
+
 	ASSERT_DISPATCH_LEVEL();
+    //
+    //  An interface refused for want of a node (XID_AddDevice, USBD_STATUS_NO_MEMORY)
+    //  has no node: USBD keeps XID as its driver all the same (it forgets the
+    //  driver only for USBD_STATUS_UNSUPPORTED_DEVICE), so its removal comes here.
+    //  Nothing of ours to undo, as for an interface with no driver.
+    //
+    if(NULL == xidNode)
+    {
+        Device->RemoveComplete();
+        return;
+    }
     //
     //  Mark the Node remove pending.
     //
@@ -768,7 +804,10 @@ XID_fFindNode(
             (XID_Globals.DeviceNodes[xidNodeIndex].Device->GetPort() == Port) &&
             (XID_Globals.DeviceNodes[xidNodeIndex].TypeInformation == TypeInformation) &&
             XID_Globals.DeviceNodes[xidNodeIndex].Ready &&
-            !XID_Globals.DeviceNodes[xidNodeIndex].PendingRemove
+            !XID_Globals.DeviceNodes[xidNodeIndex].PendingRemove &&
+            //  A Joy-Con grip's other Joy-Con, opened with the title's handle.
+            !(XID_Globals.DeviceNodes[xidNodeIndex].OpenDevice &&
+              XID_Globals.DeviceNodes[xidNodeIndex].OpenDevice->ForeignIsPartner)
         ){
             xidNode =  XID_Globals.DeviceNodes + xidNodeIndex;
         }
@@ -1034,6 +1073,8 @@ XID_fOpenDevice(
         if(xidNode->ForeignKind)
         {
             XID_fForeignInitStart(openDevice);
+            XID_fOpenForeignPartner(openDevice);
+            XID_fGripWatchStart(openDevice);
         }
         if(RxdkPadTalksWhenIdle(xidNode->ForeignKind))
         {
@@ -1074,6 +1115,144 @@ exit_open_device:
     }
 
     return errorCode;
+}
+
+static VOID
+XID_fOpenForeignPartner(
+    PXID_OPEN_DEVICE OpenDevice
+    )
+/*++
+    Routine Description:
+        For the title's handle on a Joy-Con grip: opens the grip's other
+        interface (the other Joy-Con) as a handle of its own, not the title's
+        (one spare in the pool, XID_Init), polled and started as any pad. Its
+        input goes to the title's handle (XID_NewInterruptData), and it is
+        closed with it (XID_fCloseDevice). Also called when the other interface
+        is ready after the title opened the first (XID_EnumForeignDone).
+    Environment:
+        DISPATCH_LEVEL.
+--*/
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    if(!xidNode || RXDK_PAD_JOYCON_GRIP != xidNode->ForeignKind || OpenDevice->ForeignIsPartner ||
+       OpenDevice->ForeignPartner || OpenDevice->ClosePending || xidNode->PendingRemove)
+    {
+        return;
+    }
+    for(UCHAR index = 0; index < XID_Globals.DeviceNodeCount; index++)
+    {
+        PXID_DEVICE_NODE node = XID_Globals.DeviceNodes + index;
+        if(node == xidNode || !node->InUse || !node->Ready || node->PendingRemove || node->OpenDevice ||
+           node->ForeignKind != xidNode->ForeignKind || node->Device->GetPort() != xidNode->Device->GetPort())
+        {
+            continue;
+        }
+        if(!XID_Globals.DeviceHandles)
+        {
+            USB_ENUM_TRACE(("rxdk-usb: XID: no handle left for the grip's other Joy-Con\n"));
+            return;
+        }
+        PXID_OPEN_DEVICE partner = XID_AllocateHandle();
+        RtlZeroMemory(partner, sizeof(XID_OPEN_DEVICE));
+        partner->XidNode = node;
+        partner->TypeInformation = OpenDevice->TypeInformation;
+        partner->AutoPoll = TRUE;
+        partner->ForeignSequence = (UCHAR)(OpenDevice->ForeignSequence + 8);
+        partner->ForeignIsPartner = TRUE;
+        partner->ForeignPartner = OpenDevice;
+        node->OpenDevice = partner;
+        OpenDevice->ForeignPartner = partner;   // closed with it, whatever happens next
+
+        XINPUT_POLLING_PARAMETERS polling;
+        RtlZeroMemory(&polling, sizeof(polling));
+        polling.fAutoPoll = 1;
+        polling.bInputInterval = 8;
+        polling.bOutputInterval = 8;
+        USBD_STATUS status = XID_fOpenEndpoints(partner, &polling);
+        USB_ENUM_TRACE(("rxdk-usb: XID: %s: interface %u opened with interface %u, status 0x%08x\n",
+                        RxdkPadName(xidNode->ForeignKind), node->InterfaceNumber, xidNode->InterfaceNumber, status));
+        if(USBD_SUCCESS(status))
+        {
+            USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
+                (PURB_BULK_OR_INTERRUPT_TRANSFER)&partner->Urb,
+                partner->InterruptInEndpointHandle,
+                XID_InputTransferBuffer(partner),
+                XID_InputTransferLength(node),
+                USB_TRANSFER_DIRECTION_IN,
+                (PURB_COMPLETE_PROC)XID_NewInterruptData,
+                (PVOID)partner,
+                TRUE
+                );
+            node->Device->SubmitRequest(&partner->Urb);
+            //  Both Joy-Cons started at once, the grip loses some of the first
+            //  one's packets (it answers, but never streams): this one starts
+            //  when the title's round is over (XID_fForeignInitNext).
+            if(OpenDevice->ForeignInitBusy)
+            {
+                partner->ForeignInitLater = TRUE;
+            } else
+            {
+                XID_fForeignInitStart(partner);
+            }
+            XID_fGripWatchStart(partner);
+        }
+        return;
+    }
+}
+
+VOID __stdcall
+XID_GripWatchProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+/*++
+  Routine Description:
+    Every half second for each side of a Joy-Con grip. A Joy-Con put on the grip
+    after start-up sends nothing until it gets the start-up packets itself,
+    and one taken off leaves its last report: a side with no full report since
+    the last check forgets its last one and, after a second, gets the
+    start-up packets again.
+--*/
+{
+    PXID_OPEN_DEVICE openDevice = (PXID_OPEN_DEVICE)Context;
+    PXID_DEVICE_NODE xidNode = openDevice->XidNode;
+    if(NULL == xidNode || xidNode->PendingRemove || openDevice->ClosePending)
+    {
+        KeCancelTimer(&openDevice->ForeignTimer);
+        return;
+    }
+    if(openDevice->ForeignGripSeen)
+    {
+        openDevice->ForeignGripSeen = FALSE;
+        openDevice->ForeignGripQuiet = 0;
+        return;
+    }
+    openDevice->ForeignLast[0] = 0;
+    if(++openDevice->ForeignGripQuiet >= 2 && !openDevice->ForeignInitBusy && !openDevice->ForeignInitLater)
+    {
+        openDevice->ForeignGripQuiet = 0;
+        USB_ENUM_TRACE(("rxdk-usb: XID: grip interface %u quiet, sending its start-up packets again\n",
+                        xidNode->InterfaceNumber));
+        XID_fForeignInitStart(openDevice);
+    }
+}
+
+static VOID
+XID_fGripWatchStart(
+    PXID_OPEN_DEVICE OpenDevice
+    )
+{
+    if(RXDK_PAD_JOYCON_GRIP != OpenDevice->XidNode->ForeignKind || OpenDevice->ForeignDpc.DeferredRoutine)
+    {
+        return;
+    }
+    LARGE_INTEGER dueTime;
+    dueTime.QuadPart = -5000000;    // half a second, then every half second
+    KeInitializeTimer(&OpenDevice->ForeignTimer);
+    KeInitializeDpc(&OpenDevice->ForeignDpc, RXDK_FPU_SAFE_DPC(XID_GripWatchProc), (PVOID)OpenDevice);
+    KeSetTimerEx(&OpenDevice->ForeignTimer, dueTime, 500, &OpenDevice->ForeignDpc);
 }
 
 USBD_STATUS
@@ -1178,6 +1357,19 @@ XID_fCloseDevice(
     KIRQL oldIrql = KeRaiseIrqlToDpcLevel();
 
     //
+    //  A Joy-Con grip's other Joy-Con, opened with this handle, goes first.
+    //
+    if(OpenDevice->ForeignPartner && !OpenDevice->ForeignIsPartner)
+    {
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        OpenDevice->ForeignPartner = NULL;
+        partner->ForeignPartner = NULL;
+        KeLowerIrql(oldIrql);
+        XID_fCloseDevice(partner);
+        oldIrql = KeRaiseIrqlToDpcLevel();
+    }
+
+    //
     //  A foreign pad's retry timer (set in XID_fOpenDevice only once the open
     //  succeeded; ForeignDpc.DeferredRoutine is zero before that).
     //
@@ -1248,7 +1440,10 @@ XID_fCloseDevice(
     //
     //  Everything is cleaned up, just free the memory.
     //
-    OpenDevice->TypeInformation->bRemainingHandles++;
+    if(!OpenDevice->ForeignIsPartner)
+    {
+        OpenDevice->TypeInformation->bRemainingHandles++;
+    }
     XID_FreeHandle(OpenDevice);
 }
 
@@ -1470,7 +1665,8 @@ XID_NewInterruptData(
                                      port + 1, captured[port], n, line);
                     }
                 }
-            } else if(traced < 12 || 0x21 == OpenDevice->ForeignInput[0])
+            } else if(traced < 12 || 0x21 == OpenDevice->ForeignInput[0] ||
+                      (0x20 != r[0] && 0x02 != r[0] && traced < 100))
             {
                 traced++;
                 RxdkUsbTrace("rxdk-usb: XID: pad report, %lu bytes: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x "
@@ -1485,13 +1681,14 @@ XID_NewInterruptData(
         {
             USB_ENUM_TRACE(("rxdk-usb: XID: %s restarted, sending its start-up packets again\n",
                             RxdkPadName(xidNode->ForeignKind)));
-            XID_fForeignInitStart(OpenDevice);
+            XID_fForeignInitStart(OpenDevice, (UCHAR)RxdkPadRestartIndex(xidNode->ForeignKind));
         }
         if(!OpenDevice->ForeignAckBusy)
         {
             UCHAR reportId = 0;
             ULONG ackLength = RxdkPadBuildAck(xidNode->ForeignKind, OpenDevice->ForeignInput,
                                               Urb->BulkOrInterruptTransfer.TransferBufferLength,
+                                              &OpenDevice->ForeignState,
                                               OpenDevice->ForeignAck, sizeof(OpenDevice->ForeignAck), &reportId);
             if(ackLength)
             {
@@ -1519,19 +1716,88 @@ XID_NewInterruptData(
                                 s->StickCentre[3], s->StickBelow[3], s->StickAbove[3]));
             }
         }
-        if(RxdkPadTranslateInput(xidNode->ForeignKind, OpenDevice->ForeignInput,
-                                 Urb->BulkOrInterruptTransfer.TransferBufferLength, &OpenDevice->ForeignState,
-                                 &gamepad) &&
-           (0 == OpenDevice->PacketNumber ||
-            !RtlEqualMemory(&gamepad, OpenDevice->ReportForUrb + XID_REPORT_HEADER, sizeof(gamepad))))
+        //
+        //  A Joy-Con in the grip: its report is kept, and the last of both
+        //  Joy-Cons make the title's pad (the partner's input goes there too).
+        //
+        PXID_OPEN_DEVICE target = OpenDevice;
+        int translated;
+        if(RXDK_PAD_JOYCON_GRIP == xidNode->ForeignKind)
         {
-            OpenDevice->ReportForUrb[0] = 0;
-            OpenDevice->ReportForUrb[1] = xidNode->bMaxInputReportSize;
-            RtlCopyMemory(OpenDevice->ReportForUrb + XID_REPORT_HEADER, &gamepad, sizeof(gamepad));
-            Urb->BulkOrInterruptTransfer.TransferBufferLength = xidNode->bMaxInputReportSize;
-            xidNode->TypeInformation->pfnProcessNewData(OpenDevice);
-            OpenDevice->ReportUnread = 1;
-            OpenDevice->PacketNumber++;
+            if(Urb->BulkOrInterruptTransfer.TransferBufferLength >= sizeof(OpenDevice->ForeignLast) &&
+               0x30 == OpenDevice->ForeignInput[0])
+            {
+                RtlCopyMemory(OpenDevice->ForeignLast, OpenDevice->ForeignInput, sizeof(OpenDevice->ForeignLast));
+                OpenDevice->ForeignGripSeen = TRUE;
+            }
+#if RXDK_USB_ENUM_TRACE
+            {
+                //  Each Joy-Con's reports as they change (the first 40 of each):
+                //  which handle, its interface, buttons and both sticks.
+                static ULONG gripTraced[2];
+                static UCHAR gripLast[2][RXDK_PAD_MERGE_REPORT];
+                ULONG half = OpenDevice->ForeignIsPartner ? 1 : 0;
+                PUCHAR r = OpenDevice->ForeignInput;
+                if(gripTraced[half] < 40 && memcmp(gripLast[half] + 3, r + 3, RXDK_PAD_MERGE_REPORT - 3))
+                {
+                    memcpy(gripLast[half], r, RXDK_PAD_MERGE_REPORT);
+                    gripTraced[half]++;
+                    RxdkUsbTrace("rxdk-usb: XID: grip %s (interface %u, cal %u, partner %s): "
+                                 "%02x | buttons %02x %02x %02x | L %02x %02x %02x | R %02x %02x %02x\n",
+                                 half ? "partner" : "title", xidNode->InterfaceNumber,
+                                 OpenDevice->ForeignState.Calibrated,
+                                 OpenDevice->ForeignPartner ? "yes" : "no",
+                                 r[0], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
+                }
+            }
+#endif
+            if(OpenDevice->ForeignIsPartner)
+            {
+                target = OpenDevice->ForeignPartner;
+            }
+            if(target && (target->ClosePending || !target->XidNode))
+            {
+                target = NULL;
+            }
+            PXID_OPEN_DEVICE other = target ? (target == OpenDevice ? OpenDevice->ForeignPartner : OpenDevice) : NULL;
+            if(other && !other->XidNode)
+            {
+                other = NULL;
+            }
+            if(target)
+            {
+                gamepad = *(RXDK_PAD_GAMEPAD *)(target->ReportForUrb + XID_REPORT_HEADER);
+            }
+            translated = target &&
+                         RxdkPadMergeInput(xidNode->ForeignKind, target->ForeignLast, &target->ForeignState,
+                                           other ? other->ForeignLast : NULL, other ? &other->ForeignState : NULL,
+                                           &gamepad);
+        } else
+        {
+            translated = RxdkPadTranslateInput(xidNode->ForeignKind, OpenDevice->ForeignInput,
+                                               Urb->BulkOrInterruptTransfer.TransferBufferLength,
+                                               &OpenDevice->ForeignState, &gamepad);
+        }
+        if(translated &&
+           (0 == target->PacketNumber ||
+            !RtlEqualMemory(&gamepad, target->ReportForUrb + XID_REPORT_HEADER, sizeof(gamepad))))
+        {
+            target->ReportForUrb[0] = 0;
+            target->ReportForUrb[1] = target->XidNode->bMaxInputReportSize;
+            RtlCopyMemory(target->ReportForUrb + XID_REPORT_HEADER, &gamepad, sizeof(gamepad));
+            if(target == OpenDevice)
+            {
+                Urb->BulkOrInterruptTransfer.TransferBufferLength = xidNode->bMaxInputReportSize;
+                xidNode->TypeInformation->pfnProcessNewData(OpenDevice);
+            } else
+            {
+                //  The title's handle has its own poll in flight, so not
+                //  XID_ProcessGamepadData (it takes the length from that URB).
+                RtlCopyMemory(target->Report, &gamepad, sizeof(gamepad));
+                XAutoPowerDownResetTimer();
+            }
+            target->ReportUnread = 1;
+            target->PacketNumber++;
         }
         OpenDevice->OutstandingPoll = 0;
         OpenDevice->ForeignErrors = 0;
@@ -1965,6 +2231,26 @@ XID_fSendDeviceReport(
         usbStatus = xidNode->Device->SubmitRequest(&OutputReport->Internal.Urb);
         OutputReport->dwStatus = IUsbDevice::Win32FromUsbdStatus(usbStatus);
         XID_fForeignRumbleChanged(OpenDevice, rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed);
+        //
+        //  A Joy-Con grip's other Joy-Con: the same rumble, with its start-up
+        //  transfer when that is free.
+        //
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        if(partner && !OpenDevice->ForeignIsPartner && partner->XidNode && !partner->ForeignInitBusy)
+        {
+            UCHAR partnerId = 0;
+            ULONG partnerLength = RxdkPadBuildOutput(xidNode->ForeignKind, xidNode->Device->GetPort(),
+                                                     &partner->ForeignSequence,
+                                                     rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed,
+                                                     partner->ForeignInit, sizeof(partner->ForeignInit), &partnerId);
+            if(partnerLength)
+            {
+                partner->ForeignInitBusy = TRUE;
+                XID_fBuildForeignOutput(partner, &partner->ForeignUrb, partner->ForeignInit, partnerLength, partnerId,
+                                        (PURB_COMPLETE_PROC)XID_ForeignSecondComplete, (PVOID)partner);
+                partner->XidNode->Device->SubmitRequest(&partner->ForeignUrb);
+            }
+        }
         //
         //  A pad that takes its rumble in two (a Steam Controller, a packet per
         //  trackpad): the second goes with the start-up transfer, when that is
@@ -2459,7 +2745,8 @@ XID_ForeignRefreshFirstComplete(
 
 static VOID
 XID_fForeignInitStart(
-    PXID_OPEN_DEVICE    OpenDevice
+    PXID_OPEN_DEVICE    OpenDevice,
+    UCHAR               FirstIndex
     )
 /*++
   Routine Description:
@@ -2474,7 +2761,7 @@ XID_fForeignInitStart(
         return;
     }
     OpenDevice->ForeignInitBusy = TRUE;
-    OpenDevice->ForeignInitIndex = 0;
+    OpenDevice->ForeignInitIndex = FirstIndex;
     OpenDevice->ForeignAwait.Id = 0;
     OpenDevice->ForeignAwait.Tries = 0;
     //  A pad opened as soon as it is plugged in may still be starting: a
@@ -2549,6 +2836,13 @@ XID_fForeignInitNext(
     if(0 == length)
     {
         OpenDevice->ForeignInitBusy = FALSE;
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        if(partner && !OpenDevice->ForeignIsPartner && partner->ForeignInitLater && partner->XidNode &&
+           !partner->ClosePending && !partner->XidNode->PendingRemove)
+        {
+            partner->ForeignInitLater = FALSE;
+            XID_fForeignInitStart(partner);
+        }
         return;
     }
     OpenDevice->ForeignInitLength = (UCHAR)length;
@@ -2905,6 +3199,38 @@ XID_EnumLegacy1(
 	XidNode->Device->SubmitRequest(&XID_Globals.EnumUrb);
 }
 
+#if RXDK_USB_ENUM_TRACE
+VOID
+XID_EnumNoInput(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    Trace builds: the device descriptor of an interface with no interrupt-IN
+    endpoint (XID_AddDevice) is read, logged with the interface's endpoints,
+    and the interface refused.
+--*/
+{
+    XID_ClearEnumWatchdog();
+    IUsbDevice *device = XidNode->Device;
+    if(USBD_ERROR(Urb->Header.Status))
+    {
+        USB_ENUM_TRACE(("rxdk-usb: XID: device descriptor read failed, status 0x%08x\n", Urb->Header.Status));
+    } else
+    {
+        const USB_DEVICE_DESCRIPTOR *d = &XID_Globals.EnumDeviceDescriptor;
+        USB_ENUM_TRACE(("rxdk-usb: XID: device %04x:%04x (release %x.%02x), no interrupt-IN endpoint: not supported\n",
+                        d->idVendor, d->idProduct, d->bcdDevice >> 8, d->bcdDevice & 0xFF));
+    }
+    device->SetExtension(NULL);
+    XidNode->Device = NULL;
+    XidNode->InUse = FALSE;
+    XID_Globals.DeviceNodeInUseCount--;
+    device->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
+}
+#endif
+
 VOID
 XID_EnumForeign(
     PURB                Urb,
@@ -2946,7 +3272,11 @@ XID_EnumForeign(
 #ifndef RXDK_PAD_CAPTURE_ALL
 #define RXDK_PAD_CAPTURE_ALL 0
 #endif
-        if((RXDK_PAD_NONE == kind || RXDK_PAD_CAPTURE_ALL) && !otherSlot && XidNode->EndpointAddressIn &&
+        //  Not a wired Xbox 360 pad's headset and security interfaces (FF/5D, FF/FD).
+        BOOLEAN x360Other = USB_DEVICE_CLASS_VENDOR_SPECIFIC == interfaceDescriptor->bInterfaceClass &&
+                            (0x5D == interfaceDescriptor->bInterfaceSubClass ||
+                             0xFD == interfaceDescriptor->bInterfaceSubClass);
+        if((RXDK_PAD_NONE == kind || RXDK_PAD_CAPTURE_ALL) && !otherSlot && !x360Other && XidNode->EndpointAddressIn &&
            (USB_DEVICE_CLASS_HUMAN_INTERFACE == interfaceDescriptor->bInterfaceClass ||
             USB_DEVICE_CLASS_VENDOR_SPECIFIC == interfaceDescriptor->bInterfaceClass))
         {
@@ -3169,6 +3499,20 @@ XID_EnumForeignDone(
     XidNode->Device->SetClassSpecificType(XidNode->TypeIndex);
     XidNode->Device->AddComplete(USBD_STATUS_SUCCESS);
     XidNode->Ready = TRUE;
+    //  A Joy-Con grip's second Joy-Con, ready after the title opened the first.
+    if(RXDK_PAD_JOYCON_GRIP == XidNode->ForeignKind)
+    {
+        for(UCHAR index = 0; index < XID_Globals.DeviceNodeCount; index++)
+        {
+            PXID_DEVICE_NODE node = XID_Globals.DeviceNodes + index;
+            if(node != XidNode && node->InUse && node->OpenDevice && !node->OpenDevice->ForeignIsPartner &&
+               node->ForeignKind == XidNode->ForeignKind && node->Device->GetPort() == XidNode->Device->GetPort())
+            {
+                XID_fOpenForeignPartner(node->OpenDevice);
+                break;
+            }
+        }
+    }
 }
 
 #if NEVER

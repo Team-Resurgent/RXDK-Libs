@@ -381,6 +381,12 @@ static unsigned ShieldBuildOutput(unsigned short LeftMotor, unsigned short Right
 #define SWITCH_OUTPUT_LENGTH        16
 
 #define SWITCH_REPLY_REPORT_ID      0x21
+
+//  The Pro Controller and the Joy-Cons in the charging grip talk the same way.
+static int IsSwitch(unsigned Kind)
+{
+    return RXDK_PAD_SWITCH_PRO == Kind || RXDK_PAD_JOYCON_GRIP == Kind;
+}
 #define SWITCH_SPI_READ             0x10
 #define SWITCH_CAL_LEFT             0x603D  // factory calibration, 9 bytes per stick
 #define SWITCH_CAL_RIGHT            0x6046
@@ -574,6 +580,10 @@ static unsigned SwitchBuildInit(unsigned Index, unsigned Port, unsigned char *Se
 #define GIP_FLAG_ACK            0x10
 #define GIP_CMD_INPUT           0x20
 #define GIP_CMD_POWER           0x05
+#define GIP_CMD_IDENTIFY        0x04
+#define GIP_CMD_AUTH            0x06
+#define GIP_FLAG_CHUNK_START    0x40
+#define GIP_FLAG_CHUNK          0x80
 #define GIP_CMD_RUMBLE          0x09
 #define GIP_FLAG_INTERNAL       0x20
 #define GIP_INPUT_MIN_LENGTH    18
@@ -614,6 +624,98 @@ static int GipTranslateInput(const unsigned char *Report, unsigned Length, RXDK_
     Gamepad->sThumbRX = (short)(Report[14] | (Report[15] << 8));
     Gamepad->sThumbRY = (short)(Report[16] | (Report[17] << 8));
     return 1;
+}
+
+//  Wired Xbox 360 pad (vendor interface FF/5D/01, interrupt IN and OUT). Input:
+//  00 14, buttons (16 bits: up down left right start back LS RS, LB RB guide -
+//  A B X Y), LT, RT, then LX LY RX RY (16 bits, y up), as the Xbox pad's. Other
+//  messages (01 LED, 03 rumble state, 08 link) have other first bytes. Output:
+//  00 08 00 <left> <right> 00 00 00 for the motors, 01 03 <06 + player> for the
+//  ring light (it blinks until told). No start-up is needed.
+#define X360_INPUT_LENGTH       14
+#define X360_RUMBLE_LENGTH      8
+#define X360_LED_LENGTH         3
+#define X360_LED_PLAYER1        0x06
+
+static int X360TranslateInput(const unsigned char *Report, unsigned Length, RXDK_PAD_GAMEPAD *Gamepad)
+{
+    unsigned short buttons = 0;
+    unsigned char b0, b1;
+
+    if(Length < X360_INPUT_LENGTH || Report[0] != 0x00 || Report[1] < X360_INPUT_LENGTH)
+    {
+        return 0;
+    }
+    b0 = Report[2];
+    b1 = Report[3];
+    if(b0 & 0x01) buttons |= PAD_DPAD_UP;
+    if(b0 & 0x02) buttons |= PAD_DPAD_DOWN;
+    if(b0 & 0x04) buttons |= PAD_DPAD_LEFT;
+    if(b0 & 0x08) buttons |= PAD_DPAD_RIGHT;
+    if(b0 & 0x10) buttons |= PAD_START;
+    if(b0 & 0x20) buttons |= PAD_BACK;
+    if(b0 & 0x40) buttons |= PAD_LEFT_THUMB;
+    if(b0 & 0x80) buttons |= PAD_RIGHT_THUMB;
+    Gamepad->wButtons = buttons;
+
+    Gamepad->bAnalogButtons[PAD_A] = (b1 & 0x10) ? 0xFF : 0;
+    Gamepad->bAnalogButtons[PAD_B] = (b1 & 0x20) ? 0xFF : 0;
+    Gamepad->bAnalogButtons[PAD_X] = (b1 & 0x40) ? 0xFF : 0;
+    Gamepad->bAnalogButtons[PAD_Y] = (b1 & 0x80) ? 0xFF : 0;
+    Gamepad->bAnalogButtons[PAD_BLACK] = (b1 & 0x02) ? 0xFF : 0;   // RB
+    Gamepad->bAnalogButtons[PAD_WHITE] = (b1 & 0x01) ? 0xFF : 0;   // LB
+    Gamepad->bAnalogButtons[PAD_LEFT_TRIGGER] = Report[4];
+    Gamepad->bAnalogButtons[PAD_RIGHT_TRIGGER] = Report[5];
+
+    Gamepad->sThumbLX = (short)(Report[6] | (Report[7] << 8));
+    Gamepad->sThumbLY = (short)(Report[8] | (Report[9] << 8));
+    Gamepad->sThumbRX = (short)(Report[10] | (Report[11] << 8));
+    Gamepad->sThumbRY = (short)(Report[12] | (Report[13] << 8));
+    return 1;
+}
+
+static unsigned X360BuildRumble(unsigned short LeftMotor, unsigned short RightMotor,
+                                unsigned char *Buffer, unsigned BufferSize)
+{
+    if(BufferSize < X360_RUMBLE_LENGTH)
+    {
+        return 0;
+    }
+    Buffer[0] = 0x00;
+    Buffer[1] = X360_RUMBLE_LENGTH;
+    Buffer[2] = 0x00;
+    Buffer[3] = (unsigned char)(LeftMotor >> 8);    // the big motor
+    Buffer[4] = (unsigned char)(RightMotor >> 8);   // the small one
+    Buffer[5] = 0x00;
+    Buffer[6] = 0x00;
+    Buffer[7] = 0x00;
+    return X360_RUMBLE_LENGTH;
+}
+
+static unsigned X360BuildLed(unsigned Port, unsigned char *Buffer, unsigned BufferSize)
+{
+    if(BufferSize < X360_LED_LENGTH)
+    {
+        return 0;
+    }
+    Buffer[0] = 0x01;
+    Buffer[1] = X360_LED_LENGTH;
+    Buffer[2] = (unsigned char)(X360_LED_PLAYER1 + (Port & 3));
+    return X360_LED_LENGTH;
+}
+
+//  A GIP length or chunk offset: 7 bits a byte, low first, 0x80 = more.
+static unsigned GipVarint(const unsigned char *Report, unsigned Length, unsigned *At)
+{
+    unsigned value = 0, shift = 0;
+    while(*At < Length && shift < 28)
+    {
+        unsigned char b = Report[(*At)++];
+        value |= (unsigned)(b & 0x7F) << shift;
+        shift += 7;
+        if(!(b & 0x80)) break;
+    }
+    return value;
 }
 
 static unsigned GipPacket(unsigned char *Buffer, unsigned BufferSize, unsigned char *Sequence,
@@ -657,18 +759,51 @@ static unsigned GipBuildRumble(unsigned char *Sequence, unsigned short LeftMotor
     return GipPacket(Buffer, BufferSize, Sequence, GIP_CMD_RUMBLE, 0x00, payload, sizeof(payload));
 }
 
+//  Start-up steps. At open: power on, then (S and later) the second power
+//  packet, then motors off; a Microsoft pad needs no more, and answers nothing
+//  before it is powered on. A pad that announces itself (GIP_CMD_ANNOUNCE)
+//  gets Windows' round instead, from GIP_ANNOUNCED_FIRST: ask for its
+//  identity and wait for all of it, power on, then say authentication is
+//  done. Some pads made by others need that: one (Winbrook) announces over and
+//  over until asked who it is, and like PDP pads sends no input until told
+//  authentication is done.
+enum { GIP_STEP_IDENTIFY, GIP_STEP_POWER, GIP_STEP_AUTH_DONE, GIP_STEP_POWER_S, GIP_STEP_MOTORS, GIP_STEP_END };
+#define GIP_ANNOUNCED_FIRST 8
+
+static unsigned GipStep(unsigned Kind, unsigned Index)
+{
+    static const unsigned char atOpen[] = {GIP_STEP_POWER, GIP_STEP_POWER_S, GIP_STEP_MOTORS, GIP_STEP_END};
+    static const unsigned char announced[] = {GIP_STEP_IDENTIFY, GIP_STEP_POWER, GIP_STEP_AUTH_DONE,
+                                              GIP_STEP_POWER_S, GIP_STEP_MOTORS, GIP_STEP_END};
+    const unsigned char *step = atOpen;
+    if(Index >= GIP_ANNOUNCED_FIRST)
+    {
+        step = announced;
+        Index -= GIP_ANNOUNCED_FIRST;
+    }
+    for(;; step++)
+    {
+        if(GIP_STEP_END == *step) return GIP_STEP_END;
+        if(GIP_STEP_POWER_S == *step && RXDK_PAD_XBOXONE == Kind) continue;   // the first One has no S packet
+        if(0 == Index--) return *step;
+    }
+}
+
 static unsigned GipBuildInit(unsigned Kind, unsigned Index, unsigned char *Sequence,
                              unsigned char *Buffer, unsigned BufferSize)
 {
     static const unsigned char powerOn[] = {0x00};
+    static const unsigned char authDone[] = {0x01, 0x00};
     unsigned length;
-    //  Power on, then (S and later) the second power packet, then motors off.
-    if(RXDK_PAD_XBOXONE == Kind && Index >= 1) Index++;
-    switch(Index)
+    switch(GipStep(Kind, Index))
     {
-        case 0:
+        case GIP_STEP_IDENTIFY:
+            return GipPacket(Buffer, BufferSize, Sequence, GIP_CMD_IDENTIFY, GIP_FLAG_INTERNAL, powerOn, 0);
+        case GIP_STEP_POWER:
             return GipPacket(Buffer, BufferSize, Sequence, GIP_CMD_POWER, GIP_FLAG_INTERNAL, powerOn, 1);
-        case 1:
+        case GIP_STEP_AUTH_DONE:    // 06 20 seq 02 01 00
+            return GipPacket(Buffer, BufferSize, Sequence, GIP_CMD_AUTH, GIP_FLAG_INTERNAL, authDone, 2);
+        case GIP_STEP_POWER_S:
             //  One S and later: 05 20 seq 0F 06. The fourth byte is not this
             //  packet's payload length; the pads expect it as it is.
             length = GipPacket(Buffer, BufferSize, Sequence, GIP_CMD_POWER, GIP_FLAG_INTERNAL, powerOn, 1);
@@ -678,7 +813,7 @@ static unsigned GipBuildInit(unsigned Kind, unsigned Index, unsigned char *Seque
                 Buffer[4] = 0x06;
             }
             return length;
-        case 2:
+        case GIP_STEP_MOTORS:
             return GipBuildRumble(Sequence, 0, 0, Buffer, BufferSize);
         default:
             return 0;
@@ -895,11 +1030,21 @@ unsigned RxdkPadIdentify(unsigned short VendorId, unsigned short ProductId,
     {
         return RXDK_PAD_SWITCH_PRO;
     }
+    if(0x03 == InterfaceClass && 0x057E == VendorId && 0x200E == ProductId)
+    {
+        return RXDK_PAD_JOYCON_GRIP;
+    }
     //  Not its keyboard and mouse interfaces (HID boot subclass 1).
     if(0x03 == InterfaceClass && 0x00 == InterfaceSubClass && 0x28DE == VendorId)
     {
         if(0x1102 == ProductId) return RXDK_PAD_STEAM;
         if(0x1142 == ProductId) return RXDK_PAD_STEAM_DONGLE;
+    }
+    //  Every wired Xbox 360 pad has this one (its others are the headset and
+    //  security interfaces, 5D/03, 5D/02 and FD/13), clones included.
+    if(0xFF == InterfaceClass && 0x5D == InterfaceSubClass && 0x01 == InterfaceProtocol)
+    {
+        return RXDK_PAD_XBOX360;
     }
     //  Every GIP pad has this vendor-specific interface, whoever makes it.
     if(0xFF == InterfaceClass && 0x47 == InterfaceSubClass && 0xD0 == InterfaceProtocol)
@@ -927,18 +1072,20 @@ const char *RxdkPadName(unsigned Kind)
         case RXDK_PAD_XBOXONE_S:  return "Xbox One S/Series pad";
         case RXDK_PAD_SHIELD:     return "NVIDIA Shield controller";
         case RXDK_PAD_SWITCH_PRO: return "Switch Pro Controller";
+        case RXDK_PAD_JOYCON_GRIP: return "Joy-Con charging grip";
         case RXDK_PAD_DUALSENSE:  return "DualSense";
         case RXDK_PAD_CAPTURE:    return "unknown pad, capturing its reports";
         case RXDK_PAD_SWITCH_HID: return "wired Switch pad";
         case RXDK_PAD_STEAM:      return "Steam Controller";
         case RXDK_PAD_STEAM_DONGLE: return "Steam Controller (wireless)";
+        case RXDK_PAD_XBOX360:    return "Xbox 360 pad";
         default:                  return "unknown pad";
     }
 }
 
 int RxdkPadIsHid(unsigned Kind)
 {
-    return RXDK_PAD_DUALSHOCK4 == Kind || RXDK_PAD_SHIELD == Kind || RXDK_PAD_SWITCH_PRO == Kind ||
+    return RXDK_PAD_DUALSHOCK4 == Kind || RXDK_PAD_SHIELD == Kind || IsSwitch(Kind) ||
            RXDK_PAD_DUALSENSE == Kind || RXDK_PAD_SWITCH_HID == Kind || IsSteam(Kind);
 }
 
@@ -952,8 +1099,8 @@ int RxdkPadUsesInterruptOut(unsigned Kind)
     //  A DualShock 4 (and pads using its IDs) or DualSense takes its output report on
     //  interrupt-OUT, as Linux sends it; some ignore it as SET_REPORT. A pad
     //  without that endpoint still gets SET_REPORT (XID_fBuildForeignOutput).
-    return RXDK_PAD_XBOXONE == Kind || RXDK_PAD_XBOXONE_S == Kind || RXDK_PAD_SWITCH_PRO == Kind ||
-           RXDK_PAD_DUALSHOCK4 == Kind || RXDK_PAD_DUALSENSE == Kind;
+    return RXDK_PAD_XBOXONE == Kind || RXDK_PAD_XBOXONE_S == Kind || IsSwitch(Kind) ||
+           RXDK_PAD_DUALSHOCK4 == Kind || RXDK_PAD_DUALSENSE == Kind || RXDK_PAD_XBOX360 == Kind;
 }
 
 #define SWITCH_SETTLE_MS        300 // before its first start-up packet
@@ -962,16 +1109,26 @@ int RxdkPadUsesInterruptOut(unsigned Kind)
 
 unsigned RxdkPadInitSettle(unsigned Kind)
 {
-    return RXDK_PAD_SWITCH_PRO == Kind ? SWITCH_SETTLE_MS : 0;
+    return IsSwitch(Kind) ? SWITCH_SETTLE_MS : 0;
 }
 
 // Switch Pro Controller answers: a USB command 80 nn gets 81 nn (80 04 gets
 // none); a subcommand (report 01, its ID at [10]) gets report 21 with the ID at [14].
+// A GIP pad (Xbox One) answers the identity request with its identity, in
+// chunks; power it on once the last has come (Windows waits for it too, and
+// some pads ignore a power-on that comes during it).
+#define GIP_IDENTIFY_MS 1000
+
 unsigned RxdkPadInitWait(unsigned Kind, const unsigned char *Packet, unsigned Length, RXDK_PAD_AWAIT *Await)
 {
     Await->Id = 0;
     Await->Value = 0;
-    if(RXDK_PAD_SWITCH_PRO != Kind || Length < 2)
+    if((RXDK_PAD_XBOXONE == Kind || RXDK_PAD_XBOXONE_S == Kind) && Length >= 4 && GIP_CMD_IDENTIFY == Packet[0])
+    {
+        Await->Id = GIP_CMD_IDENTIFY;
+        return GIP_IDENTIFY_MS;
+    }
+    if(!IsSwitch(Kind) || Length < 2)
     {
         return 0;
     }
@@ -996,7 +1153,17 @@ unsigned RxdkPadInitWait(unsigned Kind, const unsigned char *Packet, unsigned Le
 
 int RxdkPadInitReplied(unsigned Kind, const RXDK_PAD_AWAIT *Await, const unsigned char *Report, unsigned Length)
 {
-    if(RXDK_PAD_SWITCH_PRO != Kind || 0 == Await->Id || Length < 2 || Report[0] != Await->Id)
+    if((RXDK_PAD_XBOXONE == Kind || RXDK_PAD_XBOXONE_S == Kind) && GIP_CMD_IDENTIFY == Await->Id)
+    {
+        //  The identity whole: not chunked, or its closing chunk (no data).
+        unsigned at = 3;
+        if(Length < 4 || GIP_CMD_IDENTIFY != Report[0])
+        {
+            return 0;
+        }
+        return !(Report[1] & GIP_FLAG_CHUNK) || 0 == GipVarint(Report, Length, &at);
+    }
+    if(!IsSwitch(Kind) || 0 == Await->Id || Length < 2 || Report[0] != Await->Id)
     {
         return 0;
     }
@@ -1022,20 +1189,28 @@ int RxdkPadTranslateInput(unsigned Kind, const unsigned char *Report, unsigned L
         case RXDK_PAD_XBOXONE_S:  return GipTranslateInput(Report, Length, Gamepad);
         case RXDK_PAD_SHIELD:     return ShieldTranslateInput(Report, Length, Gamepad);
         case RXDK_PAD_SWITCH_PRO: return SwitchTranslateInput(Report, Length, State, Gamepad);
+        case RXDK_PAD_JOYCON_GRIP:
+            return Length >= RXDK_PAD_MERGE_REPORT && RxdkPadMergeInput(Kind, Report, State, 0, 0, Gamepad);
         case RXDK_PAD_DUALSENSE:  return Ds5TranslateInput(Report, Length, Gamepad);
         case RXDK_PAD_SWITCH_HID: return SwitchHidTranslateInput(Report, Length, Gamepad);
         case RXDK_PAD_STEAM:
         case RXDK_PAD_STEAM_DONGLE: return SteamTranslateInput(Report, Length, Gamepad);
+        case RXDK_PAD_XBOX360:    return X360TranslateInput(Report, Length, Gamepad);
         default:                  return 0;
     }
 }
 
 void RxdkPadTakeReply(unsigned Kind, const unsigned char *Report, unsigned Length, RXDK_PAD_STATE *State)
 {
-    if(RXDK_PAD_SWITCH_PRO == Kind && State)
+    if(IsSwitch(Kind) && State)
     {
         SwitchTakeReply(Report, Length, State);
     }
+}
+
+unsigned RxdkPadRestartIndex(unsigned Kind)
+{
+    return RXDK_PAD_XBOXONE == Kind || RXDK_PAD_XBOXONE_S == Kind ? GIP_ANNOUNCED_FIRST : 0;
 }
 
 int RxdkPadIsRestart(unsigned Kind, const unsigned char *Report, unsigned Length)
@@ -1051,31 +1226,54 @@ int RxdkPadIsRestart(unsigned Kind, const unsigned char *Report, unsigned Length
            Length >= 4 && GIP_CMD_ANNOUNCE == Report[0];
 }
 
-unsigned RxdkPadBuildAck(unsigned Kind, const unsigned char *Report, unsigned Length,
+unsigned RxdkPadBuildAck(unsigned Kind, const unsigned char *Report, unsigned Length, RXDK_PAD_STATE *State,
                          unsigned char *Buffer, unsigned BufferSize, unsigned char *ReportId)
 {
+    unsigned at = 3, size, offset = 0, received, remaining = 0;
+    unsigned char flags;
     *ReportId = 0;
-    if((RXDK_PAD_XBOXONE != Kind && RXDK_PAD_XBOXONE_S != Kind) || Length < 4 ||
-       !(Report[1] & GIP_FLAG_ACK) || BufferSize < 13)
+    if((RXDK_PAD_XBOXONE != Kind && RXDK_PAD_XBOXONE_S != Kind) || Length < 4 || BufferSize < 13)
     {
         return 0;
     }
+    flags = Report[1];
+    //  A chunked message (the identity): after the length comes the offset of
+    //  this chunk, or in the first chunk the length of the whole message.
+    size = GipVarint(Report, Length, &at);
+    if(flags & GIP_FLAG_CHUNK)
+    {
+        offset = GipVarint(Report, Length, &at);
+        if(flags & GIP_FLAG_CHUNK_START)
+        {
+            if(State) State->GipChunkTotal = (unsigned short)offset;
+            offset = 0;
+        }
+    }
+    if(!(flags & GIP_FLAG_ACK))
+    {
+        return 0;
+    }
+    received = offset + size;
+    if((flags & GIP_FLAG_CHUNK) && State && State->GipChunkTotal > received)
+    {
+        remaining = State->GipChunkTotal - received;
+    }
     //  01 20 <its sequence> 09, then: 00, the command acknowledged, 20 (system
-    //  message), the bytes received (16 bits), 00 00, the bytes still to come
-    //  (16 bits, none here).
+    //  message), the bytes received so far (16 bits), 00 00, the bytes still
+    //  to come (16 bits).
     Buffer[0] = GIP_CMD_ACK;
-    Buffer[1] = GIP_FLAG_INTERNAL;
+    Buffer[1] = (unsigned char)(GIP_FLAG_INTERNAL | (flags & 0x0F));
     Buffer[2] = Report[2];
     Buffer[3] = 9;
     Buffer[4] = 0x00;
     Buffer[5] = Report[0];
-    Buffer[6] = GIP_FLAG_INTERNAL;
-    Buffer[7] = Report[3];
-    Buffer[8] = 0x00;
+    Buffer[6] = (unsigned char)(GIP_FLAG_INTERNAL | (flags & 0x0F));
+    Buffer[7] = (unsigned char)received;
+    Buffer[8] = (unsigned char)(received >> 8);
     Buffer[9] = 0x00;
     Buffer[10] = 0x00;
-    Buffer[11] = 0x00;
-    Buffer[12] = 0x00;
+    Buffer[11] = (unsigned char)remaining;
+    Buffer[12] = (unsigned char)(remaining >> 8);
     return 13;
 }
 
@@ -1105,6 +1303,7 @@ unsigned RxdkPadBuildInit(unsigned Kind, unsigned Index, unsigned Port, unsigned
         case RXDK_PAD_XBOXONE_S:
             return GipBuildInit(Kind, Index, Sequence, Buffer, BufferSize);
         case RXDK_PAD_SWITCH_PRO:
+        case RXDK_PAD_JOYCON_GRIP:
             return SwitchBuildInit(Index, Port, Sequence, Buffer, BufferSize);
         case RXDK_PAD_SHIELD:   // host command 0x35: the host is on USB
             if(0 == Index && ShieldBuildOutput(0, 0, Buffer, BufferSize, ReportId))
@@ -1116,6 +1315,8 @@ unsigned RxdkPadBuildInit(unsigned Kind, unsigned Index, unsigned Port, unsigned
         case RXDK_PAD_STEAM:    // keyboard and mouse off
         case RXDK_PAD_STEAM_DONGLE:
             return SteamBuildInit(Index, Buffer, BufferSize);
+        case RXDK_PAD_XBOX360:  // the ring light for the port
+            return 0 == Index ? X360BuildLed(Port, Buffer, BufferSize) : 0;
         default:
             return 0;
     }
@@ -1137,15 +1338,103 @@ unsigned RxdkPadBuildOutput(unsigned Kind, unsigned Port, unsigned char *Sequenc
         case RXDK_PAD_SHIELD:
             return ShieldBuildOutput(LeftMotor, RightMotor, Buffer, BufferSize, ReportId);
         case RXDK_PAD_SWITCH_PRO:
+        case RXDK_PAD_JOYCON_GRIP:
             return SwitchPacket(SWITCH_RUMBLE_REPORT_ID, Sequence, LeftMotor, RightMotor, Buffer, BufferSize);
         case RXDK_PAD_DUALSENSE:
             return Ds5BuildOutput(Port, LeftMotor, RightMotor, 0, Buffer, BufferSize, ReportId);
         case RXDK_PAD_STEAM:
         case RXDK_PAD_STEAM_DONGLE:
             return SteamBuildPulse(STEAM_HAPTIC_LEFT, LeftMotor, Buffer, BufferSize);
+        case RXDK_PAD_XBOX360:
+            return X360BuildRumble(LeftMotor, RightMotor, Buffer, BufferSize);
         default:
             return 0;
     }
+}
+
+int RxdkPadMergeInput(unsigned Kind, const unsigned char *A, const RXDK_PAD_STATE *StateA,
+                      const unsigned char *B, const RXDK_PAD_STATE *StateB, RXDK_PAD_GAMEPAD *Gamepad)
+{
+    unsigned char r[RXDK_PAD_MERGE_REPORT];
+    const unsigned char *left, *right;
+    const RXDK_PAD_STATE *ls, *rs;
+    RXDK_PAD_STATE state;
+    unsigned i;
+
+    if(RXDK_PAD_JOYCON_GRIP != Kind)
+    {
+        return 0;
+    }
+    if(B && SWITCH_INPUT_REPORT_ID != B[0])
+    {
+        B = 0;
+    }
+    if(!A || SWITCH_INPUT_REPORT_ID != A[0])
+    {
+        A = B;
+        StateA = StateB;
+        B = 0;
+    }
+    if(!A)
+    {
+        return 0;
+    }
+    for(i = 0; i < RXDK_PAD_MERGE_REPORT; i++)
+    {
+        r[i] = A[i];
+    }
+    left = right = A;
+    ls = rs = StateA;
+    if(B)
+    {
+        r[3] |= B[3];
+        r[4] |= B[4];
+        r[5] |= B[5];
+        //  Each stick from the Joy-Con that has it: the one with its
+        //  calibration, else the one whose report is not zero there.
+        if((StateB->Calibrated & 1) && !(StateA->Calibrated & 1) ? 1 :
+           (StateA->Calibrated & 1) && !(StateB->Calibrated & 1) ? 0 : !(A[6] | A[7] | A[8]))
+        {
+            left = B;
+            ls = StateB;
+        }
+        if((StateB->Calibrated & 2) && !(StateA->Calibrated & 2) ? 1 :
+           (StateA->Calibrated & 2) && !(StateB->Calibrated & 2) ? 0 : !(A[9] | A[10] | A[11]))
+        {
+            right = B;
+            rs = StateB;
+        }
+    }
+    state = *StateA;
+    state.Calibrated = 0;
+    for(i = 0; i < 2; i++)
+    {
+        state.StickCentre[i] = ls->StickCentre[i];
+        state.StickBelow[i] = ls->StickBelow[i];
+        state.StickAbove[i] = ls->StickAbove[i];
+        state.StickCentre[2 + i] = rs->StickCentre[2 + i];
+        state.StickBelow[2 + i] = rs->StickBelow[2 + i];
+        state.StickAbove[2 + i] = rs->StickAbove[2 + i];
+    }
+    state.Calibrated = (unsigned char)((ls->Calibrated & 1) | (rs->Calibrated & 2));
+    r[6] = left[6];
+    r[7] = left[7];
+    r[8] = left[8];
+    r[9] = right[9];
+    r[10] = right[10];
+    r[11] = right[11];
+    //  A stick no Joy-Con has (one Joy-Con in the grip): centred.
+    if(!(r[6] | r[7] | r[8]))
+    {
+        r[6] = 0x00; r[7] = 0x08; r[8] = 0x80;
+        state.Calibrated &= (unsigned char)~1u;
+    }
+    if(!(r[9] | r[10] | r[11]))
+    {
+        r[9] = 0x00; r[10] = 0x08; r[11] = 0x80;
+        state.Calibrated &= (unsigned char)~2u;
+    }
+    return SwitchTranslateInput(r, RXDK_PAD_MERGE_REPORT, &state, Gamepad);
 }
 
 unsigned RxdkPadOutputRefreshMs(unsigned Kind)

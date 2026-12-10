@@ -91,9 +91,9 @@ CDeviceTree g_DeviceTree;
 //--------------------------------------------
 
 //
-//  How many bytes of the configuration descriptor to ask for: the most the XDK's
-//  control TD quota covers at this bMaxPacketSize0 (one TD per packet, plus three
-//  for SETUP and STATUS), capped at the buffer. 8-byte devices get the XDK's 80.
+//  The most of the configuration descriptor that can be read: what the control
+//  TD quota covers at this bMaxPacketSize0 (one TD per packet, plus three for
+//  SETUP and STATUS), capped at the buffer.
 //
 static USHORT USBD_ConfigReadLength(UCHAR MaxPacket0)
 {
@@ -987,7 +987,13 @@ Context:
     deviceClassId.USB.bSubClass = g_DeviceTree.m_DeviceDescriptor.bDeviceSubClass;
     deviceClassId.USB.bProtocol = g_DeviceTree.m_DeviceDescriptor.bDeviceProtocol;
     deviceClassId.USB.bClassSpecificType = PNP_DEVICE_LEVEL_CLASS;
-    if(0 != g_DeviceTree.m_DeviceDescriptor.bDeviceClass &&
+    //  A composite device that says so (EF/02/01, interface association
+    //  descriptors: most newer pads) is a class-0 device too.
+    //
+    BOOLEAN composite = 0xEF == g_DeviceTree.m_DeviceDescriptor.bDeviceClass &&
+                        0x02 == g_DeviceTree.m_DeviceDescriptor.bDeviceSubClass &&
+                        0x01 == g_DeviceTree.m_DeviceDescriptor.bDeviceProtocol;
+    if(0 != g_DeviceTree.m_DeviceDescriptor.bDeviceClass && !composite &&
        !(USB_DEVICE_CLASS_VENDOR_SPECIFIC == g_DeviceTree.m_DeviceDescriptor.bDeviceClass &&
          NULL == USBD_FindClassDriver(deviceClassId)))
     {
@@ -1073,8 +1079,12 @@ Context:
                               (PURB_COMPLETE_PROC)USBD_DeviceEnumStageConfigHeader);
     } else
     {
-        USBD_SubmitConfigRead(Device, USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0),
-                              (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
+        USHORT first = USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0);
+        if(first > USBD_XDK_CONFIG_DESC_SIZE)
+        {
+            first = USBD_XDK_CONFIG_DESC_SIZE;  // the XDK's read; stage 5 reads again if it is longer
+        }
+        USBD_SubmitConfigRead(Device, first, (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
     }
     return;
 }
@@ -1219,6 +1229,19 @@ Context:
     //  Verify the the configurationDescriptor does not exceed the Xbox
     //  limit: what USBD_ConfigReadLength allows for this device.
     //
+    if(Urb->ControlTransfer.SetupPacket.wLength < configurationDescriptor->wTotalLength &&
+       configurationDescriptor->wTotalLength <= USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0) &&
+       Urb->ControlTransfer.TransferBufferLength >= sizeof(USB_CONFIGURATION_DESCRIPTOR))
+    {
+        //
+        //  Longer than the first read (an 8-byte device asked for the XDK's 80):
+        //  ask for exactly all of it. That read asks for wTotalLength, so it
+        //  does not come back here.
+        //
+        USB_ENUM_TRACE(("rxdk-usb: reading all %u bytes\n", configurationDescriptor->wTotalLength));
+        USBD_SubmitConfigRead(Device, configurationDescriptor->wTotalLength, (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
+        return;
+    }
     if(Urb->ControlTransfer.SetupPacket.wLength < configurationDescriptor->wTotalLength)
     {
         g_DeviceTree.m_RetryCount = 0; //Don't retry this

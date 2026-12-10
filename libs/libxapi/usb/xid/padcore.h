@@ -36,6 +36,8 @@ extern "C" {
 #define RXDK_PAD_SWITCH_HID     8   // wired Switch pads with the plain HID report (HORI, PowerA, PDP)
 #define RXDK_PAD_STEAM          9   // Valve Steam Controller by cable (28de:1102), HID
 #define RXDK_PAD_STEAM_DONGLE   10  // Valve Steam Controller through its wireless dongle (28de:1142), HID
+#define RXDK_PAD_XBOX360        11  // wired Xbox 360 pads and their clones (interface class FF/5D/01)
+#define RXDK_PAD_JOYCON_GRIP    12  // Joy-Cons in Nintendo's charging grip (057e:200e): the Pro Controller's protocol
 #define RXDK_PAD_KIND_LIMIT     16  // kinds fit 4 bits
 
 #define RXDK_PAD_MAX_INPUT      64  // largest input report of any kind
@@ -63,6 +65,7 @@ typedef struct _RXDK_PAD_STATE
     unsigned short  StickBelow[4];
     unsigned short  StickAbove[4];
     unsigned char   Calibrated;     // bit 0 left stick, bit 1 right stick
+    unsigned short  GipChunkTotal;  // length of the chunked GIP message coming in
 } RXDK_PAD_STATE;
 
 // Pad kind for a USB vendor/product ID and the interface's class triple,
@@ -128,6 +131,8 @@ int RxdkPadTranslateInput(unsigned Kind, const unsigned char *Report, unsigned L
 // Whether an input report says the pad (re)started and needs its start-up
 // packets again (a GIP pad's announce message).
 int RxdkPadIsRestart(unsigned Kind, const unsigned char *Report, unsigned Length);
+// The start-up packet a restart's round begins with (RxdkPadBuildInit's Index).
+unsigned RxdkPadRestartIndex(unsigned Kind);
 
 // Output reports. Sequence is the pad's packet counter (start it at 0 when the
 // pad is opened); the builders advance it where the protocol numbers packets.
@@ -141,7 +146,7 @@ unsigned RxdkPadBuildInit(unsigned Kind, unsigned Index, unsigned Port, unsigned
 
 // The acknowledgement an input report asks for (a GIP message flagged for
 // one, such as the Xbox button), or 0 if it asks for none.
-unsigned RxdkPadBuildAck(unsigned Kind, const unsigned char *Report, unsigned Length,
+unsigned RxdkPadBuildAck(unsigned Kind, const unsigned char *Report, unsigned Length, RXDK_PAD_STATE *State,
                          unsigned char *Buffer, unsigned BufferSize, unsigned char *ReportId);
 
 // A packet that makes the pad restart as if it had been plugged in again (it
@@ -162,6 +167,14 @@ unsigned RxdkPadBuildOutput(unsigned Kind, unsigned Port, unsigned char *Sequenc
 // pulses cannot be stopped once started, so each lasts a little longer than
 // this and is sent again until the rumble goes to zero.
 unsigned RxdkPadOutputRefreshMs(unsigned Kind);
+
+// Joy-Cons in the charging grip (RXDK_PAD_JOYCON_GRIP): each Joy-Con is its own
+// interface and sends its own full report, the other one's buttons and stick at
+// zero. One pad from the last report of each (B may be 0: one Joy-Con), each
+// stick by its own Joy-Con's calibration. Nonzero when Gamepad was filled.
+int RxdkPadMergeInput(unsigned Kind, const unsigned char *A, const RXDK_PAD_STATE *StateA,
+                      const unsigned char *B, const RXDK_PAD_STATE *StateB, RXDK_PAD_GAMEPAD *Gamepad);
+#define RXDK_PAD_MERGE_REPORT   12  // bytes of the report RxdkPadMergeInput reads
 
 // Either part may be 0 bytes (a Steam Controller's trackpad whose motor is at
 // zero): send the other. Both 0 for a pad with RxdkPadOutputRefreshMs means

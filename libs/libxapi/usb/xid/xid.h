@@ -89,6 +89,11 @@ typedef struct _XINPUT_KEYBOARD_LEDS
 //  a low power device, this should be three.  In the future, we can
 //  expand the table to include the connector type for registration.
 #define XID_MAX_DEVICE_PER_PORT           1
+//  Nodes per port: other makers' pads can take more than one (a Joy-Con grip
+//  takes two, one per Joy-Con), and an interface XID refuses holds one while
+//  it is looked at. With one per port, a grip and three pads left none for a
+//  fourth (out of nodes, USBD_STATUS_NO_MEMORY). About 24 bytes each.
+#define XID_NODES_PER_PORT                2
 
 //-----------------------------------------------------------------------
 // Structures for the device information table
@@ -266,6 +271,16 @@ typedef struct _XID_OPEN_DEVICE
     UCHAR                 ForeignRetries;
     KTIMER                ForeignTimer;
     KDPC                  ForeignDpc;
+    //  Joy-Cons in the charging grip (RXDK_PAD_JOYCON_GRIP), one interface each:
+    //  the other Joy-Con's interface is opened with the one the title opened
+    //  (XID_fOpenForeignPartner), and the input of both goes to the title's
+    //  handle (RxdkPadMergeInput). The partner is closed with it.
+    PXID_OPEN_DEVICE      ForeignPartner;
+    UCHAR                 ForeignIsPartner; // this is the other one: not the title's handle
+    UCHAR                 ForeignLast[RXDK_PAD_MERGE_REPORT];  // the last full input report
+    UCHAR                 ForeignGripSeen;  // a full report came since the last check (XID_GripWatchProc)
+    UCHAR                 ForeignGripQuiet; // checks in a row with none
+    UCHAR                 ForeignInitLater; // the partner's start-up waits for the title's (XID_fForeignInitNext)
 } XID_OPEN_DEVICE;
 
 //  Polls of a foreign pad that may fail in a row with a transfer error (CRC,

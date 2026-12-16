@@ -10,7 +10,6 @@
  * The GUID struct definition and the helper macros (DEFINE_GUID, IsEqualGUID,
  * and the C++ comparison operators) shared by NT headers that reference GUIDs.
  */
-#define one 1
 #ifndef GUID_DEFINED
 #define GUID_DEFINED
 #ifdef __midl
@@ -145,7 +144,7 @@ typedef FMTID *LPFMTID;
 #include <string.h>
 
 // Faster (but makes code fatter) inline version...use sparingly
-#ifdef one
+#ifdef __cplusplus
 __inline int InlineIsEqualGUID(REFGUID rguid1, REFGUID rguid2)
 {
    return (

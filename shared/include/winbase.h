@@ -99,11 +99,22 @@ extern "C" {
 #define LeaveCriticalSection RtlLeaveCriticalSection
 #define TryEnterCriticalSection RtlTryEnterCriticalSection
 #if !defined(_NTOS_)
-#define InterlockedCompareExchange _InterlockedCompareExchange
-#define InterlockedDecrement _InterlockedDecrement
-#define InterlockedExchange _InterlockedExchange
-#define InterlockedExchangeAdd _InterlockedExchangeAdd
-#define InterlockedIncrement _InterlockedIncrement
+/* These are compiler builtins. A macro cannot be used as a function pointer,
+   which the XDK declarations could. A static inline calls the builtin and
+   still has an address. */
+static inline LONG InterlockedCompareExchange(LONG volatile *Destination, LONG Exchange, LONG Comparand) {
+    return _InterlockedCompareExchange(Destination, Exchange, Comparand);
+}
+static inline LONG InterlockedDecrement(LONG volatile *Addend) { return _InterlockedDecrement(Addend); }
+static inline LONG InterlockedExchange(LONG volatile *Target, LONG Value) { return _InterlockedExchange(Target, Value); }
+static inline LONG InterlockedExchangeAdd(LONG volatile *Addend, LONG Value) { return _InterlockedExchangeAdd(Addend, Value); }
+static inline LONG InterlockedIncrement(LONG volatile *Addend) { return _InterlockedIncrement(Addend); }
+static inline void *InterlockedExchangePointer(void *volatile *Target, void *Value) {
+    return _InterlockedExchangePointer(Target, Value);
+}
+static inline void *InterlockedCompareExchangePointer(void *volatile *Destination, void *Exchange, void *Comparand) {
+    return _InterlockedCompareExchangePointer(Destination, Exchange, Comparand);
+}
 #endif // !defined(_NTOS_)
 
 //
@@ -284,6 +295,14 @@ typedef struct _MEMORYSTATUS {
 #define THREAD_PRIORITY_NORMAL 0
 #define THREAD_PRIORITY_HIGHEST THREAD_BASE_PRIORITY_MAX
 #define THREAD_PRIORITY_ABOVE_NORMAL (THREAD_PRIORITY_HIGHEST - 1)
+#ifndef MAXLONG
+#define MAXLONG 0x7fffffff
+#endif
+#ifndef EXCEPTION_EXECUTE_HANDLER
+#define EXCEPTION_EXECUTE_HANDLER 1
+#define EXCEPTION_CONTINUE_SEARCH 0
+#define EXCEPTION_CONTINUE_EXECUTION (-1)
+#endif
 #define THREAD_PRIORITY_ERROR_RETURN (MAXLONG)
 
 #define THREAD_PRIORITY_TIME_CRITICAL THREAD_BASE_PRIORITY_LOWRT

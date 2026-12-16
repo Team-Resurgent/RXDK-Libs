@@ -11,7 +11,6 @@
  * (DEFINE_GUID, IsEqualGUID, REFGUID and friends) used throughout COM and the
  * SDK headers.
  */
-#define one 1
 #ifndef GUID_DEFINED
 #define GUID_DEFINED
 #ifdef __midl
@@ -144,7 +143,7 @@ typedef FMTID *LPFMTID;
 #include <string.h>
 
 // Faster (but makes code fatter) inline version...use sparingly
-#ifdef one
+#ifdef __cplusplus
 __inline int InlineIsEqualGUID(REFGUID rguid1, REFGUID rguid2)
 {
    return (

@@ -39,6 +39,39 @@
 #define _isnan(x) (__builtin_isnan(x))
 #endif
 
+/*
+ * MSVC _controlfp. Titles set x87 precision with _controlfp(_PC_24, _MCW_PC).
+ * picolibc has no _controlfp. PC is bits 8-9 of the x87 control word; the
+ * constants are the MSVC abstract mask (bits 16-17).
+ */
+#ifndef _MCW_PC
+#define _MCW_PC 0x00030000u
+#define _PC_24  0x00020000u
+#define _PC_53  0x00010000u
+#define _PC_64  0x00000000u
+static __inline unsigned int __rxdk_controlfp(unsigned int newval, unsigned int mask)
+{
+    unsigned short cw;
+    __asm__ __volatile__("fnstcw %0" : "=m"(cw));
+    if (mask & _MCW_PC) {
+        unsigned short pc;
+        switch (newval & _MCW_PC) {
+            case _PC_24: pc = 0x0000; break;
+            case _PC_53: pc = 0x0200; break;
+            default:     pc = 0x0300; break;
+        }
+        cw = (unsigned short)((cw & ~0x0300) | pc);
+        __asm__ __volatile__("fldcw %0" : : "m"(cw));
+    }
+    switch (cw & 0x0300) {
+        case 0x0000: return _PC_24;
+        case 0x0200: return _PC_53;
+        default:     return _PC_64;
+    }
+}
+#define _controlfp(newval, mask) __rxdk_controlfp((newval), (mask))
+#endif
+
 /* Calling-convention keywords (clang honors them under -fms-extensions). */
 #ifndef WINAPI
 #define WINAPI __stdcall

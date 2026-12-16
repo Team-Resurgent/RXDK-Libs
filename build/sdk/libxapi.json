@@ -319,6 +319,7 @@
         "libs/libxapi/usb/ohcd/transfer.c",
         "libs/libxapi/usb/ohcd/roothub.c",
         "libs/libxapi/usb/ohcd/isoch.c",
+        "libs/libxapi/usb/xid/padcore.c",
         "libs/libxapi/port/usb_kernel_imports.c",
         "libs/libxapi/port/usb_kernel_wrap.c",
         "libs/libxapi/port/usbd_pool.c"

@@ -128,6 +128,167 @@ XID_ClearOutputStallComplete(
     );
 
 VOID XID_EnumLegacy1(PURB Urb, PXID_DEVICE_NODE XidNode);
+VOID XID_EnumForeign(PURB Urb, PXID_DEVICE_NODE XidNode);
+#if RXDK_USB_ENUM_TRACE
+VOID XID_EnumNoInput(PURB Urb, PXID_DEVICE_NODE XidNode);
+#endif
+static VOID XID_fBuildForeignOutput(PXID_OPEN_DEVICE OpenDevice, PURB Urb, PUCHAR Buffer, ULONG Length,
+                                    UCHAR ReportId, PURB_COMPLETE_PROC CompleteProc, PVOID Context);
+static VOID XID_fForeignInitStart(PXID_OPEN_DEVICE OpenDevice, UCHAR FirstIndex = 0);
+static VOID XID_fOpenForeignPartner(PXID_OPEN_DEVICE OpenDevice);
+static VOID XID_fGripWatchStart(PXID_OPEN_DEVICE OpenDevice);
+static VOID XID_fForeignInitWait(PXID_OPEN_DEVICE OpenDevice, ULONG Milliseconds);
+static VOID XID_fForeignInitReply(PXID_OPEN_DEVICE OpenDevice, const UCHAR *Report, ULONG Length);
+static VOID XID_fForeignInitNext(PXID_OPEN_DEVICE OpenDevice);
+VOID XID_ForeignInitComplete(PURB Urb, PXID_OPEN_DEVICE OpenDevice);
+VOID __stdcall XID_ForeignRetryProc(PKDPC, PVOID Context, PVOID, PVOID);
+VOID __stdcall XID_ForeignInitGapProc(PKDPC, PVOID Context, PVOID, PVOID);
+VOID XID_ForeignResetComplete(PURB Urb, PXID_OPEN_DEVICE OpenDevice);
+VOID XID_ForeignSecondComplete(PURB Urb, PXID_OPEN_DEVICE OpenDevice);
+VOID XID_ForeignRefreshFirstComplete(PURB Urb, PXID_OPEN_DEVICE OpenDevice);
+VOID __stdcall XID_ForeignRumbleRefreshProc(PKDPC, PVOID Context, PVOID, PVOID);
+static VOID XID_fForeignRumbleChanged(PXID_OPEN_DEVICE OpenDevice, USHORT Left, USHORT Right);
+
+//  Per Xbox port: a silent foreign pad there was already asked to restart.
+#define XID_FOREIGN_PORTS       4
+#define XID_FOREIGN_WAKE_AFTER  2
+#define XID_FOREIGN_RESET_AFTER 5
+static UCHAR XID_ForeignResetTried[XID_FOREIGN_PORTS];
+
+//
+//  Waking a foreign pad that went to sleep while the box restarted: its hub
+//  port is suspended, then resumed (XID_fForeignWake). Kept per Xbox port, not
+//  in the open device, so a close during it leaves nothing behind.
+//
+#define XID_HUB_FEATURE_PORT_SUSPEND    2   // USB 1.1 11.24.2
+#define XID_WAKE_IDLE                   0
+#define XID_WAKE_SUSPENDING             1
+#define XID_WAKE_SUSPENDED              2
+#define XID_WAKE_RESUMING               3
+#define XID_WAKE_SETTLING               4
+typedef struct _XID_FOREIGN_WAKE
+{
+    URB         Urb;
+    KTIMER      Timer;
+    KDPC        Dpc;
+    IUsbDevice  *Hub;
+    UCHAR       HubPort;
+    UCHAR       State;
+    PVOID       HcdExtension;   // set when the port is on the root hub
+    UCHAR       Tried;      // once per port until a pad there is heard from
+} XID_FOREIGN_WAKE;
+static XID_FOREIGN_WAKE XID_ForeignWake[XID_FOREIGN_PORTS];
+
+#if RXDK_USB_ENUM_TRACE
+//
+//  The trace sink (bridge_usb.h): DbgPrint, and a ring buffer a title drains
+//  with RxdkUsbTraceRead. Lines that do not fit while the title is not
+//  draining are dropped and counted.
+//
+#include <stdarg.h>
+extern "C" int __cdecl _vsnprintf(char *Buffer, unsigned int Count, const char *Format, va_list Args);
+extern "C" {
+
+#define RXDK_USB_TRACE_RING 65536
+static char RxdkUsbTraceRing[RXDK_USB_TRACE_RING];
+static ULONG RxdkUsbTraceHead, RxdkUsbTraceTail, RxdkUsbTraceLost;
+
+void __cdecl RxdkUsbTrace(const char *Format, ...)
+{
+    char line[640];
+    va_list args;
+    va_start(args, Format);
+    int n = _vsnprintf(line, sizeof(line) - 1, Format, args);
+    va_end(args);
+    if(n < 0 || n > (int)sizeof(line) - 1)
+    {
+        n = sizeof(line) - 1;
+        line[n - 1] = '\n';
+    }
+    line[n] = 0;
+    DbgPrint("%s", line);
+
+    KIRQL oldIrql;
+    KeRaiseIrql(DISPATCH_LEVEL, &oldIrql);
+    ULONG used = (RxdkUsbTraceHead - RxdkUsbTraceTail) & (RXDK_USB_TRACE_RING - 1);
+    if(used + (ULONG)n >= RXDK_USB_TRACE_RING)
+    {
+        RxdkUsbTraceLost++;
+    } else
+    {
+        for(int i = 0; i < n; i++)
+        {
+            RxdkUsbTraceRing[RxdkUsbTraceHead] = line[i];
+            RxdkUsbTraceHead = (RxdkUsbTraceHead + 1) & (RXDK_USB_TRACE_RING - 1);
+        }
+    }
+    KeLowerIrql(oldIrql);
+}
+
+unsigned long __cdecl RxdkUsbTraceRead(char *Buffer, unsigned long Size)
+{
+    ULONG n = 0;
+    KIRQL oldIrql;
+    KeRaiseIrql(DISPATCH_LEVEL, &oldIrql);
+    if(RxdkUsbTraceLost && Size > 64)
+    {
+        static const char lost[] = "rxdk-usb: (trace lines lost: the buffer was full)\n";
+        for(; lost[n]; n++) Buffer[n] = lost[n];
+        RxdkUsbTraceLost = 0;
+    }
+    while(n < Size && RxdkUsbTraceTail != RxdkUsbTraceHead)
+    {
+        Buffer[n++] = RxdkUsbTraceRing[RxdkUsbTraceTail];
+        RxdkUsbTraceTail = (RxdkUsbTraceTail + 1) & (RXDK_USB_TRACE_RING - 1);
+    }
+    KeLowerIrql(oldIrql);
+    return n;
+}
+}   // extern "C"
+
+//
+//  How a foreign pad's polls are going, per Xbox port: every 500 polls one
+//  line with how many came back whole and why the others failed.
+//
+static struct
+{
+    ULONG   Good, Crc, BitStuff, NoAnswer, Other;
+} XID_ForeignPolls[XID_FOREIGN_PORTS];
+
+static VOID
+XID_fCountForeignPoll(PXID_DEVICE_NODE XidNode, USBD_STATUS Status)
+{
+    ULONG port = XidNode->Device->GetPort();
+    if(port >= XID_FOREIGN_PORTS)
+    {
+        return;
+    }
+    if(USBD_SUCCESS(Status))                            XID_ForeignPolls[port].Good++;
+    else if(0xC0000001L == Status)                      XID_ForeignPolls[port].Crc++;
+    else if(0xC0000002L == Status)                      XID_ForeignPolls[port].BitStuff++;
+    else if(USBD_STATUS_DEV_NOT_RESPONDING == Status)   XID_ForeignPolls[port].NoAnswer++;
+    else                                                XID_ForeignPolls[port].Other++;
+    ULONG total = XID_ForeignPolls[port].Good + XID_ForeignPolls[port].Crc + XID_ForeignPolls[port].BitStuff +
+                  XID_ForeignPolls[port].NoAnswer + XID_ForeignPolls[port].Other;
+    if(1 == total || 0 == total % 500)
+    {
+        RxdkUsbTrace("rxdk-usb: XID: %s polls on Xbox port %lu: %lu whole, %lu CRC errors, %lu bit-stuff errors, "
+                 "%lu no answer, %lu other (last 0x%08x)\n",
+                 RxdkPadName(XidNode->ForeignKind), port, XID_ForeignPolls[port].Good, XID_ForeignPolls[port].Crc,
+                 XID_ForeignPolls[port].BitStuff, XID_ForeignPolls[port].NoAnswer, XID_ForeignPolls[port].Other,
+                 Status);
+    }
+}
+#endif
+static BOOLEAN XID_fForeignWake(PXID_DEVICE_NODE XidNode, ULONG Port);
+VOID XID_ForeignWakeRequestComplete(PURB Urb, XID_FOREIGN_WAKE *Wake);
+VOID __stdcall XID_ForeignWakeProc(PKDPC, PVOID Context, PVOID, PVOID);
+VOID XID_ForeignAckComplete(PURB Urb, PXID_OPEN_DEVICE OpenDevice);
+VOID XID_EnumForeignHid(PURB Urb, PXID_DEVICE_NODE XidNode);
+VOID XID_EnumForeignReport(PURB Urb, PXID_DEVICE_NODE XidNode);
+VOID XID_EnumForeignIdle(PURB Urb, PXID_DEVICE_NODE XidNode);
+VOID XID_EnumForeignRefuse(PXID_DEVICE_NODE XidNode);
+VOID XID_EnumForeignDone(PXID_DEVICE_NODE XidNode);
 //VOID XID_EnumLegacy2(PURB Urb, PXID_DEVICE_NODE XidNode);
 VOID XID_EnumKeyboard(PURB Urb, PXID_DEVICE_NODE XidNode);
 VOID XID_EnumKeyboardComplete(PURB Urb, PXID_DEVICE_NODE XidNode);
@@ -144,11 +305,15 @@ PXID_KEYBOARD_SERVICES XID_pKeyboardServices = NULL;
 #define XID_Types NULL
 USB_CLASS_DRIVER_DECLARATION(XID_, XBOX_DEVICE_CLASS_INPUT_DEVICE, 0xFF, 0xFF)
 USB_CLASS_DRIVER_DECLARATION_DUPLICATE(XID_, 1, USB_DEVICE_CLASS_HUMAN_INTERFACE, 0xFF, 0xFF)
+//  Vendor-specific interfaces: other makers' pads such as Xbox One (GIP) pads.
+//  XID_EnumForeign takes the ones padcore knows and refuses the rest.
+USB_CLASS_DRIVER_DECLARATION_DUPLICATE(XID_, 2, USB_DEVICE_CLASS_VENDOR_SPECIFIC, 0xFF, 0xFF)
 #undef XID_Types
 
 #pragma data_seg(".XPP$ClassXID")
 USB_CLASS_DECLARATION_POINTER(XID_)
 USB_CLASS_DECLARATION_POINTER_DUPLICATE(XID_, 1)
+USB_CLASS_DECLARATION_POINTER_DUPLICATE(XID_, 2)
 #pragma data_seg(".XPP$Data")
 
 USB_RESOURCE_REQUIREMENTS XID_gResourceRequirements = 
@@ -175,6 +340,8 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     //  in input.h
     //
     C_ASSERT(sizeof(XINPUT_FEEDBACK_HEADER_INTERNAL) == XINPUT_FEEDBACK_HEADER_INTERNAL_SIZE);
+    C_ASSERT(sizeof(RXDK_PAD_GAMEPAD) == sizeof(XINPUT_GAMEPAD));
+    C_ASSERT(XID_REPORT_HEADER + sizeof(XINPUT_GAMEPAD) <= XID_MAXIMUM_REPORT_SIZE);
 
     //Sentry to protect against double init.  This happens because we support XID and HID
     //class as the interface class.  This support is here to stay.
@@ -185,7 +352,7 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     //
     //  Figure out how many nodes we need
     //
-    XID_Globals.DeviceNodeCount = XGetPortCount()*XID_MAX_DEVICE_PER_PORT;
+    XID_Globals.DeviceNodeCount = XGetPortCount()*XID_NODES_PER_PORT;
 
     //
     //  Walk the Device Type Table (and properly register each type)
@@ -221,6 +388,9 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     {
         handleCount = XID_Globals.DeviceNodeCount;
     }
+    //  One more, not counted against the title's: a Joy-Con grip's second
+    //  Joy-Con (XID_fOpenForeignPartner).
+    handleCount++;
 
     //
     //  Allocate a block for the device type table, device nodes and handles
@@ -238,6 +408,8 @@ EXTERNUSB VOID XID_Init(IUsbInit *UsbInit)
     XID_Description.DeviceTypes = (PXPP_DEVICE_TYPE *)memory;
     XID_1Description.DeviceTypeCount = dwTypeIndex;  //The duplicate entry, for HID
     XID_1Description.DeviceTypes = (PXPP_DEVICE_TYPE *)memory;
+    XID_2Description.DeviceTypeCount = dwTypeIndex;  //The duplicate entry, for vendor-specific pads
+    XID_2Description.DeviceTypes = (PXPP_DEVICE_TYPE *)memory;
     memory += (sizeof(PXPP_DEVICE_TYPE)*dwTypeIndex);
     memcpy(XID_Description.DeviceTypes, devicesTypes, sizeof(PXPP_DEVICE_TYPE)*dwTypeIndex);
     
@@ -349,6 +521,7 @@ XID_AddDevice(
         xidNode->Ready = FALSE;
         xidNode->PendingRemove = FALSE;
         xidNode->Opened = FALSE;
+        xidNode->ForeignKind = RXDK_PAD_NONE;
         xidNode->InterfaceNumber = Device->GetInterfaceNumber();
         xidNode->OpenDevice = NULL;
         
@@ -356,7 +529,36 @@ XID_AddDevice(
 		//	Get the interrupt-in endpoint descriptor  (NOT OPTIONAL).
 		//
 		endpointDescriptor = Device->GetEndpointDescriptor(USB_ENDPOINT_TYPE_INTERRUPT, TRUE, 0);
-		ASSERT(endpointDescriptor);
+        if(!endpointDescriptor)
+        {
+            //  Not an input device: XID is also offered vendor-specific interfaces
+            //  (other makers' pads), which need not have an interrupt-IN endpoint.
+            USB_ENUM_TRACE(("rxdk-usb: XID: interface %u has no interrupt-IN endpoint\n", xidNode->InterfaceNumber));
+#if RXDK_USB_ENUM_TRACE
+            //  A trace build reads the device descriptor first, for the vendor
+            //  and product IDs of a device not supported (XID_EnumNoInput).
+            KeInitializeDpc(&XID_Globals.EnumWatchdogTimerDpc, RXDK_FPU_SAFE_DPC(XID_WatchdogTimerProc), (PVOID)Device);
+            USB_BUILD_GET_DESCRIPTOR(
+                &XID_Globals.EnumUrb.ControlTransfer,
+                USB_DEVICE_DESCRIPTOR_TYPE,
+                0,
+                0,
+                (PVOID)&XID_Globals.EnumDeviceDescriptor,
+                sizeof(USB_DEVICE_DESCRIPTOR),
+                (PURB_COMPLETE_PROC)XID_EnumNoInput,
+                (PVOID)xidNode
+                );
+            XID_SetEnumWatchdog();
+            Device->SubmitRequest(&XID_Globals.EnumUrb);
+            return;
+#endif
+            Device->SetExtension(NULL);
+            xidNode->Device = NULL;
+            xidNode->InUse = FALSE;
+            XID_Globals.DeviceNodeInUseCount--;
+            Device->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
+            return;
+        }
         xidNode->EndpointAddressIn = endpointDescriptor->bEndpointAddress;
         xidNode->MaxPacketIn = (UCHAR)endpointDescriptor->wMaxPacketSize;
 		
@@ -373,6 +575,24 @@ XID_AddDevice(
             xidNode->EndpointAddressOut = 0;
 			xidNode->MaxPacketOut = 0;
 		}
+        //
+        //  Reinitialize the watchdog DPC, so that the context is our device
+        //
+        KeInitializeDpc(&XID_Globals.EnumWatchdogTimerDpc, RXDK_FPU_SAFE_DPC(XID_WatchdogTimerProc), (PVOID)Device);
+
+        //
+        //  An XID device is interface class 0x58; a HID interface (debug
+        //  keyboard or mouse, another maker's pad) has no XID descriptor. Some
+        //  pads never answer that vendor request instead of refusing it, and
+        //  the watchdog cancelling it can leave them unable to answer the next
+        //  one, so a HID interface goes straight to the HID path.
+        //
+        if(USB_DEVICE_CLASS_HUMAN_INTERFACE == Device->GetInterfaceDescriptor()->bInterfaceClass)
+        {
+            XID_EnumLegacy1(&XID_Globals.EnumUrb, xidNode);
+            return;
+        }
+
         //
         //  Get XID Descriptor
         //
@@ -391,10 +611,6 @@ XID_AddDevice(
             xidNode->InterfaceNumber,
             sizeof(XID_DESCRIPTOR)
             );
-        //
-        //  Reinitialize the watchdog DPC, so that the context is our device
-        //
-        KeInitializeDpc(&XID_Globals.EnumWatchdogTimerDpc, RXDK_FPU_SAFE_DPC(XID_WatchdogTimerProc), (PVOID)Device);
         XID_SetEnumWatchdog();
         Device->SubmitRequest(&XID_Globals.EnumUrb);
     }
@@ -430,6 +646,8 @@ XID_EnumStage1(
     //
     if(USBD_ERROR(Urb->Header.Status))
     {
+        USB_ENUM_TRACE(("rxdk-usb: XID: no XID descriptor on interface %u (status 0x%08x), trying HID\n",
+                        XidNode->InterfaceNumber, Urb->Header.Status));
         USB_DBG_EXIT_PRINT(("Couldn't get XID descriptor, could be a HID keyboard.\n"));
         XID_EnumLegacy1(Urb, XidNode);
         return;
@@ -491,9 +709,19 @@ XID_RemoveDevice(
 --*/
 {
     PXID_DEVICE_NODE xidNode = (PXID_DEVICE_NODE)Device->GetExtension();
-    ASSERT(NULL != xidNode);
-    
+
 	ASSERT_DISPATCH_LEVEL();
+    //
+    //  An interface refused for want of a node (XID_AddDevice, USBD_STATUS_NO_MEMORY)
+    //  has no node: USBD keeps XID as its driver all the same (it forgets the
+    //  driver only for USBD_STATUS_UNSUPPORTED_DEVICE), so its removal comes here.
+    //  Nothing of ours to undo, as for an interface with no driver.
+    //
+    if(NULL == xidNode)
+    {
+        Device->RemoveComplete();
+        return;
+    }
     //
     //  Mark the Node remove pending.
     //
@@ -576,7 +804,10 @@ XID_fFindNode(
             (XID_Globals.DeviceNodes[xidNodeIndex].Device->GetPort() == Port) &&
             (XID_Globals.DeviceNodes[xidNodeIndex].TypeInformation == TypeInformation) &&
             XID_Globals.DeviceNodes[xidNodeIndex].Ready &&
-            !XID_Globals.DeviceNodes[xidNodeIndex].PendingRemove
+            !XID_Globals.DeviceNodes[xidNodeIndex].PendingRemove &&
+            //  A Joy-Con grip's other Joy-Con, opened with the title's handle.
+            !(XID_Globals.DeviceNodes[xidNodeIndex].OpenDevice &&
+              XID_Globals.DeviceNodes[xidNodeIndex].OpenDevice->ForeignIsPartner)
         ){
             xidNode =  XID_Globals.DeviceNodes + xidNodeIndex;
         }
@@ -656,6 +887,15 @@ XID_fOpenDevice(
     openDevice->XidNode = xidNode;
     openDevice->TypeInformation = TypeInformation;
     openDevice->AutoPoll = PollingParameters->fAutoPoll ? TRUE : FALSE;
+    if(xidNode->ForeignKind)
+    {
+        //  Start the pad's packet counter somewhere new each session: a pad that
+        //  stayed powered through a reboot may still hold the last session's
+        //  numbers and drop a packet it takes for a repeat.
+        LARGE_INTEGER now;
+        KeQuerySystemTime(&now);
+        openDevice->ForeignSequence = (UCHAR)(now.QuadPart / 10000);
+    }
     
     //
     //  Tie the xidNode to our handle.
@@ -705,6 +945,14 @@ XID_fOpenDevice(
             sizeof(openDevice->Report)
             );
 
+        //
+        //  A foreign pad has no XID GET_REPORT; its first interrupt report gives
+        //  the state. Its start-up packets go out once it is being polled
+        //  (XID_fForeignInitStart, below).
+        //
+        if(xidNode->ForeignKind)
+        {
+        } else
         //
         //  Read the device's current report, unless the type's open step
         //  already did (XID_BSF_NO_INITIAL_GET_REPORT).
@@ -799,8 +1047,8 @@ XID_fOpenDevice(
         USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
             (PURB_BULK_OR_INTERRUPT_TRANSFER)&openDevice->Urb,
             openDevice->InterruptInEndpointHandle,
-            openDevice->ReportForUrb,
-            xidNode->bMaxInputReportSize,
+            XID_InputTransferBuffer(openDevice),
+            XID_InputTransferLength(xidNode),
             USB_TRANSFER_DIRECTION_IN,
             (PURB_COMPLETE_PROC)XID_NewInterruptData,
             (PVOID)openDevice,
@@ -813,6 +1061,28 @@ XID_fOpenDevice(
         if(openDevice->AutoPoll)
         {
           xidNode->Device->SubmitRequest(&openDevice->Urb);
+        }
+
+        //
+        //  A foreign pad's start-up packets: motors off and the port colour on a
+        //  DualShock 4, the power-on command a GIP pad waits for before it reports
+        //  anything. Sent after the input poll is queued, as other hosts do, so
+        //  whatever the pad answers with has somewhere to go. They are sent again
+        //  if the pad restarts (XID_NewInterruptData).
+        //
+        if(xidNode->ForeignKind)
+        {
+            XID_fForeignInitStart(openDevice);
+            XID_fOpenForeignPartner(openDevice);
+            XID_fGripWatchStart(openDevice);
+        }
+        if(RxdkPadTalksWhenIdle(xidNode->ForeignKind))
+        {
+            LARGE_INTEGER dueTime;
+            dueTime.QuadPart = -10000000;   // 1 s, then every second
+            KeInitializeTimer(&openDevice->ForeignTimer);
+            KeInitializeDpc(&openDevice->ForeignDpc, RXDK_FPU_SAFE_DPC(XID_ForeignRetryProc), (PVOID)openDevice);
+            KeSetTimerEx(&openDevice->ForeignTimer, dueTime, 1000, &openDevice->ForeignDpc);
         }
 
         
@@ -845,6 +1115,144 @@ exit_open_device:
     }
 
     return errorCode;
+}
+
+static VOID
+XID_fOpenForeignPartner(
+    PXID_OPEN_DEVICE OpenDevice
+    )
+/*++
+    Routine Description:
+        For the title's handle on a Joy-Con grip: opens the grip's other
+        interface (the other Joy-Con) as a handle of its own, not the title's
+        (one spare in the pool, XID_Init), polled and started as any pad. Its
+        input goes to the title's handle (XID_NewInterruptData), and it is
+        closed with it (XID_fCloseDevice). Also called when the other interface
+        is ready after the title opened the first (XID_EnumForeignDone).
+    Environment:
+        DISPATCH_LEVEL.
+--*/
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    if(!xidNode || RXDK_PAD_JOYCON_GRIP != xidNode->ForeignKind || OpenDevice->ForeignIsPartner ||
+       OpenDevice->ForeignPartner || OpenDevice->ClosePending || xidNode->PendingRemove)
+    {
+        return;
+    }
+    for(UCHAR index = 0; index < XID_Globals.DeviceNodeCount; index++)
+    {
+        PXID_DEVICE_NODE node = XID_Globals.DeviceNodes + index;
+        if(node == xidNode || !node->InUse || !node->Ready || node->PendingRemove || node->OpenDevice ||
+           node->ForeignKind != xidNode->ForeignKind || node->Device->GetPort() != xidNode->Device->GetPort())
+        {
+            continue;
+        }
+        if(!XID_Globals.DeviceHandles)
+        {
+            USB_ENUM_TRACE(("rxdk-usb: XID: no handle left for the grip's other Joy-Con\n"));
+            return;
+        }
+        PXID_OPEN_DEVICE partner = XID_AllocateHandle();
+        RtlZeroMemory(partner, sizeof(XID_OPEN_DEVICE));
+        partner->XidNode = node;
+        partner->TypeInformation = OpenDevice->TypeInformation;
+        partner->AutoPoll = TRUE;
+        partner->ForeignSequence = (UCHAR)(OpenDevice->ForeignSequence + 8);
+        partner->ForeignIsPartner = TRUE;
+        partner->ForeignPartner = OpenDevice;
+        node->OpenDevice = partner;
+        OpenDevice->ForeignPartner = partner;   // closed with it, whatever happens next
+
+        XINPUT_POLLING_PARAMETERS polling;
+        RtlZeroMemory(&polling, sizeof(polling));
+        polling.fAutoPoll = 1;
+        polling.bInputInterval = 8;
+        polling.bOutputInterval = 8;
+        USBD_STATUS status = XID_fOpenEndpoints(partner, &polling);
+        USB_ENUM_TRACE(("rxdk-usb: XID: %s: interface %u opened with interface %u, status 0x%08x\n",
+                        RxdkPadName(xidNode->ForeignKind), node->InterfaceNumber, xidNode->InterfaceNumber, status));
+        if(USBD_SUCCESS(status))
+        {
+            USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
+                (PURB_BULK_OR_INTERRUPT_TRANSFER)&partner->Urb,
+                partner->InterruptInEndpointHandle,
+                XID_InputTransferBuffer(partner),
+                XID_InputTransferLength(node),
+                USB_TRANSFER_DIRECTION_IN,
+                (PURB_COMPLETE_PROC)XID_NewInterruptData,
+                (PVOID)partner,
+                TRUE
+                );
+            node->Device->SubmitRequest(&partner->Urb);
+            //  Both Joy-Cons started at once, the grip loses some of the first
+            //  one's packets (it answers, but never streams): this one starts
+            //  when the title's round is over (XID_fForeignInitNext).
+            if(OpenDevice->ForeignInitBusy)
+            {
+                partner->ForeignInitLater = TRUE;
+            } else
+            {
+                XID_fForeignInitStart(partner);
+            }
+            XID_fGripWatchStart(partner);
+        }
+        return;
+    }
+}
+
+VOID __stdcall
+XID_GripWatchProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+/*++
+  Routine Description:
+    Every half second for each side of a Joy-Con grip. A Joy-Con put on the grip
+    after start-up sends nothing until it gets the start-up packets itself,
+    and one taken off leaves its last report: a side with no full report since
+    the last check forgets its last one and, after a second, gets the
+    start-up packets again.
+--*/
+{
+    PXID_OPEN_DEVICE openDevice = (PXID_OPEN_DEVICE)Context;
+    PXID_DEVICE_NODE xidNode = openDevice->XidNode;
+    if(NULL == xidNode || xidNode->PendingRemove || openDevice->ClosePending)
+    {
+        KeCancelTimer(&openDevice->ForeignTimer);
+        return;
+    }
+    if(openDevice->ForeignGripSeen)
+    {
+        openDevice->ForeignGripSeen = FALSE;
+        openDevice->ForeignGripQuiet = 0;
+        return;
+    }
+    openDevice->ForeignLast[0] = 0;
+    if(++openDevice->ForeignGripQuiet >= 2 && !openDevice->ForeignInitBusy && !openDevice->ForeignInitLater)
+    {
+        openDevice->ForeignGripQuiet = 0;
+        USB_ENUM_TRACE(("rxdk-usb: XID: grip interface %u quiet, sending its start-up packets again\n",
+                        xidNode->InterfaceNumber));
+        XID_fForeignInitStart(openDevice);
+    }
+}
+
+static VOID
+XID_fGripWatchStart(
+    PXID_OPEN_DEVICE OpenDevice
+    )
+{
+    if(RXDK_PAD_JOYCON_GRIP != OpenDevice->XidNode->ForeignKind || OpenDevice->ForeignDpc.DeferredRoutine)
+    {
+        return;
+    }
+    LARGE_INTEGER dueTime;
+    dueTime.QuadPart = -5000000;    // half a second, then every half second
+    KeInitializeTimer(&OpenDevice->ForeignTimer);
+    KeInitializeDpc(&OpenDevice->ForeignDpc, RXDK_FPU_SAFE_DPC(XID_GripWatchProc), (PVOID)OpenDevice);
+    KeSetTimerEx(&OpenDevice->ForeignTimer, dueTime, 500, &OpenDevice->ForeignDpc);
 }
 
 USBD_STATUS
@@ -882,7 +1290,8 @@ XID_fOpenEndpoints(
         (PURB_OPEN_ENDPOINT)&OpenDevice->Urb,
         xidNode->EndpointAddressIn,
         USB_ENDPOINT_TYPE_INTERRUPT,
-        (USHORT)XID_MAXIMUM_REPORT_SIZE,
+        //  A foreign pad's reports fill its whole packet (64 bytes on a DualShock 4).
+        (USHORT)(xidNode->ForeignKind ? xidNode->MaxPacketIn : XID_MAXIMUM_REPORT_SIZE),
         PollingParameters->bInputInterval
         );
         status = xidNode->Device->SubmitRequest(&OpenDevice->Urb);
@@ -891,20 +1300,27 @@ XID_fOpenEndpoints(
     //
     //  If interrupt-IN endpoint opened, save the handle
     //  and try to open the interrupt out, if there is
-    //  one.
+    //  one. Foreign pads send their output reports with
+    //  SET_REPORT on the control pipe (XID_fSendDeviceReport).
     //
     if(USBD_SUCCESS(status))
     {
         OpenDevice->InterruptInEndpointHandle = OpenDevice->Urb.OpenEndpoint.EndpointHandle;
         ASSERT(OpenDevice->InterruptInEndpointHandle);
-        if(PollingParameters->fInterruptOut && xidNode->EndpointAddressOut)
+        BOOL foreignOut = xidNode->ForeignKind && RxdkPadUsesInterruptOut(xidNode->ForeignKind);
+        if(xidNode->EndpointAddressOut &&
+           (foreignOut || (PollingParameters->fInterruptOut && !xidNode->ForeignKind)))
         {
+            //  A pad that takes its output on interrupt-OUT (GIP) needs it open
+            //  whatever the title's polling choice; its packets fill its packet size.
+            UCHAR outputInterval = PollingParameters->bOutputInterval;
+            if(foreignOut && 0 == outputInterval) outputInterval = 4;
             USB_BUILD_OPEN_ENDPOINT(
                 (PURB_OPEN_ENDPOINT)&OpenDevice->Urb,
                 xidNode->EndpointAddressOut,
                 USB_ENDPOINT_TYPE_INTERRUPT,
-                (USHORT)XID_MAXIMUM_REPORT_SIZE,
-                PollingParameters->bOutputInterval
+                (USHORT)(foreignOut ? xidNode->MaxPacketOut : XID_MAXIMUM_REPORT_SIZE),
+                outputInterval
                 );
 		    status = xidNode->Device->SubmitRequest(&OpenDevice->Urb);
         
@@ -941,7 +1357,44 @@ XID_fCloseDevice(
     KIRQL oldIrql = KeRaiseIrqlToDpcLevel();
 
     //
-    //  If we are still attached to 
+    //  A Joy-Con grip's other Joy-Con, opened with this handle, goes first.
+    //
+    if(OpenDevice->ForeignPartner && !OpenDevice->ForeignIsPartner)
+    {
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        OpenDevice->ForeignPartner = NULL;
+        partner->ForeignPartner = NULL;
+        KeLowerIrql(oldIrql);
+        XID_fCloseDevice(partner);
+        oldIrql = KeRaiseIrqlToDpcLevel();
+    }
+
+    //
+    //  A foreign pad's retry timer (set in XID_fOpenDevice only once the open
+    //  succeeded; ForeignDpc.DeferredRoutine is zero before that).
+    //
+    if(OpenDevice->ForeignDpc.DeferredRoutine)
+    {
+        KeCancelTimer(&OpenDevice->ForeignTimer);
+        KeRemoveQueueDpc(&OpenDevice->ForeignDpc);
+        OpenDevice->ForeignDpc.DeferredRoutine = NULL;
+    }
+    if(OpenDevice->ForeignInitDpc.DeferredRoutine)
+    {
+        KeCancelTimer(&OpenDevice->ForeignInitTimer);
+        KeRemoveQueueDpc(&OpenDevice->ForeignInitDpc);
+        OpenDevice->ForeignInitDpc.DeferredRoutine = NULL;
+    }
+    if(OpenDevice->ForeignRumbleDpc.DeferredRoutine)
+    {
+        KeCancelTimer(&OpenDevice->ForeignRumbleTimer);
+        KeRemoveQueueDpc(&OpenDevice->ForeignRumbleDpc);
+        OpenDevice->ForeignRumbleDpc.DeferredRoutine = NULL;
+        OpenDevice->ForeignRumbleOn = FALSE;
+    }
+
+    //
+    //  If we are still attached to
     //  a xidnode, then we need to close the
     //  endpoints.
     //
@@ -987,7 +1440,10 @@ XID_fCloseDevice(
     //
     //  Everything is cleaned up, just free the memory.
     //
-    OpenDevice->TypeInformation->bRemainingHandles++;
+    if(!OpenDevice->ForeignIsPartner)
+    {
+        OpenDevice->TypeInformation->bRemainingHandles++;
+    }
     XID_FreeHandle(OpenDevice);
 }
 
@@ -1166,6 +1622,204 @@ XID_NewInterruptData(
     //  If the URB was completed successfully, then
     //  process the data.
     //
+    if(USBD_SUCCESS(Urb->Header.Status) && xidNode->ForeignKind)
+    {
+        //
+        //  A foreign pad: translate its report into an XID gamepad report in
+        //  ReportForUrb, and process that as any gamepad's. Only a change is a
+        //  new packet - these pads also report motion sensors and counters on
+        //  every poll, an Xbox pad reports only when its controls change.
+        //
+        RXDK_PAD_GAMEPAD gamepad = *(RXDK_PAD_GAMEPAD *)(OpenDevice->ReportForUrb + XID_REPORT_HEADER);
+#if RXDK_USB_ENUM_TRACE
+        {
+            //  The first reports of each pad, as received; for a pad being
+            //  captured, every report that differs from its last (the first
+            //  4000, then every 20th), whole.
+            static ULONG traced;
+            static UCHAR lastReport[XID_FOREIGN_PORTS][RXDK_PAD_MAX_INPUT];
+            static ULONG captured[XID_FOREIGN_PORTS];
+            PUCHAR r = OpenDevice->ForeignInput;
+            ULONG n = Urb->BulkOrInterruptTransfer.TransferBufferLength;
+            ULONG port = xidNode->Device->GetPort();
+            if(n > RXDK_PAD_MAX_INPUT) n = RXDK_PAD_MAX_INPUT;
+            if(RXDK_PAD_CAPTURE == xidNode->ForeignKind)
+            {
+                if(port < XID_FOREIGN_PORTS && memcmp(lastReport[port], r, n))
+                {
+                    memcpy(lastReport[port], r, n);
+                    captured[port]++;
+                    if(captured[port] <= 4000 || 0 == captured[port] % 20)
+                    {
+                        static const char hex[] = "0123456789abcdef";
+                        char line[RXDK_PAD_MAX_INPUT * 3 + 1];
+                        ULONG k = 0;
+                        for(ULONG j = 0; j < n; j++)
+                        {
+                            line[k++] = hex[r[j] >> 4];
+                            line[k++] = hex[r[j] & 15];
+                            line[k++] = ' ';
+                        }
+                        line[k] = 0;
+                        RxdkUsbTrace("rxdk-usb: XID: capture port %lu #%lu, %lu bytes: %s\n",
+                                     port + 1, captured[port], n, line);
+                    }
+                }
+            } else if(traced < 12 || 0x21 == OpenDevice->ForeignInput[0] ||
+                      (0x20 != r[0] && 0x02 != r[0] && traced < 100))
+            {
+                traced++;
+                RxdkUsbTrace("rxdk-usb: XID: pad report, %lu bytes: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x "
+                             "%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
+                             n, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13],
+                             r[14], r[15], r[16], r[17], r[18], r[19], r[20], r[21], r[22], r[23]);
+            }
+        }
+#endif
+        if(RxdkPadIsRestart(xidNode->ForeignKind, OpenDevice->ForeignInput,
+                            Urb->BulkOrInterruptTransfer.TransferBufferLength))
+        {
+            USB_ENUM_TRACE(("rxdk-usb: XID: %s restarted, sending its start-up packets again\n",
+                            RxdkPadName(xidNode->ForeignKind)));
+            XID_fForeignInitStart(OpenDevice, (UCHAR)RxdkPadRestartIndex(xidNode->ForeignKind));
+        }
+        if(!OpenDevice->ForeignAckBusy)
+        {
+            UCHAR reportId = 0;
+            ULONG ackLength = RxdkPadBuildAck(xidNode->ForeignKind, OpenDevice->ForeignInput,
+                                              Urb->BulkOrInterruptTransfer.TransferBufferLength,
+                                              &OpenDevice->ForeignState,
+                                              OpenDevice->ForeignAck, sizeof(OpenDevice->ForeignAck), &reportId);
+            if(ackLength)
+            {
+                OpenDevice->ForeignAckBusy = TRUE;
+                XID_fBuildForeignOutput(OpenDevice, &OpenDevice->ForeignAckUrb, OpenDevice->ForeignAck, ackLength,
+                                        reportId, (PURB_COMPLETE_PROC)XID_ForeignAckComplete, (PVOID)OpenDevice);
+                xidNode->Device->SubmitRequest(&OpenDevice->ForeignAckUrb);
+            }
+        }
+        {
+            UCHAR calibrated = OpenDevice->ForeignState.Calibrated;
+            RxdkPadTakeReply(xidNode->ForeignKind, OpenDevice->ForeignInput,
+                             Urb->BulkOrInterruptTransfer.TransferBufferLength, &OpenDevice->ForeignState);
+            XID_fForeignInitReply(OpenDevice, OpenDevice->ForeignInput,
+                                  Urb->BulkOrInterruptTransfer.TransferBufferLength);
+            if(calibrated != OpenDevice->ForeignState.Calibrated)
+            {
+                const RXDK_PAD_STATE *s = &OpenDevice->ForeignState;
+                USB_ENUM_TRACE(("rxdk-usb: XID: %s stick calibration (centre -below +above): "
+                                "LX %u -%u +%u, LY %u -%u +%u, RX %u -%u +%u, RY %u -%u +%u\n",
+                                RxdkPadName(xidNode->ForeignKind),
+                                s->StickCentre[0], s->StickBelow[0], s->StickAbove[0],
+                                s->StickCentre[1], s->StickBelow[1], s->StickAbove[1],
+                                s->StickCentre[2], s->StickBelow[2], s->StickAbove[2],
+                                s->StickCentre[3], s->StickBelow[3], s->StickAbove[3]));
+            }
+        }
+        //
+        //  A Joy-Con in the grip: its report is kept, and the last of both
+        //  Joy-Cons make the title's pad (the partner's input goes there too).
+        //
+        PXID_OPEN_DEVICE target = OpenDevice;
+        int translated;
+        if(RXDK_PAD_JOYCON_GRIP == xidNode->ForeignKind)
+        {
+            if(Urb->BulkOrInterruptTransfer.TransferBufferLength >= sizeof(OpenDevice->ForeignLast) &&
+               0x30 == OpenDevice->ForeignInput[0])
+            {
+                RtlCopyMemory(OpenDevice->ForeignLast, OpenDevice->ForeignInput, sizeof(OpenDevice->ForeignLast));
+                OpenDevice->ForeignGripSeen = TRUE;
+            }
+#if RXDK_USB_ENUM_TRACE
+            {
+                //  Each Joy-Con's reports as they change (the first 40 of each):
+                //  which handle, its interface, buttons and both sticks.
+                static ULONG gripTraced[2];
+                static UCHAR gripLast[2][RXDK_PAD_MERGE_REPORT];
+                ULONG half = OpenDevice->ForeignIsPartner ? 1 : 0;
+                PUCHAR r = OpenDevice->ForeignInput;
+                if(gripTraced[half] < 40 && memcmp(gripLast[half] + 3, r + 3, RXDK_PAD_MERGE_REPORT - 3))
+                {
+                    memcpy(gripLast[half], r, RXDK_PAD_MERGE_REPORT);
+                    gripTraced[half]++;
+                    RxdkUsbTrace("rxdk-usb: XID: grip %s (interface %u, cal %u, partner %s): "
+                                 "%02x | buttons %02x %02x %02x | L %02x %02x %02x | R %02x %02x %02x\n",
+                                 half ? "partner" : "title", xidNode->InterfaceNumber,
+                                 OpenDevice->ForeignState.Calibrated,
+                                 OpenDevice->ForeignPartner ? "yes" : "no",
+                                 r[0], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
+                }
+            }
+#endif
+            if(OpenDevice->ForeignIsPartner)
+            {
+                target = OpenDevice->ForeignPartner;
+            }
+            if(target && (target->ClosePending || !target->XidNode))
+            {
+                target = NULL;
+            }
+            PXID_OPEN_DEVICE other = target ? (target == OpenDevice ? OpenDevice->ForeignPartner : OpenDevice) : NULL;
+            if(other && !other->XidNode)
+            {
+                other = NULL;
+            }
+            if(target)
+            {
+                gamepad = *(RXDK_PAD_GAMEPAD *)(target->ReportForUrb + XID_REPORT_HEADER);
+            }
+            translated = target &&
+                         RxdkPadMergeInput(xidNode->ForeignKind, target->ForeignLast, &target->ForeignState,
+                                           other ? other->ForeignLast : NULL, other ? &other->ForeignState : NULL,
+                                           &gamepad);
+        } else
+        {
+            translated = RxdkPadTranslateInput(xidNode->ForeignKind, OpenDevice->ForeignInput,
+                                               Urb->BulkOrInterruptTransfer.TransferBufferLength,
+                                               &OpenDevice->ForeignState, &gamepad);
+        }
+        if(translated &&
+           (0 == target->PacketNumber ||
+            !RtlEqualMemory(&gamepad, target->ReportForUrb + XID_REPORT_HEADER, sizeof(gamepad))))
+        {
+            target->ReportForUrb[0] = 0;
+            target->ReportForUrb[1] = target->XidNode->bMaxInputReportSize;
+            RtlCopyMemory(target->ReportForUrb + XID_REPORT_HEADER, &gamepad, sizeof(gamepad));
+            if(target == OpenDevice)
+            {
+                Urb->BulkOrInterruptTransfer.TransferBufferLength = xidNode->bMaxInputReportSize;
+                xidNode->TypeInformation->pfnProcessNewData(OpenDevice);
+            } else
+            {
+                //  The title's handle has its own poll in flight, so not
+                //  XID_ProcessGamepadData (it takes the length from that URB).
+                RtlCopyMemory(target->Report, &gamepad, sizeof(gamepad));
+                XAutoPowerDownResetTimer();
+            }
+            target->ReportUnread = 1;
+            target->PacketNumber++;
+        }
+        OpenDevice->OutstandingPoll = 0;
+        OpenDevice->ForeignErrors = 0;
+#if RXDK_USB_ENUM_TRACE
+        XID_fCountForeignPoll(xidNode, Urb->Header.Status);
+#endif
+        if(!OpenDevice->ForeignHeard)
+        {
+            OpenDevice->ForeignHeard = TRUE;
+            ULONG port = xidNode->Device->GetPort();
+            if(port < XID_FOREIGN_PORTS)
+            {
+                XID_ForeignResetTried[port] = FALSE;
+                XID_ForeignWake[port].Tried = FALSE;
+            }
+        }
+        Urb->BulkOrInterruptTransfer.TransferBufferLength = XID_InputTransferLength(xidNode);
+        if(!OpenDevice->AutoPoll)
+        {
+            return;
+        }
+    } else
     if(USBD_SUCCESS(Urb->Header.Status))
     {
         //
@@ -1224,6 +1878,53 @@ XID_NewInterruptData(
             USB_DBG_WARN_PRINT(("An input device poll failed. Status = 0x%0.8x\n", Urb->Header.Status));
         }
         #endif
+#if RXDK_USB_ENUM_TRACE
+        if(xidNode->ForeignKind)
+        {
+            XID_fCountForeignPoll(xidNode, Urb->Header.Status);
+        } else
+#endif
+        USB_ENUM_TRACE(("rxdk-usb: XID: poll on Xbox port %u failed, status 0x%08x (packet %lu)\n",
+                        xidNode->Device->GetPort(), Urb->Header.Status, OpenDevice->PacketNumber));
+        //
+        //  A foreign pad: a transfer error (not a STALL) is retried, as other
+        //  hosts do. A damaged packet (CRC, bit stuffing, toggle, overrun) is
+        //  retried for as long as it takes - a pad on a poor link still gets
+        //  through between them; no answer at all is retried a few times
+        //  before the pad is given up (it is usually gone). The host controller
+        //  halted the endpoint on the error; clearing that keeps the data
+        //  toggle, since the pad did not see a transfer complete either.
+        //
+        if(xidNode->ForeignKind &&
+           USBD_STATUS_STALL_PID != Urb->Header.Status &&
+           USBD_STATUS_CANCELED != Urb->Header.Status &&
+           (USBD_STATUS_DEV_NOT_RESPONDING != Urb->Header.Status ||
+            OpenDevice->ForeignErrors < XID_FOREIGN_MAX_POLL_ERRORS))
+        {
+            ULONG port = xidNode->Device->GetPort();
+            if(port >= XID_FOREIGN_PORTS || XID_WAKE_IDLE == XID_ForeignWake[port].State)
+            {
+                OpenDevice->ForeignErrors++;
+            }
+            USB_BUILD_SET_ENDPOINT_STATE(
+                (PURB_GET_SET_ENDPOINT_STATE)Urb,
+                OpenDevice->InterruptInEndpointHandle,
+                USB_ENDPOINT_STATE_CLEAR_HALT
+                );
+            xidNode->Device->SubmitRequest(Urb);
+            USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
+                (PURB_BULK_OR_INTERRUPT_TRANSFER)Urb,
+                OpenDevice->InterruptInEndpointHandle,
+                XID_InputTransferBuffer(OpenDevice),
+                XID_InputTransferLength(xidNode),
+                USB_TRANSFER_DIRECTION_IN,
+                (PURB_COMPLETE_PROC)XID_NewInterruptData,
+                (PVOID)OpenDevice,
+                TRUE
+                );
+            xidNode->Device->SubmitRequest(Urb);
+            return;
+        }
         //
         //  Alter the URB so that it clears the endpoint halt.
         //
@@ -1302,8 +2003,8 @@ XID_ClearInputStallComplete(
         USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
                     (PURB_BULK_OR_INTERRUPT_TRANSFER)&OpenDevice->Urb,
                     OpenDevice->InterruptInEndpointHandle,
-                    OpenDevice->ReportForUrb,
-                    xidNode->bMaxInputReportSize,
+                    XID_InputTransferBuffer(OpenDevice),
+                    XID_InputTransferLength(xidNode),
                     USB_TRANSFER_DIRECTION_IN,
                     (PURB_COMPLETE_PROC)XID_NewInterruptData,
                     (PVOID)OpenDevice,
@@ -1317,6 +2018,7 @@ XID_ClearInputStallComplete(
     }  else
     {
         USB_DBG_WARN_PRINT(("Failed to clear halt. Report device as not responding.  Status = 0x%0.8x\n", Urb->Header.Status));
+        USB_ENUM_TRACE(("rxdk-usb: XID: clearing the halt failed, status 0x%08x\n", Urb->Header.Status));
         xidNode->Device->DeviceNotResponding();
     }
 }
@@ -1467,6 +2169,111 @@ XID_fSendDeviceReport(
     }
 
     //
+    //  A foreign pad: build its own output report from the rumble that follows
+    //  the header (XID_fBuildForeignOutput sends it). The report is built in the
+    //  handle's buffer; two calls in flight at once can both be read from it,
+    //  which only means the newer motor speeds may go out twice.
+    //
+    if(xidNode->ForeignKind)
+    {
+        PXINPUT_RUMBLE rumble = (PXINPUT_RUMBLE)(&OutputReport->Internal.bSize + 1);
+        UCHAR reportId = 0;
+        ULONG length = RxdkPadBuildOutput(xidNode->ForeignKind, xidNode->Device->GetPort(),
+                                          &OpenDevice->ForeignSequence,
+                                          rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed,
+                                          OpenDevice->ForeignOutput, sizeof(OpenDevice->ForeignOutput),
+                                          &reportId);
+#if RXDK_USB_ENUM_TRACE
+        {
+            static ULONG traced;
+            if(length && traced < 40)
+            {
+                PUCHAR o = OpenDevice->ForeignOutput;
+                traced++;
+                RxdkUsbTrace("rxdk-usb: XID: rumble left %u right %u -> %lu bytes: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
+                         rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed, length,
+                         o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8], o[9]);
+            }
+        }
+#endif
+        //  The first part may be empty (its motor at zero): send the second in
+        //  its place. Both empty, for a pad whose rumble runs out by itself, is
+        //  done at once with nothing sent.
+        BOOLEAN secondDone = FALSE;
+        if(0 == length)
+        {
+            length = RxdkPadBuildOutputSecond(xidNode->ForeignKind, rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed,
+                                              OpenDevice->ForeignOutput, sizeof(OpenDevice->ForeignOutput), &reportId);
+            secondDone = TRUE;
+        }
+        if(0 == length)
+        {
+            BOOLEAN expires = RxdkPadOutputRefreshMs(xidNode->ForeignKind) != 0;
+            if(expires)
+            {
+                XID_fForeignRumbleChanged(OpenDevice, rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed);
+            }
+            if(OutputReport->Internal.CompletionEvent)
+            {
+                if(expires)
+                {
+                    KeSetEvent(OutputReport->Internal.CompletionEvent, IO_NO_INCREMENT, FALSE);
+                }
+                ObDereferenceObject(OutputReport->Internal.CompletionEvent);
+                OutputReport->Internal.CompletionEvent = NULL;
+            }
+            OutputReport->dwStatus = expires ? ERROR_SUCCESS : ERROR_NOT_SUPPORTED;
+            goto exit_send_device_report;
+        }
+        XID_fBuildForeignOutput(OpenDevice, &OutputReport->Internal.Urb, OpenDevice->ForeignOutput, length, reportId,
+                                (PURB_COMPLETE_PROC)XID_OutputComplete, (PVOID)OutputReport);
+        OutputReport->Internal.OpenDevice = OpenDevice;
+        usbStatus = xidNode->Device->SubmitRequest(&OutputReport->Internal.Urb);
+        OutputReport->dwStatus = IUsbDevice::Win32FromUsbdStatus(usbStatus);
+        XID_fForeignRumbleChanged(OpenDevice, rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed);
+        //
+        //  A Joy-Con grip's other Joy-Con: the same rumble, with its start-up
+        //  transfer when that is free.
+        //
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        if(partner && !OpenDevice->ForeignIsPartner && partner->XidNode && !partner->ForeignInitBusy)
+        {
+            UCHAR partnerId = 0;
+            ULONG partnerLength = RxdkPadBuildOutput(xidNode->ForeignKind, xidNode->Device->GetPort(),
+                                                     &partner->ForeignSequence,
+                                                     rumble->wLeftMotorSpeed, rumble->wRightMotorSpeed,
+                                                     partner->ForeignInit, sizeof(partner->ForeignInit), &partnerId);
+            if(partnerLength)
+            {
+                partner->ForeignInitBusy = TRUE;
+                XID_fBuildForeignOutput(partner, &partner->ForeignUrb, partner->ForeignInit, partnerLength, partnerId,
+                                        (PURB_COMPLETE_PROC)XID_ForeignSecondComplete, (PVOID)partner);
+                partner->XidNode->Device->SubmitRequest(&partner->ForeignUrb);
+            }
+        }
+        //
+        //  A pad that takes its rumble in two (a Steam Controller, a packet per
+        //  trackpad): the second goes with the start-up transfer, when that is
+        //  free (not during start-up).
+        //
+        if(USBD_SUCCESS(usbStatus) && !secondDone && !OpenDevice->ForeignInitBusy)
+        {
+            UCHAR secondId = 0;
+            ULONG second = RxdkPadBuildOutputSecond(xidNode->ForeignKind, rumble->wLeftMotorSpeed,
+                                                    rumble->wRightMotorSpeed, OpenDevice->ForeignInit,
+                                                    sizeof(OpenDevice->ForeignInit), &secondId);
+            if(second)
+            {
+                OpenDevice->ForeignInitBusy = TRUE;
+                XID_fBuildForeignOutput(OpenDevice, &OpenDevice->ForeignUrb, OpenDevice->ForeignInit, second, secondId,
+                                        (PURB_COMPLETE_PROC)XID_ForeignSecondComplete, (PVOID)OpenDevice);
+                xidNode->Device->SubmitRequest(&OpenDevice->ForeignUrb);
+            }
+        }
+        goto exit_send_device_report;
+    }
+
+    //
     //  Constrain the size if needed.
     //
     if(xidNode->bMaxOutputReportSize < OutputReport->Internal.bSize)
@@ -1534,6 +2341,577 @@ exit_send_device_report:
     
     KeLowerIrql(oldIrql);
     return OutputReport->dwStatus;
+}
+
+static VOID
+XID_fBuildForeignOutput(
+    PXID_OPEN_DEVICE    OpenDevice,
+    PURB                Urb,
+    PUCHAR              Buffer,
+    ULONG               Length,
+    UCHAR               ReportId,
+    PURB_COMPLETE_PROC  CompleteProc,
+    PVOID               Context
+    )
+/*++
+  Routine Description:
+    Builds the transfer of a foreign pad output report in Buffer (part of OpenDevice):
+    on the interrupt-OUT endpoint if the pad takes it there (opened by
+    XID_fOpenEndpoints), otherwise with HID SET_REPORT on the control pipe.
+--*/
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    if(OpenDevice->InterruptOutEndpointHandle)
+    {
+        USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
+            &Urb->BulkOrInterruptTransfer,
+            OpenDevice->InterruptOutEndpointHandle,
+            Buffer,
+            Length,
+            USB_TRANSFER_DIRECTION_OUT,
+            CompleteProc,
+            Context,
+            FALSE
+            );
+    } else
+    {
+        USB_BUILD_CONTROL_TRANSFER(
+            &Urb->ControlTransfer,
+            NULL,
+            Buffer,
+            Length,
+            USB_TRANSFER_DIRECTION_OUT,
+            CompleteProc,
+            Context,
+            FALSE,
+            (USB_HOST_TO_DEVICE | USB_CLASS_COMMAND | USB_COMMAND_TO_INTERFACE),
+            XID_COMMAND_SET_REPORT,
+            (RxdkPadOutputIsFeature(xidNode->ForeignKind) ? 0x0300 : 0x0200) | ReportId,
+            xidNode->InterfaceNumber,
+            (WORD)Length
+            );
+    }
+}
+
+VOID __stdcall
+XID_ForeignRetryProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+/*++
+  Routine Description:
+    Once a second after a foreign pad is opened: until it has sent anything,
+    send its start-up packets again, up to XID_FOREIGN_INIT_RETRIES times.
+    Stops itself once the pad is heard from, removed or closing.
+--*/
+{
+    PXID_OPEN_DEVICE openDevice = (PXID_OPEN_DEVICE)Context;
+    PXID_DEVICE_NODE xidNode = openDevice->XidNode;
+    if(NULL == xidNode || xidNode->PendingRemove || openDevice->ClosePending ||
+       openDevice->ForeignHeard || openDevice->ForeignRetries >= XID_FOREIGN_INIT_RETRIES)
+    {
+        KeCancelTimer(&openDevice->ForeignTimer);
+        return;
+    }
+    openDevice->ForeignRetries++;
+
+    //
+    //  A pad that stayed plugged in while the box restarted can ignore its
+    //  start-up packets until it loses power. After a few silent seconds ask it
+    //  to restart (once per port until a pad there is heard from, so a pad
+    //  that is silent for other reasons is not reset over and over).
+    //
+    ULONG port = xidNode->Device->GetPort();
+    if(XID_FOREIGN_WAKE_AFTER == openDevice->ForeignRetries && port < XID_FOREIGN_PORTS &&
+       !XID_ForeignWake[port].Tried && XID_WAKE_IDLE == XID_ForeignWake[port].State)
+    {
+        XID_ForeignWake[port].Tried = TRUE;
+        if(XID_fForeignWake(xidNode, port))
+        {
+            return;
+        }
+    }
+    if(XID_FOREIGN_RESET_AFTER == openDevice->ForeignRetries && port < XID_FOREIGN_PORTS &&
+       !XID_ForeignResetTried[port] && !openDevice->ForeignInitBusy)
+    {
+        UCHAR reportId = 0;
+        ULONG length = RxdkPadBuildReset(xidNode->ForeignKind, &openDevice->ForeignSequence,
+                                         openDevice->ForeignInit, sizeof(openDevice->ForeignInit), &reportId);
+        if(length)
+        {
+            XID_ForeignResetTried[port] = TRUE;
+            USB_ENUM_TRACE(("rxdk-usb: XID: %s still silent, asking it to restart\n",
+                            RxdkPadName(xidNode->ForeignKind)));
+            openDevice->ForeignInitBusy = TRUE;
+            XID_fBuildForeignOutput(openDevice, &openDevice->ForeignUrb, openDevice->ForeignInit, length, reportId,
+                                    (PURB_COMPLETE_PROC)XID_ForeignResetComplete, (PVOID)openDevice);
+            xidNode->Device->SubmitRequest(&openDevice->ForeignUrb);
+            return;
+        }
+    }
+
+    USB_ENUM_TRACE(("rxdk-usb: XID: %s silent, start-up packets again (%u)\n",
+                    RxdkPadName(xidNode->ForeignKind), openDevice->ForeignRetries));
+    XID_fForeignInitStart(openDevice);
+}
+
+static BOOLEAN
+XID_fForeignWake(
+    PXID_DEVICE_NODE    XidNode,
+    ULONG               Port
+    )
+/*++
+  Routine Description:
+    Wakes a pad that sleeps through its start-up packets the way a PC wakes
+    one after standby: its hub port is suspended (SET_FEATURE PORT_SUSPEND),
+    then resumed 50 ms later (CLEAR_FEATURE PORT_SUSPEND), which signals a
+    resume to the pad. Reset alone, which every enumeration does, does not
+    wake some pads. Only for a pad behind a hub (not a root hub port).
+    Returns FALSE if nothing was sent. DISPATCH_LEVEL.
+--*/
+{
+    XID_FOREIGN_WAKE *wake = &XID_ForeignWake[Port];
+    IUsbDevice *device = XidNode->Device;
+    if(UDN_TYPE_INTERFACE == device->m_Type)
+    {
+        device = device->GetParent();   // the pad itself, not its interface
+    }
+    IUsbDevice *hub = device ? device->GetParent() : NULL;
+    if(NULL == hub || (UDN_TYPE_HUB != hub->m_Type && UDN_TYPE_ROOT_HUB != hub->m_Type))
+    {
+        USB_ENUM_TRACE(("rxdk-usb: XID: %s has no hub port, cannot wake it\n",
+                        RxdkPadName(XidNode->ForeignKind)));
+        return FALSE;
+    }
+    wake->Hub = hub;
+    wake->HubPort = device->GetHubPort();
+    wake->HcdExtension = (UDN_TYPE_ROOT_HUB == hub->m_Type) ? USBD_GetHCDExtension(device->m_HostController) : NULL;
+    KeInitializeTimer(&wake->Timer);
+    KeInitializeDpc(&wake->Dpc, RXDK_FPU_SAFE_DPC(XID_ForeignWakeProc), (PVOID)wake);
+    USB_ENUM_TRACE(("rxdk-usb: XID: %s still silent, waking it (suspend and resume %shub port %u)\n",
+                    RxdkPadName(XidNode->ForeignKind), wake->HcdExtension ? "root " : "", wake->HubPort));
+    if(wake->HcdExtension)
+    {
+        //  The root hub is the host controller's own: suspend at once, resume
+        //  in 50 ms (XID_ForeignWakeProc).
+        LARGE_INTEGER dueTime;
+        HCD_SuspendRootHubPort(wake->HcdExtension, wake->HubPort, TRUE);
+        wake->State = XID_WAKE_SUSPENDED;
+        dueTime.QuadPart = -500000;
+        KeSetTimer(&wake->Timer, dueTime, &wake->Dpc);
+        return TRUE;
+    }
+    wake->State = XID_WAKE_SUSPENDING;
+    USB_BUILD_CONTROL_TRANSFER(
+        (PURB_CONTROL_TRANSFER)&wake->Urb,
+        NULL,
+        NULL,
+        0,
+        0,
+        (PURB_COMPLETE_PROC)XID_ForeignWakeRequestComplete,
+        (PVOID)wake,
+        FALSE,
+        USB_HOST_TO_DEVICE | USB_CLASS_COMMAND | USB_COMMAND_TO_OTHER,
+        USB_REQUEST_SET_FEATURE,
+        XID_HUB_FEATURE_PORT_SUSPEND,
+        wake->HubPort,
+        0
+        );
+    hub->SubmitRequest(&wake->Urb);
+    return TRUE;
+}
+
+VOID
+XID_ForeignWakeRequestComplete(
+    PURB                Urb,
+    XID_FOREIGN_WAKE    *Wake
+    )
+{
+    LARGE_INTEGER dueTime;
+    USB_ENUM_TRACE(("rxdk-usb: XID: hub port %s: status 0x%08x\n",
+                    XID_WAKE_SUSPENDING == Wake->State ? "suspend" : "resume", Urb->Header.Status));
+    if(USBD_ERROR(Urb->Header.Status) && XID_WAKE_SUSPENDING == Wake->State)
+    {
+        Wake->State = XID_WAKE_IDLE;
+        return;
+    }
+    //  Suspended: resume in 50 ms. Resumed (or the resume failed): the hub
+    //  signals the resume for 20 ms and the pad gets 10 ms more; until then
+    //  its failing polls are not counted against it.
+    Wake->State = (XID_WAKE_SUSPENDING == Wake->State) ? XID_WAKE_SUSPENDED : XID_WAKE_SETTLING;
+    dueTime.QuadPart = (XID_WAKE_SUSPENDED == Wake->State) ? -500000 : -1000000;
+    KeSetTimer(&Wake->Timer, dueTime, &Wake->Dpc);
+}
+
+VOID __stdcall
+XID_ForeignWakeProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+{
+    XID_FOREIGN_WAKE *wake = (XID_FOREIGN_WAKE *)Context;
+    if(XID_WAKE_SUSPENDED != wake->State)
+    {
+        wake->State = XID_WAKE_IDLE;
+        return;
+    }
+    if(wake->HcdExtension)
+    {
+        //  Resume the root hub port; the controller signals it for 20 ms.
+        LARGE_INTEGER dueTime;
+        HCD_SuspendRootHubPort(wake->HcdExtension, wake->HubPort, FALSE);
+        USB_ENUM_TRACE(("rxdk-usb: XID: root hub port %u resumed\n", wake->HubPort));
+        wake->State = XID_WAKE_SETTLING;
+        dueTime.QuadPart = -1000000;
+        KeSetTimer(&wake->Timer, dueTime, &wake->Dpc);
+        return;
+    }
+    wake->State = XID_WAKE_RESUMING;
+    USB_BUILD_CONTROL_TRANSFER(
+        (PURB_CONTROL_TRANSFER)&wake->Urb,
+        NULL,
+        NULL,
+        0,
+        0,
+        (PURB_COMPLETE_PROC)XID_ForeignWakeRequestComplete,
+        (PVOID)wake,
+        FALSE,
+        USB_HOST_TO_DEVICE | USB_CLASS_COMMAND | USB_COMMAND_TO_OTHER,
+        USB_REQUEST_CLEAR_FEATURE,
+        XID_HUB_FEATURE_PORT_SUSPEND,
+        wake->HubPort,
+        0
+        );
+    wake->Hub->SubmitRequest(&wake->Urb);
+}
+
+VOID
+XID_ForeignAckComplete(
+    PURB                Urb,
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+{
+    USB_ENUM_TRACE(("rxdk-usb: XID: acknowledgement sent: status 0x%08x\n", Urb->Header.Status));
+    OpenDevice->ForeignAckBusy = FALSE;
+}
+
+VOID
+XID_ForeignResetComplete(
+    PURB                Urb,
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+{
+    USB_ENUM_TRACE(("rxdk-usb: XID: restart request: status 0x%08x\n", Urb->Header.Status));
+    OpenDevice->ForeignInitBusy = FALSE;
+}
+
+VOID
+XID_ForeignSecondComplete(
+    PURB                Urb,
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+{
+    (void)Urb;
+    OpenDevice->ForeignInitBusy = FALSE;
+}
+
+static VOID
+XID_fForeignRumbleChanged(
+    PXID_OPEN_DEVICE    OpenDevice,
+    USHORT              Left,
+    USHORT              Right
+    )
+/*++
+  Routine Description:
+    The game set the rumble. For a pad whose rumble runs out
+    (RxdkPadOutputRefreshMs), keep sending it while it is not zero.
+    DISPATCH_LEVEL.
+--*/
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    ULONG ms = RxdkPadOutputRefreshMs(xidNode->ForeignKind);
+    OpenDevice->ForeignLeft = Left;
+    OpenDevice->ForeignRight = Right;
+    if(0 == ms)
+    {
+        return;
+    }
+    if(0 == Left && 0 == Right)
+    {
+        if(OpenDevice->ForeignRumbleDpc.DeferredRoutine)
+        {
+            KeCancelTimer(&OpenDevice->ForeignRumbleTimer);
+            KeRemoveQueueDpc(&OpenDevice->ForeignRumbleDpc);
+        }
+        OpenDevice->ForeignRumbleOn = FALSE;
+        return;
+    }
+    if(OpenDevice->ForeignRumbleOn)
+    {
+        return;
+    }
+    if(NULL == OpenDevice->ForeignRumbleDpc.DeferredRoutine)
+    {
+        KeInitializeTimer(&OpenDevice->ForeignRumbleTimer);
+        KeInitializeDpc(&OpenDevice->ForeignRumbleDpc, RXDK_FPU_SAFE_DPC(XID_ForeignRumbleRefreshProc),
+                        (PVOID)OpenDevice);
+    }
+    LARGE_INTEGER dueTime;
+    dueTime.QuadPart = -(LONGLONG)ms * 10000;
+    OpenDevice->ForeignRumbleOn = TRUE;
+    KeSetTimerEx(&OpenDevice->ForeignRumbleTimer, dueTime, (LONG)ms, &OpenDevice->ForeignRumbleDpc);
+}
+
+VOID __stdcall
+XID_ForeignRumbleRefreshProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+/*++
+  Routine Description:
+    The rumble is still on: send it again, both packets one after the other
+    with the start-up transfer (skipped this time if that is busy).
+--*/
+{
+    PXID_OPEN_DEVICE openDevice = (PXID_OPEN_DEVICE)Context;
+    PXID_DEVICE_NODE xidNode = openDevice->XidNode;
+    if(NULL == xidNode || openDevice->ClosePending || xidNode->PendingRemove ||
+       (0 == openDevice->ForeignLeft && 0 == openDevice->ForeignRight))
+    {
+        KeCancelTimer(&openDevice->ForeignRumbleTimer);
+        openDevice->ForeignRumbleOn = FALSE;
+        return;
+    }
+    if(openDevice->ForeignInitBusy)
+    {
+        return;
+    }
+    UCHAR reportId = 0;
+    ULONG length = RxdkPadBuildOutput(xidNode->ForeignKind, xidNode->Device->GetPort(), &openDevice->ForeignSequence,
+                                      openDevice->ForeignLeft, openDevice->ForeignRight,
+                                      openDevice->ForeignInit, sizeof(openDevice->ForeignInit), &reportId);
+    PURB_COMPLETE_PROC done = (PURB_COMPLETE_PROC)XID_ForeignRefreshFirstComplete;
+    if(0 == length)
+    {
+        length = RxdkPadBuildOutputSecond(xidNode->ForeignKind, openDevice->ForeignLeft, openDevice->ForeignRight,
+                                          openDevice->ForeignInit, sizeof(openDevice->ForeignInit), &reportId);
+        done = (PURB_COMPLETE_PROC)XID_ForeignSecondComplete;
+    }
+    if(0 == length)
+    {
+        return;
+    }
+    openDevice->ForeignInitBusy = TRUE;
+    XID_fBuildForeignOutput(openDevice, &openDevice->ForeignUrb, openDevice->ForeignInit, length, reportId,
+                            done, (PVOID)openDevice);
+    xidNode->Device->SubmitRequest(&openDevice->ForeignUrb);
+}
+
+VOID
+XID_ForeignRefreshFirstComplete(
+    PURB                Urb,
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+/*++
+  Routine Description:
+    The first packet of a re-sent rumble went: now the second, if the pad
+    has one.
+--*/
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    UCHAR reportId = 0;
+    ULONG length = 0;
+    (void)Urb;
+    if(xidNode && !OpenDevice->ClosePending && !xidNode->PendingRemove)
+    {
+        length = RxdkPadBuildOutputSecond(xidNode->ForeignKind, OpenDevice->ForeignLeft, OpenDevice->ForeignRight,
+                                          OpenDevice->ForeignInit, sizeof(OpenDevice->ForeignInit), &reportId);
+    }
+    if(0 == length)
+    {
+        OpenDevice->ForeignInitBusy = FALSE;
+        return;
+    }
+    XID_fBuildForeignOutput(OpenDevice, &OpenDevice->ForeignUrb, OpenDevice->ForeignInit, length, reportId,
+                            (PURB_COMPLETE_PROC)XID_ForeignSecondComplete, (PVOID)OpenDevice);
+    xidNode->Device->SubmitRequest(&OpenDevice->ForeignUrb);
+}
+
+static VOID
+XID_fForeignInitStart(
+    PXID_OPEN_DEVICE    OpenDevice,
+    UCHAR               FirstIndex
+    )
+/*++
+  Routine Description:
+    Sends a foreign pad its start-up packets (RxdkPadBuildInit), one after the
+    other with OpenDevice->ForeignUrb: at open, and again whenever the pad
+    says it restarted. Does nothing while a round is still going. A failed
+    packet does not stop the round: input may still work. DISPATCH_LEVEL.
+--*/
+{
+    if(OpenDevice->ForeignInitBusy)
+    {
+        return;
+    }
+    OpenDevice->ForeignInitBusy = TRUE;
+    OpenDevice->ForeignInitIndex = FirstIndex;
+    OpenDevice->ForeignAwait.Id = 0;
+    OpenDevice->ForeignAwait.Tries = 0;
+    //  A pad opened as soon as it is plugged in may still be starting: a
+    //  Switch Pro Controller then drops the first packets and never streams.
+    ULONG settle = RxdkPadInitSettle(OpenDevice->XidNode->ForeignKind);
+    if(settle)
+    {
+        XID_fForeignInitWait(OpenDevice, settle);
+        return;
+    }
+    XID_fForeignInitNext(OpenDevice);
+}
+
+static VOID
+XID_fForeignInitWait(
+    PXID_OPEN_DEVICE    OpenDevice,
+    ULONG               Milliseconds
+    )
+/*++
+  Routine Description:
+    Sends the next start-up packet after Milliseconds (XID_ForeignInitGapProc),
+    or sooner when the answer in ForeignAwait comes (XID_fForeignInitReply).
+--*/
+{
+    LARGE_INTEGER dueTime;
+    if(NULL == OpenDevice->ForeignInitDpc.DeferredRoutine)
+    {
+        KeInitializeTimer(&OpenDevice->ForeignInitTimer);
+        KeInitializeDpc(&OpenDevice->ForeignInitDpc, RXDK_FPU_SAFE_DPC(XID_ForeignInitGapProc),
+                        (PVOID)OpenDevice);
+    }
+    dueTime.QuadPart = -(LONGLONG)Milliseconds * 10000;
+    KeSetTimer(&OpenDevice->ForeignInitTimer, dueTime, &OpenDevice->ForeignInitDpc);
+}
+
+static VOID
+XID_fForeignInitReply(
+    PXID_OPEN_DEVICE    OpenDevice,
+    const UCHAR         *Report,
+    ULONG               Length
+    )
+/*++
+  Routine Description:
+    An input report came: if it is the answer the last start-up packet waits
+    for, send the next one now. If the timer already fired, its DPC (queued)
+    sends it instead. DISPATCH_LEVEL.
+--*/
+{
+    if(!OpenDevice->ForeignInitBusy ||
+       !RxdkPadInitReplied(OpenDevice->XidNode->ForeignKind, &OpenDevice->ForeignAwait, Report, Length))
+    {
+        return;
+    }
+    OpenDevice->ForeignAwait.Id = 0;
+    OpenDevice->ForeignAwait.Tries = 0;
+    if(KeCancelTimer(&OpenDevice->ForeignInitTimer))
+    {
+        XID_fForeignInitNext(OpenDevice);
+    }
+}
+
+static VOID
+XID_fForeignInitNext(
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    UCHAR reportId = 0;
+    ULONG length = RxdkPadBuildInit(xidNode->ForeignKind, OpenDevice->ForeignInitIndex,
+                                    xidNode->Device->GetPort(), &OpenDevice->ForeignSequence,
+                                    OpenDevice->ForeignInit, sizeof(OpenDevice->ForeignInit), &reportId);
+    if(0 == length)
+    {
+        OpenDevice->ForeignInitBusy = FALSE;
+        PXID_OPEN_DEVICE partner = OpenDevice->ForeignPartner;
+        if(partner && !OpenDevice->ForeignIsPartner && partner->ForeignInitLater && partner->XidNode &&
+           !partner->ClosePending && !partner->XidNode->PendingRemove)
+        {
+            partner->ForeignInitLater = FALSE;
+            XID_fForeignInitStart(partner);
+        }
+        return;
+    }
+    OpenDevice->ForeignInitLength = (UCHAR)length;
+    XID_fBuildForeignOutput(OpenDevice, &OpenDevice->ForeignUrb, OpenDevice->ForeignInit, length, reportId,
+                            (PURB_COMPLETE_PROC)XID_ForeignInitComplete, (PVOID)OpenDevice);
+    xidNode->Device->SubmitRequest(&OpenDevice->ForeignUrb);
+}
+
+VOID
+XID_ForeignInitComplete(
+    PURB                Urb,
+    PXID_OPEN_DEVICE    OpenDevice
+    )
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    USB_ENUM_TRACE(("rxdk-usb: XID: %s, start-up packet %u: status 0x%08x\n",
+                    RxdkPadName(xidNode->ForeignKind), OpenDevice->ForeignInitIndex, Urb->Header.Status));
+    if(OpenDevice->ClosePending || xidNode->PendingRemove)
+    {
+        OpenDevice->ForeignInitBusy = FALSE;
+        return;
+    }
+    OpenDevice->ForeignInitIndex++;
+    ULONG wait = RxdkPadInitWait(xidNode->ForeignKind, OpenDevice->ForeignInit, OpenDevice->ForeignInitLength,
+                                 &OpenDevice->ForeignAwait);
+    if(wait)
+    {
+        XID_fForeignInitWait(OpenDevice, wait);
+        return;
+    }
+    XID_fForeignInitNext(OpenDevice);
+}
+
+VOID __stdcall
+XID_ForeignInitGapProc(
+    PKDPC,
+    PVOID   Context,
+    PVOID,
+    PVOID
+    )
+/*++
+  Routine Description:
+    The gap after a start-up packet is over (XID_ForeignInitComplete): send
+    the next, unless the pad is closing or gone.
+--*/
+{
+    PXID_OPEN_DEVICE openDevice = (PXID_OPEN_DEVICE)Context;
+    PXID_DEVICE_NODE xidNode = openDevice->XidNode;
+    if(NULL == xidNode || openDevice->ClosePending || xidNode->PendingRemove)
+    {
+        openDevice->ForeignInitBusy = FALSE;
+        return;
+    }
+    if(openDevice->ForeignAwait.Id)
+    {
+        //  No answer in time: send that packet again, or give up on it.
+        openDevice->ForeignAwait.Id = 0;
+        if(++openDevice->ForeignAwait.Tries < RXDK_PAD_INIT_TRIES && openDevice->ForeignInitIndex)
+        {
+            openDevice->ForeignInitIndex--;
+            USB_ENUM_TRACE(("rxdk-usb: XID: %s, no answer to start-up packet %u, sending it again\n",
+                            RxdkPadName(xidNode->ForeignKind), openDevice->ForeignInitIndex));
+        }
+        else
+        {
+            openDevice->ForeignAwait.Tries = 0;
+        }
+    }
+    XID_fForeignInitNext(openDevice);
 }
 
 VOID
@@ -1796,19 +3174,345 @@ XID_EnumLegacy1(
     else
     {
         //
-        //  The device is not supported, free the node.
+        //  Not a boot keyboard or mouse (a HID or vendor-specific interface).
+        //  Get the full device descriptor (USBD reads only its first 8 bytes)
+        //  for the vendor and product IDs, which with the interface class is
+        //  how other makers' pads are recognised. XID_EnumForeign continues.
         //
-        XidNode->Device->SetExtension(NULL);
-        XidNode->Device->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
-        XidNode->Device=NULL;
-        XidNode->InUse = FALSE;
-        XID_Globals.DeviceNodeInUseCount--;
-        return;
+        USB_ENUM_TRACE(("rxdk-usb: XID: interface %u, class %02x/%02x/%02x: reading device descriptor\n",
+                        XidNode->InterfaceNumber, interfaceDescriptor->bInterfaceClass,
+                        interfaceDescriptor->bInterfaceSubClass, interfaceDescriptor->bInterfaceProtocol));
+        USB_BUILD_GET_DESCRIPTOR(
+            &XID_Globals.EnumUrb.ControlTransfer,
+            USB_DEVICE_DESCRIPTOR_TYPE,
+            0,
+            0,
+            (PVOID)&XID_Globals.EnumDeviceDescriptor,
+            sizeof(USB_DEVICE_DESCRIPTOR),
+            (PURB_COMPLETE_PROC)XID_EnumForeign,
+            (PVOID)XidNode
+            );
     }
 #endif
 
     XID_SetEnumWatchdog();
 	XidNode->Device->SubmitRequest(&XID_Globals.EnumUrb);
+}
+
+#if RXDK_USB_ENUM_TRACE
+VOID
+XID_EnumNoInput(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    Trace builds: the device descriptor of an interface with no interrupt-IN
+    endpoint (XID_AddDevice) is read, logged with the interface's endpoints,
+    and the interface refused.
+--*/
+{
+    XID_ClearEnumWatchdog();
+    IUsbDevice *device = XidNode->Device;
+    if(USBD_ERROR(Urb->Header.Status))
+    {
+        USB_ENUM_TRACE(("rxdk-usb: XID: device descriptor read failed, status 0x%08x\n", Urb->Header.Status));
+    } else
+    {
+        const USB_DEVICE_DESCRIPTOR *d = &XID_Globals.EnumDeviceDescriptor;
+        USB_ENUM_TRACE(("rxdk-usb: XID: device %04x:%04x (release %x.%02x), no interrupt-IN endpoint: not supported\n",
+                        d->idVendor, d->idProduct, d->bcdDevice >> 8, d->bcdDevice & 0xFF));
+    }
+    device->SetExtension(NULL);
+    XidNode->Device = NULL;
+    XidNode->InUse = FALSE;
+    XID_Globals.DeviceNodeInUseCount--;
+    device->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
+}
+#endif
+
+VOID
+XID_EnumForeign(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    Completion routine for the device descriptor read in XID_EnumLegacy1, for a
+    HID interface that is neither a boot keyboard nor a boot mouse. The vendor and
+    product IDs say whether it is a pad padcore can translate; such a pad becomes
+    a gamepad (XID_NewInterruptData translates its reports, XID_fSendDeviceReport
+    builds its output reports). Anything else is refused.
+--*/
+{
+    XID_ClearEnumWatchdog();
+    if(USBD_ERROR(Urb->Header.Status))
+    {
+        USB_ENUM_TRACE(("rxdk-usb: XID: device descriptor read failed, status 0x%08x\n", Urb->Header.Status));
+    } else
+    {
+        const USB_INTERFACE_DESCRIPTOR *interfaceDescriptor = XidNode->Device->GetInterfaceDescriptor();
+        unsigned kind = RxdkPadIdentify(XID_Globals.EnumDeviceDescriptor.idVendor,
+                                        XID_Globals.EnumDeviceDescriptor.idProduct,
+                                        interfaceDescriptor->bInterfaceClass,
+                                        interfaceDescriptor->bInterfaceSubClass,
+                                        interfaceDescriptor->bInterfaceProtocol);
+        if(kind >= RXDK_PAD_KIND_LIMIT) kind = RXDK_PAD_NONE;   // must fit ForeignKind
+        //  One more interface of a pad already taken (a Steam Controller
+        //  dongle's other controller slots): refused, not captured either.
+        BOOLEAN otherSlot = kind && !RxdkPadTakesInterface(kind, interfaceDescriptor->bInterfaceNumber);
+        if(otherSlot) kind = RXDK_PAD_NONE;
+#if RXDK_USB_ENUM_TRACE
+        //
+        //  A trace build opens any other HID or vendor-specific interface with
+        //  an interrupt-IN endpoint as a pad that only logs its reports, so a
+        //  pad not supported yet can be captured (UsbProbe saves the trace).
+        //
+        //  -DRXDK_PAD_CAPTURE_ALL=1 captures known pads too (to test this).
+#ifndef RXDK_PAD_CAPTURE_ALL
+#define RXDK_PAD_CAPTURE_ALL 0
+#endif
+        //  Not a wired Xbox 360 pad's headset and security interfaces (FF/5D, FF/FD).
+        BOOLEAN x360Other = USB_DEVICE_CLASS_VENDOR_SPECIFIC == interfaceDescriptor->bInterfaceClass &&
+                            (0x5D == interfaceDescriptor->bInterfaceSubClass ||
+                             0xFD == interfaceDescriptor->bInterfaceSubClass);
+        if((RXDK_PAD_NONE == kind || RXDK_PAD_CAPTURE_ALL) && !otherSlot && !x360Other && XidNode->EndpointAddressIn &&
+           (USB_DEVICE_CLASS_HUMAN_INTERFACE == interfaceDescriptor->bInterfaceClass ||
+            USB_DEVICE_CLASS_VENDOR_SPECIFIC == interfaceDescriptor->bInterfaceClass))
+        {
+            kind = RXDK_PAD_CAPTURE;
+        }
+#endif
+        USB_ENUM_TRACE(("rxdk-usb: XID: device %04x:%04x (release %x.%02x) on Xbox port %u: %s\n",
+                        XID_Globals.EnumDeviceDescriptor.idVendor, XID_Globals.EnumDeviceDescriptor.idProduct,
+                        XID_Globals.EnumDeviceDescriptor.bcdDevice >> 8, XID_Globals.EnumDeviceDescriptor.bcdDevice & 0xFF,
+                        XidNode->Device->GetPort(), kind ? RxdkPadName(kind) : "not supported"));
+        //
+        //  The whole pad report must fit one interrupt-IN packet, as for XID devices.
+        //
+        if(kind && XidNode->MaxPacketIn <= RXDK_PAD_MAX_INPUT)
+        {
+            XidNode->TypeInformation = GetTypeInformation(XID_DEVTYPE_GAMECONTROLLER, &XidNode->TypeIndex);
+            if(XidNode->TypeInformation)
+            {
+                XidNode->ForeignKind = kind;
+                XidNode->SubType = XINPUT_DEVSUBTYPE_GC_GAMEPAD_ALT;
+                XidNode->bMaxInputReportSize = XID_REPORT_HEADER + sizeof(XINPUT_GAMEPAD);
+                XidNode->bMaxOutputReportSize = XID_REPORT_HEADER + sizeof(XINPUT_RUMBLE);
+                XID_Globals.EnumForeignMaxPacket0 = XID_Globals.EnumDeviceDescriptor.bMaxPacketSize0;
+                if(!RxdkPadIsHid(kind) &&
+                   !(RXDK_PAD_CAPTURE == kind &&
+                     USB_DEVICE_CLASS_HUMAN_INTERFACE == interfaceDescriptor->bInterfaceClass))
+                {
+                    XID_EnumForeignDone(XidNode);
+                    return;
+                }
+                //
+                //  Next the HID set-up every other host does (XID_EnumForeignHid).
+                //  Pads are known to keep their interrupt-IN endpoint silent until
+                //  their report descriptor has been read. First the HID descriptor,
+                //  for the report descriptor's length.
+                //
+                USB_BUILD_CONTROL_TRANSFER(
+                    &XID_Globals.EnumUrb.ControlTransfer,
+                    NULL,
+                    (PVOID)&XID_Globals.EnumDeviceDescriptor,
+                    HID_DESCRIPTOR_LENGTH,
+                    USB_TRANSFER_DIRECTION_IN,
+                    (PURB_COMPLETE_PROC)XID_EnumForeignHid,
+                    (PVOID)XidNode,
+                    TRUE,
+                    USB_DEVICE_TO_HOST | USB_STANDARD_COMMAND | USB_COMMAND_TO_INTERFACE,
+                    USB_REQUEST_GET_DESCRIPTOR,
+                    HID_DESCRIPTOR_TYPE << 8,
+                    XidNode->InterfaceNumber,
+                    HID_DESCRIPTOR_LENGTH);
+                XID_SetEnumWatchdog();
+                XidNode->Device->SubmitRequest(&XID_Globals.EnumUrb);
+                return;
+            }
+            USB_ENUM_TRACE(("rxdk-usb: XID: the title registered no gamepads\n"));
+        }
+    }
+    XID_EnumForeignRefuse(XidNode);
+}
+
+VOID
+XID_EnumForeignRefuse(
+    PXID_DEVICE_NODE    XidNode
+    )
+{
+    XidNode->ForeignKind = RXDK_PAD_NONE;
+    XidNode->Device->SetExtension(NULL);
+    XidNode->Device->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
+    XidNode->Device=NULL;
+    XidNode->InUse = FALSE;
+    XID_Globals.DeviceNodeInUseCount--;
+}
+
+VOID
+XID_EnumForeignHid(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    The HID descriptor of a foreign pad has arrived: read exactly the report
+    descriptor it gives the length of (asking a pad for more than it has upsets
+    some, see USBD_DeviceEnumStageConfigHeader). The contents are not needed,
+    only the read; the buffer is freed in XID_EnumForeignReport.
+--*/
+{
+    XID_ClearEnumWatchdog();
+    PUCHAR hid = (PUCHAR)&XID_Globals.EnumDeviceDescriptor;
+    ULONG length = 0;
+    if(USBD_SUCCESS(Urb->Header.Status) &&
+       Urb->ControlTransfer.TransferBufferLength >= HID_DESCRIPTOR_LENGTH &&
+       HID_DESCRIPTOR_TYPE == hid[1])
+    {
+        length = hid[7] | (hid[8] << 8);
+    }
+    USB_ENUM_TRACE(("rxdk-usb: XID: HID descriptor status 0x%08x, report descriptor %lu bytes\n",
+                    Urb->Header.Status, length));
+    //
+    //  The control TD quota (13: setup, status, a spare) caps one read at ten packets.
+    //
+    ULONG maxLength = 10 * (ULONG)XID_Globals.EnumForeignMaxPacket0;
+    if(length > maxLength) length = maxLength;
+    PVOID buffer = length ? ExAllocatePoolWithTag(length, 'diXR') : NULL;
+    if(!buffer)
+    {
+        XID_EnumForeignReport(NULL, XidNode);
+        return;
+    }
+    XID_Globals.EnumForeignReportBuffer = buffer;
+    USB_BUILD_CONTROL_TRANSFER(
+        &XID_Globals.EnumUrb.ControlTransfer,
+        NULL,
+        buffer,
+        length,
+        USB_TRANSFER_DIRECTION_IN,
+        (PURB_COMPLETE_PROC)XID_EnumForeignReport,
+        (PVOID)XidNode,
+        TRUE,
+        USB_DEVICE_TO_HOST | USB_STANDARD_COMMAND | USB_COMMAND_TO_INTERFACE,
+        USB_REQUEST_GET_DESCRIPTOR,
+        HID_REPORT_DESCRIPTOR_TYPE << 8,
+        XidNode->InterfaceNumber,
+        (USHORT)length);
+    XID_SetEnumWatchdog();
+    XidNode->Device->SubmitRequest(&XID_Globals.EnumUrb);
+}
+
+VOID
+XID_EnumForeignReport(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    The report descriptor read is done (Urb NULL if it was skipped): set the idle
+    rate to infinite, as for a HID mouse - the pad reports only on change, if it
+    honours it at all (XID_NewInterruptData drops unchanged reports anyway).
+--*/
+{
+    XID_ClearEnumWatchdog();
+    if(Urb)
+    {
+        USB_ENUM_TRACE(("rxdk-usb: XID: report descriptor read, status 0x%08x, %lu bytes\n",
+                        Urb->Header.Status, Urb->ControlTransfer.TransferBufferLength));
+#if RXDK_USB_ENUM_TRACE
+        if(XID_Globals.EnumForeignReportBuffer && !USBD_ERROR(Urb->Header.Status))
+        {
+            PUCHAR d = (PUCHAR)XID_Globals.EnumForeignReportBuffer;
+            ULONG n = Urb->ControlTransfer.TransferBufferLength;
+            for(ULONG i = 0; i < n; i += 16)
+            {
+                char line[16 * 3 + 1];
+                ULONG k = 0;
+                for(ULONG j = i; j < n && j < i + 16; j++)
+                {
+                    static const char hex[] = "0123456789abcdef";
+                    line[k++] = hex[d[j] >> 4];
+                    line[k++] = hex[d[j] & 15];
+                    line[k++] = ' ';
+                }
+                line[k] = 0;
+                RxdkUsbTrace("rxdk-usb: XID: report descriptor %03lx: %s\n", i, line);
+            }
+        }
+#endif
+    }
+    if(XID_Globals.EnumForeignReportBuffer)
+    {
+        ExFreePool(XID_Globals.EnumForeignReportBuffer);
+        XID_Globals.EnumForeignReportBuffer = NULL;
+    }
+    USB_BUILD_CONTROL_TRANSFER(
+        &XID_Globals.EnumUrb.ControlTransfer,
+        NULL,
+        NULL,
+        0,
+        0,
+        (PURB_COMPLETE_PROC)XID_EnumForeignIdle,
+        (PVOID)XidNode,
+        TRUE,
+        USB_HOST_TO_DEVICE | USB_CLASS_COMMAND | USB_COMMAND_TO_INTERFACE,
+        HID_SET_IDLE,
+        HID_IDLE_INFINITE,
+        XidNode->InterfaceNumber,
+        0);
+    XID_SetEnumWatchdog();
+    XidNode->Device->SubmitRequest(&XID_Globals.EnumUrb);
+}
+
+VOID
+XID_EnumForeignIdle(
+    PURB                Urb,
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    SET_IDLE is done (many pads stall it, which is fine): the pad is a gamepad.
+--*/
+{
+    XID_ClearEnumWatchdog();
+    USB_ENUM_TRACE(("rxdk-usb: XID: SET_IDLE status 0x%08x\n", Urb->Header.Status));
+    if(USBD_STATUS_CANCELED == Urb->Header.Status)
+    {
+        XID_EnumForeignRefuse(XidNode);   // the watchdog fired: the pad stopped answering
+        return;
+    }
+    XID_EnumForeignDone(XidNode);
+}
+
+VOID
+XID_EnumForeignDone(
+    PXID_DEVICE_NODE    XidNode
+    )
+/*++
+  Routine Description:
+    The foreign pad is set up: report it as a gamepad. Its own start-up
+    packets go out when it is opened (XID_fOpenDevice).
+--*/
+{
+    XidNode->Device->SetClassSpecificType(XidNode->TypeIndex);
+    XidNode->Device->AddComplete(USBD_STATUS_SUCCESS);
+    XidNode->Ready = TRUE;
+    //  A Joy-Con grip's second Joy-Con, ready after the title opened the first.
+    if(RXDK_PAD_JOYCON_GRIP == XidNode->ForeignKind)
+    {
+        for(UCHAR index = 0; index < XID_Globals.DeviceNodeCount; index++)
+        {
+            PXID_DEVICE_NODE node = XID_Globals.DeviceNodes + index;
+            if(node != XidNode && node->InUse && node->OpenDevice && !node->OpenDevice->ForeignIsPartner &&
+               node->ForeignKind == XidNode->ForeignKind && node->Device->GetPort() == XidNode->Device->GetPort())
+            {
+                XID_fOpenForeignPartner(node->OpenDevice);
+                break;
+            }
+        }
+    }
 }
 
 #if NEVER

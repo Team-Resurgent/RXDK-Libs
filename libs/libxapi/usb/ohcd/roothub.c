@@ -145,7 +145,9 @@ Return Value:
     for(index=0, mask = 1; index < (int)rhObject->NumberOfPorts; index++, mask <<=1)
     {
         rhPortStatus.ul = READ_REGISTER_ULONG(&operationalRegisters->HcRhPortStatus[index].ul);
-    
+        USB_ENUM_TRACE(("rxdk-usb: root hub port %d at start: status 0x%04x "
+                        "(1 connected, 0x100 powered, 0x200 low speed)\n", index, rhPortStatus.PortStatus));
+
         //
         //  Traceouts, so we can see what is happening
         //
@@ -245,6 +247,12 @@ Return Value:
     for(index=0, mask = 1; index < numPorts; index++, mask <<=1)
     {
         rhPortStatus.ul = READ_REGISTER_ULONG(&operationalRegisters->HcRhPortStatus[index].ul);
+        if(rhPortStatus.PortStatusChange & ~HC_RH_PORT_STATUS_PortResetStatus)
+        {
+            USB_ENUM_TRACE(("rxdk-usb: root hub port %lu: status 0x%04x, changed 0x%04x "
+                            "(1 connect, 2 enable, 4 suspend, 8 over-current)\n",
+                            index, rhPortStatus.PortStatus, rhPortStatus.PortStatusChange));
+        }
         //
         //  If reset status change
         //
@@ -530,6 +538,39 @@ HCD_DisableRootHubPort(
     //  Disable the port
     //
     rhPortStatus.PortStatus = HC_RH_PORT_STATUS_ClearPortEnable;
+    WRITE_REGISTER_ULONG(
+        &deviceExtension->OperationalRegisters->HcRhPortStatus[PortNumber].ul,
+        rhPortStatus.ul
+        );
+}
+
+VOID
+HCD_SuspendRootHubPort(
+    IN PVOID                    HcdExtension,
+    IN ULONG                    PortNumber,
+    IN BOOLEAN                  Suspend
+    )
+/*++
+
+Routine Description:
+
+    Suspends a port on the root hub, or resumes it (the controller signals the
+    resume for 20 ms and raises a suspend status change when done, which
+    OHCD_RootHubProcessInterrupt clears with the rest).
+
+Arguments:
+    HcdExtension    - our device extension (must cast)
+    PortNumber      - number of port (0 based)
+    Suspend         - TRUE to suspend, FALSE to resume
+
+--*/
+{
+    POHCD_DEVICE_EXTENSION deviceExtension = (POHCD_DEVICE_EXTENSION)HcdExtension;
+    HC_RH_PORT_STATUS       rhPortStatus;
+    PortNumber=PortNumberToRootHubPort(PortNumber);
+    ASSERT(deviceExtension->RootHubObject.NumberOfPorts > PortNumber);
+    rhPortStatus.ul = 0;
+    rhPortStatus.PortStatus = Suspend ? HC_RH_PORT_STATUS_SetPortSuspend : HC_RH_PORT_STATUS_ClearSuspendStatus;
     WRITE_REGISTER_ULONG(
         &deviceExtension->OperationalRegisters->HcRhPortStatus[PortNumber].ul,
         rhPortStatus.ul

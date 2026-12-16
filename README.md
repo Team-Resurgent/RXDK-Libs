@@ -135,6 +135,36 @@ COFF archives from `llvm-lib` do not always resolve cleanly under `lld-link` wit
 - Entry: `_start` from `libs/libc/xbox/crt0.S` (link with `-e start`)
 - Debug output: `write` → `DbgPrint` (direct kernel import via `shared/include/xboxkrnl/`)
 
+## USB pads
+
+libxapi's XID driver also takes common non-Xbox USB pads and hands them to the title as standard
+Xbox pads: `XInputGetState` works as it does for a Duke or an S pad, with no title code changes. The pad translation lives in `libs/libxapi/usb/xid/padcore.c`. Titles linked with it carry
+the `RXDK-XID-FOREIGN-PADS/` marker, which [UsbPad-DXT](https://github.com/Team-Resurgent/USBPAD-DXT)
+checks so it leaves them alone (the DXT brings the same pads to XDK titles and older RXDK titles).
+
+Tested working:
+
+| Controller | USB ID | Notes |
+|---|---|---|
+| PlayStation 4 DualShock 4 | 054c:05c4, 054c:09cc | Light bar in the player's colour |
+| PlayStation 5 DualSense | 054c:0ce6 | |
+| Xbox One, One S and Series pads | 045e:02dd, 045e:02ea and others | Genuine Microsoft |
+| Winbrook pad | 0c12:0c30, then 045e:02ea | Switches itself to Xbox One mode when plugged in |
+| Xbox 360 wired pad | 045e:028e | |
+| Switch Pro Controller | 057e:2009 | By cable |
+| Joy-Con charging grip | 057e:200e | Both Joy-Cons as one pad |
+| Wired Switch pads with a plain USB report | | HORI Pokkén, HORIPAD, PowerA, PDP |
+| Steam Controller, by cable | 28de:1102 | |
+| Steam Controller, with its wireless dongle | 28de:1142 | |
+
+Partly tested: NVIDIA Shield controller (0955:7214, only RT checked so far). Recognised but not
+tested yet: DualSense Edge (054c:0df2).
+
+Not supported: Stadia controller; Xbox Wireless Adapter for Windows (model 1790), which needs
+Microsoft firmware loaded by the host.
+
+Several pads at once, including through a USB hub, are supported.
+
 ## Samples
 
 This repo builds the libraries only. Sample titles and the XDK sample ports live in the separate [RXDK-Samples](https://github.com/Team-Resurgent/RXDK-Samples) repo, which links the libraries built here. For kit validation and XBE/ISO packaging notes, see [docs/kit-runbook.md](docs/kit-runbook.md).

@@ -390,6 +390,7 @@ extern VOID USBHUB_DisableResetPort(
 #define USBD_ENUM_STAGE_2 2
 #define USBD_ENUM_STAGE_3 3
 #define USBD_ENUM_STAGE_PRE4 0x84
+#define USBD_ENUM_STAGE_PRE5 0x85   // 9-byte configuration header read (bMaxPacketSize0 > 8)
 #define USBD_ENUM_STAGE_4 4
 #define USBD_ENUM_STAGE_5 5
 #define USBD_ENUM_STAGE_6 6
@@ -401,9 +402,24 @@ extern VOID USBHUB_DisableResetPort(
 //--------------------------------------------------------------------------------
 //  CDeviceTree keeps track of all the devices
 //--------------------------------------------------------------------------------
-#define USBD_MAX_CONFIG_DESC_SIZE     80
+//
+//  The XDK limit was 80 bytes, which refuses most non-Xbox pads (a DualShock 4
+//  has ~225 bytes: audio interfaces ahead of the HID one, a wired Xbox 360 pad
+//  153 with an 8-byte ep0). The buffer holds 256 bytes, and the control TD quota
+//  covers a 256-byte read with 8-byte packets (OHCD uses one TD per packet; 22
+//  more 32-byte TDs than the XDK's). 8-byte devices still get the XDK's single
+//  80-byte read first - Xbox pads see exactly what they always did - and only a
+//  device whose descriptor is longer is asked again for all of it (stage 5).
+//
+#define USBD_MAX_CONFIG_DESC_SIZE     256
+#define USBD_XDK_CONFIG_DESC_SIZE     80
 #define USBD_DEFAULT_MAXPACKET0       8
-#define USBD_CONTROL_TD_QUOTA         (USBD_MAX_CONFIG_DESC_SIZE/USBD_DEFAULT_MAXPACKET0) + 3 //the three is for SETUP, SETUP's data and STATUS
+#define USBD_CONTROL_TD_QUOTA         ((USBD_MAX_CONFIG_DESC_SIZE/USBD_DEFAULT_MAXPACKET0) + 3) //the three is for SETUP, SETUP's data and STATUS
+//  Diagnostic: a build can cap the configuration descriptor read (e.g. at one
+//  packet) to tell transfer problems from descriptor problems.
+#ifndef USBD_CONFIG_READ_CAP
+#define USBD_CONFIG_READ_CAP          USBD_MAX_CONFIG_DESC_SIZE
+#endif
 #define USBD_BASE_NODES_PER_PORT      4
 
 class CDeviceTree

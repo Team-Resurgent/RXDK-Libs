@@ -56,6 +56,8 @@ VOID USBD_DeviceEnumStage2(PURB Urb, IUsbDevice *Device);
 VOID USBD_DeviceEnumStage3(PURB Urb, IUsbDevice *Device);
 VOID USBD_DeviceEnumStagePre4(PURB Urb, IUsbDevice *Device);
 VOID __attribute__((fastcall)) USBD_fDeviceEnumStage4(PURB Urb, IUsbDevice *Device);
+VOID USBD_SubmitConfigRead(IUsbDevice *Device, USHORT Length, PURB_COMPLETE_PROC CompleteProc);
+VOID USBD_DeviceEnumStageConfigHeader(PURB Urb, IUsbDevice *Device);
 VOID USBD_DeviceEnumStage5(PURB Urb, IUsbDevice *Device);
 VOID USBD_DeviceEnumStage6(PURB Urb, IUsbDevice *Device);
 VOID USBD_DeviceAbortEnum(PURB Unreferenced, IUsbDevice *Device);
@@ -83,6 +85,81 @@ VOID USBD_FreeMemory(PVOID pv);
 //  : constructor being called twice.
 //
 CDeviceTree g_DeviceTree;
+
+//--------------------------------------------
+// Configuration descriptor helpers.
+//--------------------------------------------
+
+//
+//  The most of the configuration descriptor that can be read: what the control
+//  TD quota covers at this bMaxPacketSize0 (one TD per packet, plus three for
+//  SETUP and STATUS), capped at the buffer.
+//
+static USHORT USBD_ConfigReadLength(UCHAR MaxPacket0)
+{
+    ULONG length = (ULONG)(USBD_CONTROL_TD_QUOTA - 3) *
+                   (MaxPacket0 ? MaxPacket0 : USBD_DEFAULT_MAXPACKET0);
+    if(length > USBD_MAX_CONFIG_DESC_SIZE)
+    {
+        length = USBD_MAX_CONFIG_DESC_SIZE;
+    }
+    if(length > USBD_CONFIG_READ_CAP)
+    {
+        length = USBD_CONFIG_READ_CAP;
+    }
+    return (USHORT)length;
+}
+
+static PNP_CLASS_ID USBD_InterfaceClassId(const USB_INTERFACE_DESCRIPTOR *Interface)
+{
+    PNP_CLASS_ID classId;
+    classId.USB.bClass = Interface->bInterfaceClass;
+    classId.USB.bSubClass = Interface->bInterfaceSubClass;
+    classId.USB.bProtocol = Interface->bInterfaceProtocol;
+    classId.USB.bClassSpecificType = PNP_INTERFACE_LEVEL_CLASS;
+    return classId;
+}
+
+//
+//  The next interface after Location (an interface descriptor, or the start of
+//  the configuration descriptor) that a class driver can take: alternate setting
+//  0 - the others describe the same interface, they are not further interfaces -
+//  with at least one endpoint, and a driver registered for its class. Every XAPI
+//  interface driver needs an endpoint of its own (XID interrupt-in, MU bulk, Hawk
+//  isochronous); an interface with none in its default setting, such as USB audio
+//  control or an idle audio stream, is nothing they can drive. Pads such as the
+//  DualShock 4 put such audio interfaces ahead of the HID one, and Hawk is
+//  registered for the audio class (old Communicator firmware). NULL when there is
+//  none before wTotalLength (checked against the buffer in stage 5).
+//
+static PUSB_INTERFACE_DESCRIPTOR USBD_NextDrivableInterface(PUCHAR Location)
+{
+    PUCHAR end = g_DeviceTree.m_ConfigurationDescriptorBuffer +
+                 ((PUSB_CONFIGURATION_DESCRIPTOR)g_DeviceTree.m_ConfigurationDescriptorBuffer)->wTotalLength;
+    for(;;)
+    {
+        UCHAR length = ((PUSB_COMMON_DESCRIPTOR)Location)->bLength;
+        if(0 == length)
+        {
+            return NULL;
+        }
+        Location += length;
+        if(Location + sizeof(USB_INTERFACE_DESCRIPTOR) > end)
+        {
+            return NULL;
+        }
+        if(USB_INTERFACE_DESCRIPTOR_TYPE == ((PUSB_COMMON_DESCRIPTOR)Location)->bDescriptorType)
+        {
+            PUSB_INTERFACE_DESCRIPTOR interfaceDescriptor = (PUSB_INTERFACE_DESCRIPTOR)Location;
+            if(0 == interfaceDescriptor->bAlternateSetting &&
+               0 != interfaceDescriptor->bNumEndpoints &&
+               USBD_FindClassDriver(USBD_InterfaceClassId(interfaceDescriptor)))
+            {
+                return interfaceDescriptor;
+            }
+        }
+    }
+}
 
 #pragma code_seg(".XPPCINIT")
 void 
@@ -757,6 +834,9 @@ Context:
     USB_DBG_ENTRY_PRINT(("Entering USBD_DeviceEnumStage3"));
     ASSERT_DISPATCH_LEVEL();
     USBD_ClearEnumWatchDog();
+#if RXDK_USB_ENUM_TRACE
+    UCHAR fromStage = g_DeviceTree.m_EnumStage;
+#endif
     g_DeviceTree.m_EnumStage = USBD_ENUM_STAGE_3;
     //
     //  Check if the address was set properly, and that the
@@ -765,6 +845,9 @@ Context:
     //
     if(USBD_ERROR(Urb->Header.Status) || g_DeviceTree.m_DeviceRemoved)
     {
+        USB_ENUM_TRACE(("rxdk-usb: enumeration stopped in stage %u: status 0x%08x%s (retries left %u)\n",
+                        fromStage, Urb->Header.Status, g_DeviceTree.m_DeviceRemoved ? ", device removed" : "",
+                        g_DeviceTree.m_RetryCount));
         USB_DBG_ENTRY_PRINT(("Stage 3 detects failue: Removed = %s, UsbdStatus = 0x%0.8x", g_DeviceTree.m_DeviceRemoved ? "TRUE":"FALSE", Urb->Header.Status));
         //
         // Redirect the close the default endpoint normally done in this
@@ -887,10 +970,32 @@ Context:
         return;
     }
 
+    USB_ENUM_TRACE(("rxdk-usb: device on hub port %u%s, address %u: USB %x.%02x, device class %02x/%02x/%02x, ep0 %u bytes\n",
+                    Device->GetHubPort(), Device->GetLowSpeed() ? " (low speed)" : "", Device->m_Address,
+                    g_DeviceTree.m_DeviceDescriptor.bcdUSB >> 8, g_DeviceTree.m_DeviceDescriptor.bcdUSB & 0xFF,
+                    g_DeviceTree.m_DeviceDescriptor.bDeviceClass, g_DeviceTree.m_DeviceDescriptor.bDeviceSubClass,
+                    g_DeviceTree.m_DeviceDescriptor.bDeviceProtocol, g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0));
+
     //
-    //  This is a function driver
+    //  This is a function driver. A vendor-specific device class with no
+    //  device-level driver is looked at interface by interface instead, as a
+    //  class-0 device is: such devices (Xbox One pads) put the same class on
+    //  their interfaces, where a driver can be registered for it.
     //
-    if(0 != g_DeviceTree.m_DeviceDescriptor.bDeviceClass)
+    PNP_CLASS_ID deviceClassId;
+    deviceClassId.USB.bClass = g_DeviceTree.m_DeviceDescriptor.bDeviceClass;
+    deviceClassId.USB.bSubClass = g_DeviceTree.m_DeviceDescriptor.bDeviceSubClass;
+    deviceClassId.USB.bProtocol = g_DeviceTree.m_DeviceDescriptor.bDeviceProtocol;
+    deviceClassId.USB.bClassSpecificType = PNP_DEVICE_LEVEL_CLASS;
+    //  A composite device that says so (EF/02/01, interface association
+    //  descriptors: most newer pads) is a class-0 device too.
+    //
+    BOOLEAN composite = 0xEF == g_DeviceTree.m_DeviceDescriptor.bDeviceClass &&
+                        0x02 == g_DeviceTree.m_DeviceDescriptor.bDeviceSubClass &&
+                        0x01 == g_DeviceTree.m_DeviceDescriptor.bDeviceProtocol;
+    if(0 != g_DeviceTree.m_DeviceDescriptor.bDeviceClass && !composite &&
+       !(USB_DEVICE_CLASS_VENDOR_SPECIFIC == g_DeviceTree.m_DeviceDescriptor.bDeviceClass &&
+         NULL == USBD_FindClassDriver(deviceClassId)))
     {
         //
         //  Change the node type (remembering that hubs are special)
@@ -959,15 +1064,51 @@ Context:
     ASSERT(Device->m_DefaultEndpoint);  //Though it is not suppose to fail under any circumstance, check in debug!
     
     //
-    //  Now get the configuration descriptor and go on to next stage
+    //  Now get the configuration descriptor and go on to next stage.
     //
+    //  8-byte devices (every Xbox peripheral) get the XDK's single read of up to
+    //  80 bytes. Devices with a larger bMaxPacketSize0 get the read every PC host
+    //  does: the 9-byte header first, then exactly wTotalLength bytes
+    //  (USBD_DeviceEnumStageConfigHeader). Asking such a device for more than its
+    //  descriptor holds makes it end the transfer early on its own, which cheap pad
+    //  firmware gets wrong (a third-party DualShock 4 answered with CRC errors).
+    //
+    if(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0 > USBD_DEFAULT_MAXPACKET0)
+    {
+        USBD_SubmitConfigRead(Device, sizeof(USB_CONFIGURATION_DESCRIPTOR),
+                              (PURB_COMPLETE_PROC)USBD_DeviceEnumStageConfigHeader);
+    } else
+    {
+        USHORT first = USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0);
+        if(first > USBD_XDK_CONFIG_DESC_SIZE)
+        {
+            first = USBD_XDK_CONFIG_DESC_SIZE;  // the XDK's read; stage 5 reads again if it is longer
+        }
+        USBD_SubmitConfigRead(Device, first, (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
+    }
+    return;
+}
+
+VOID
+USBD_SubmitConfigRead(
+            IUsbDevice          *Device,
+            USHORT              Length,
+            PURB_COMPLETE_PROC  CompleteProc
+    )
+/*++
+Routine Description:
+    Reads the first Length bytes of the configuration descriptor into
+    g_DeviceTree.m_ConfigurationDescriptorBuffer with the enumeration URB.
+    The completion routine is called even for errors, and deals with them.
+--*/
+{
     g_DeviceTree.m_EnumUrb.ControlTransfer.Hdr.Length = sizeof(URB_CONTROL_TRANSFER);
     g_DeviceTree.m_EnumUrb.ControlTransfer.Hdr.Function = URB_FUNCTION_CONTROL_TRANSFER;
-    g_DeviceTree.m_EnumUrb.ControlTransfer.Hdr.CompleteProc = (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5;
+    g_DeviceTree.m_EnumUrb.ControlTransfer.Hdr.CompleteProc = CompleteProc;
     g_DeviceTree.m_EnumUrb.ControlTransfer.Hdr.CompleteContext = (PVOID)Device;
     g_DeviceTree.m_EnumUrb.ControlTransfer.EndpointHandle = Device->m_DefaultEndpoint;
     g_DeviceTree.m_EnumUrb.ControlTransfer.TransferBuffer = (PVOID)&g_DeviceTree.m_ConfigurationDescriptorBuffer;
-    g_DeviceTree.m_EnumUrb.ControlTransfer.TransferBufferLength = USBD_MAX_CONFIG_DESC_SIZE;
+    g_DeviceTree.m_EnumUrb.ControlTransfer.TransferBufferLength = Length;
     g_DeviceTree.m_EnumUrb.ControlTransfer.TransferDirection = USB_TRANSFER_DIRECTION_IN;
     g_DeviceTree.m_EnumUrb.ControlTransfer.ShortTransferOK = TRUE;
     g_DeviceTree.m_EnumUrb.ControlTransfer.InterruptDelay = USBD_DELAY_INTERRUPT_0_MS;
@@ -975,19 +1116,54 @@ Context:
     g_DeviceTree.m_EnumUrb.ControlTransfer.SetupPacket.bRequest = USB_REQUEST_GET_DESCRIPTOR;
     g_DeviceTree.m_EnumUrb.ControlTransfer.SetupPacket.wValue = (USB_CONFIGURATION_DESCRIPTOR_TYPE << 8);
     g_DeviceTree.m_EnumUrb.ControlTransfer.SetupPacket.wIndex = 0;
-    g_DeviceTree.m_EnumUrb.ControlTransfer.SetupPacket.wLength = USBD_MAX_CONFIG_DESC_SIZE;
-    
-    //
-    //  We don't worry about errors.  The completion
-    //  routine will get called even for errors, and
-    //  we will just let the next stage deal with it.
-    //
+    g_DeviceTree.m_EnumUrb.ControlTransfer.SetupPacket.wLength = Length;
     USBD_SetEnumWatchDog();
     HCD_SubmitRequest(
         USBD_GetHCDExtension(Device->m_HostController),
         &g_DeviceTree.m_EnumUrb
         );
-    return;
+}
+
+VOID
+USBD_DeviceEnumStageConfigHeader(
+            PURB        Urb,
+            IUsbDevice  *Device
+    )
+/*++
+Routine Description:
+    Completion of the 9-byte configuration descriptor read (devices with a
+    bMaxPacketSize0 above 8, see USBD_fDeviceEnumStage4). Reads exactly
+    wTotalLength bytes next, if that fits what the control TD quota allows
+    for this device; stage 5 continues as for every other device.
+--*/
+{
+    ASSERT_DISPATCH_LEVEL();
+    USBD_ClearEnumWatchDog();
+    g_DeviceTree.m_EnumStage = USBD_ENUM_STAGE_PRE5;
+    if(USBD_ERROR(Urb->Header.Status) || g_DeviceTree.m_DeviceRemoved)
+    {
+        USBD_DeviceEnumStage3(Urb, Device);  // closes the default endpoint, then aborts
+        return;
+    }
+    USHORT totalLength = ((PUSB_CONFIGURATION_DESCRIPTOR)g_DeviceTree.m_ConfigurationDescriptorBuffer)->wTotalLength;
+    USHORT allowed = USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0);
+    USB_ENUM_TRACE(("rxdk-usb: configuration header: %u bytes in all\n", totalLength));
+    if(Urb->ControlTransfer.TransferBufferLength < sizeof(USB_CONFIGURATION_DESCRIPTOR) ||
+       totalLength < sizeof(USB_CONFIGURATION_DESCRIPTOR))
+    {
+        Urb->Header.Status = USBD_STATUS_ERROR;  // retries allowed
+        USBD_DeviceEnumStage3(Urb, Device);
+        return;
+    }
+    if(totalLength > allowed)
+    {
+        g_DeviceTree.m_RetryCount = 0; //Don't retry this
+        USB_ENUM_TRACE(("rxdk-usb: refused: configuration descriptor is larger than %u bytes\n", allowed));
+        Urb->Header.Status = USBD_STATUS_UNSUPPORTED_DEVICE;
+        USBD_DeviceEnumStage3(Urb, Device);
+        return;
+    }
+    USBD_SubmitConfigRead(Device, totalLength, (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
 }
 
 VOID    
@@ -1043,14 +1219,34 @@ Context:
     //  Set the configurationDescriptor.
     //
     configurationDescriptor = (PUSB_CONFIGURATION_DESCRIPTOR)g_DeviceTree.m_ConfigurationDescriptorBuffer;
-    
+
+    USB_ENUM_TRACE(("rxdk-usb: configuration descriptor %u bytes (asked for %u, got %u), %u interfaces, %u mA\n",
+                    configurationDescriptor->wTotalLength, Urb->ControlTransfer.SetupPacket.wLength,
+                    Urb->ControlTransfer.TransferBufferLength, configurationDescriptor->bNumInterfaces,
+                    configurationDescriptor->MaxPower * 2));
+
     //
     //  Verify the the configurationDescriptor does not exceed the Xbox
-    //  limit.
+    //  limit: what USBD_ConfigReadLength allows for this device.
     //
-    if(USBD_MAX_CONFIG_DESC_SIZE < configurationDescriptor->wTotalLength)
+    if(Urb->ControlTransfer.SetupPacket.wLength < configurationDescriptor->wTotalLength &&
+       configurationDescriptor->wTotalLength <= USBD_ConfigReadLength(g_DeviceTree.m_DeviceDescriptor.bMaxPacketSize0) &&
+       Urb->ControlTransfer.TransferBufferLength >= sizeof(USB_CONFIGURATION_DESCRIPTOR))
+    {
+        //
+        //  Longer than the first read (an 8-byte device asked for the XDK's 80):
+        //  ask for exactly all of it. That read asks for wTotalLength, so it
+        //  does not come back here.
+        //
+        USB_ENUM_TRACE(("rxdk-usb: reading all %u bytes\n", configurationDescriptor->wTotalLength));
+        USBD_SubmitConfigRead(Device, configurationDescriptor->wTotalLength, (PURB_COMPLETE_PROC)USBD_DeviceEnumStage5);
+        return;
+    }
+    if(Urb->ControlTransfer.SetupPacket.wLength < configurationDescriptor->wTotalLength)
     {
         g_DeviceTree.m_RetryCount = 0; //Don't retry this
+        USB_ENUM_TRACE(("rxdk-usb: refused: configuration descriptor is larger than %u bytes\n",
+                        Urb->ControlTransfer.SetupPacket.wLength));
         USB_DBG_WARN_PRINT(("Unsupported Hardware: Configuration Descriptor Length exceeds Xbox limit(%d bytes), disabling device", USBD_MAX_CONFIG_DESC_SIZE));
         Urb->Header.Status = USBD_STATUS_UNSUPPORTED_DEVICE;
         USBD_DeviceEnumStage3(Urb, Device);
@@ -1186,12 +1382,58 @@ Context:
             return;
         }
     }while(((PUSB_COMMON_DESCRIPTOR)currentParseLocation)->bDescriptorType != USB_INTERFACE_DESCRIPTOR_TYPE);
-    g_DeviceTree.m_InterfaceDescriptor = (PUSB_INTERFACE_DESCRIPTOR)currentParseLocation;
+
+#if RXDK_USB_ENUM_TRACE
+    {
+        //  Every interface and alternate setting, and whether a driver is registered for it.
+        PUCHAR traceLocation = currentParseLocation;
+        PUCHAR traceEnd = g_DeviceTree.m_ConfigurationDescriptorBuffer + configurationDescriptor->wTotalLength;
+        while(traceLocation + sizeof(USB_COMMON_DESCRIPTOR) <= traceEnd && ((PUSB_COMMON_DESCRIPTOR)traceLocation)->bLength &&
+              traceLocation + ((PUSB_COMMON_DESCRIPTOR)traceLocation)->bLength <= traceEnd)
+        {
+            if(USB_INTERFACE_DESCRIPTOR_TYPE == ((PUSB_COMMON_DESCRIPTOR)traceLocation)->bDescriptorType)
+            {
+                PUSB_INTERFACE_DESCRIPTOR traceInterface = (PUSB_INTERFACE_DESCRIPTOR)traceLocation;
+                RxdkUsbTrace("rxdk-usb:   interface %u alt %u: class %02x/%02x/%02x, %u endpoints%s\n",
+                         traceInterface->bInterfaceNumber, traceInterface->bAlternateSetting,
+                         traceInterface->bInterfaceClass, traceInterface->bInterfaceSubClass,
+                         traceInterface->bInterfaceProtocol, traceInterface->bNumEndpoints,
+                         USBD_FindClassDriver(USBD_InterfaceClassId(traceInterface)) ? ", driver registered" : "");
+            } else if(USB_ENDPOINT_DESCRIPTOR_TYPE == ((PUSB_COMMON_DESCRIPTOR)traceLocation)->bDescriptorType)
+            {
+                PUSB_ENDPOINT_DESCRIPTOR traceEndpoint = (PUSB_ENDPOINT_DESCRIPTOR)traceLocation;
+                RxdkUsbTrace("rxdk-usb:     endpoint 0x%02x attributes 0x%02x, %u bytes, interval %u\n",
+                         traceEndpoint->bEndpointAddress, traceEndpoint->bmAttributes,
+                         traceEndpoint->wMaxPacketSize, traceEndpoint->bInterval);
+            }
+            traceLocation += ((PUSB_COMMON_DESCRIPTOR)traceLocation)->bLength;
+        }
+    }
+#endif
+
+    //
+    //  Pick the interfaces to load drivers for: alternate setting 0 of each
+    //  interface that has a registered class driver (USBD_NextDrivableInterface).
+    //  The XDK took every interface descriptor in order, so on a device whose
+    //  first interfaces have no driver (a DualShock 4's audio ahead of its HID
+    //  interface) it never reached the one it could drive. With no drivable
+    //  interface the first one is used, as before, and fails to find a driver.
+    //
+    PUSB_INTERFACE_DESCRIPTOR firstDrivable = USBD_NextDrivableInterface(g_DeviceTree.m_ConfigurationDescriptorBuffer);
+    ULONG drivableCount = 0;
+    for(PUSB_INTERFACE_DESCRIPTOR drivable = firstDrivable; drivable; drivable = USBD_NextDrivableInterface((PUCHAR)drivable))
+    {
+        drivableCount++;
+    }
+    g_DeviceTree.m_InterfaceDescriptor = firstDrivable ? firstDrivable : (PUSB_INTERFACE_DESCRIPTOR)currentParseLocation;
+    USB_ENUM_TRACE(("rxdk-usb: %u interface(s) with a driver, starting with interface %u\n",
+                    drivableCount, g_DeviceTree.m_InterfaceDescriptor->bInterfaceNumber));
 
     //
     //  If it has only one interface than it is an UDN_TYPE_INTERFACE_FUNCTION
-    //  
-    if(1 == configurationDescriptor->bNumInterfaces || 0 == g_DeviceTree.m_MaxCompositeInterfaces)
+    //  (now: at most one interface a driver can take)
+    //
+    if(drivableCount <= 1 || 0 == g_DeviceTree.m_MaxCompositeInterfaces)
     {
         //
         //  Fill out UDN_TYPE_INTERFACE_FUNCTION specific stuff
@@ -1213,7 +1455,7 @@ Context:
         //  Allocates device for all of the interfaces
         //
         //
-        for(interfaceIndex = 0; interfaceIndex < configurationDescriptor->bNumInterfaces; interfaceIndex++)
+        for(interfaceIndex = 0; interfaceIndex < drivableCount; interfaceIndex++)
         {
             //
             //  Refuse to enumerate more interfaces on a composite device
@@ -1323,6 +1565,8 @@ Context:
 {
     ASSERT_DISPATCH_LEVEL();
     g_DeviceTree.m_EnumStage = USBD_ENUM_STAGE_ADD_COMPLETE;
+    USB_ENUM_TRACE(("rxdk-usb: interface %u on Xbox port %d: driver says 0x%08x, device type index %u\n",
+                    m_bInterfaceNumber, m_ExternalPort, Status, m_ClassSpecificType));
     //
     //  If the class driver rejected the device, than
     //  the there is no class driver.
@@ -1414,19 +1658,17 @@ Context:
         if(NULL != Sibling)
         {
             //
-            //  Begin parsing the configuration descriptor
+            //  Parse to the next interface a driver can take (the same walk
+            //  stage 6 used to count the siblings, so there is one).
             //
-            PUCHAR currentParseLocation = (PUCHAR)g_DeviceTree.m_InterfaceDescriptor;
-            
-            //
-            //  Parse to the next interface
-            //
-            do
+            PUSB_INTERFACE_DESCRIPTOR nextInterface = USBD_NextDrivableInterface((PUCHAR)g_DeviceTree.m_InterfaceDescriptor);
+            ASSERT(nextInterface);
+            if(NULL == nextInterface)
             {
-                currentParseLocation += ((PUSB_COMMON_DESCRIPTOR)currentParseLocation)->bLength;
-                ASSERT(currentParseLocation < (g_DeviceTree.m_ConfigurationDescriptorBuffer + USBD_MAX_CONFIG_DESC_SIZE));
-            }while(((PUSB_COMMON_DESCRIPTOR)currentParseLocation)->bDescriptorType != USB_INTERFACE_DESCRIPTOR_TYPE);
-            g_DeviceTree.m_InterfaceDescriptor = (PUSB_INTERFACE_DESCRIPTOR)currentParseLocation;
+                Sibling->AddComplete(USBD_STATUS_UNSUPPORTED_DEVICE);
+                return;
+            }
+            g_DeviceTree.m_InterfaceDescriptor = nextInterface;
             //
             //  Now that we have the next interface set the siblings m_bInterfaceNumber.
             //
@@ -1780,6 +2022,8 @@ Context:
 
     USB_DBG_ENTRY_PRINT(("Entering USBD_DeviceDisconnected"));
     USB_DBG_TRACE_PRINT(("Device removed from Port %d of Hub 0x%0.8x", (ULONG)GetHubPort(), this));
+    USB_ENUM_TRACE(("rxdk-usb: %shub reports a disconnect on its port %u\n",
+                    (UDN_TYPE_ROOT_HUB == m_Type) ? "root " : "", (unsigned)PortNumber));
 
     ASSERT_DISPATCH_LEVEL();
     ASSERT((UDN_TYPE_HUB == m_Type) || (UDN_TYPE_ROOT_HUB == m_Type));
@@ -2020,7 +2264,8 @@ Context:
 {
     ASSERT_DISPATCH_LEVEL();
     IUsbDevice *device;
-    
+    USB_ENUM_TRACE(("rxdk-usb: device on Xbox port %d not responding, removing it\n", (int)m_ExternalPort));
+
     //
     //  If the device is UDN_TYPE_INTERFACE, then the
     //  real node is the parent
@@ -2095,6 +2340,10 @@ Context:
     }
 
     Device->m_ClassDriver = USBD_FindClassDriver(ClassId);
+    USB_ENUM_TRACE(("rxdk-usb: class %02x/%02x/%02x (%s) on Xbox port %d: %s\n",
+                    ClassId.USB.bClass, ClassId.USB.bSubClass, ClassId.USB.bProtocol,
+                    PNP_DEVICE_LEVEL_CLASS == ClassId.USB.bClassSpecificType ? "device" : "interface",
+                    Device->m_ExternalPort, Device->m_ClassDriver ? "driver found" : "no driver"));
 
     //
     //  Call AddDevice if we found a class driver

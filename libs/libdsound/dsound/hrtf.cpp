@@ -244,17 +244,20 @@ CHrtfSource::CHrtfSource
     // only ever made by DirectSoundUse{Full,Light}HRTF / DirectSoundUsePan3D,
     // and both call sites guard it with nothing but an ASSERT -- which compiles
     // out here, so an unset algorithm called straight through a NULL pointer and
-    // hung the title. XACT pre-allocates dwMax3DHwVoices voices inside
-    // XACTEngineCreate, so any title that leaves the choice to XACT (e.g. the
-    // XActWMAPlayList sample) reaches this with no algorithm set. Default to the
-    // full HRTF table, matching what every sample that does choose asks for.
+    // hung the title. Fall back to panning: naming an HRTF algorithm here
+    // would link its tables (75 KB for full HRTF) into every title that uses
+    // DirectSound, where the XDK links them only into titles that call
+    // DirectSoundUse{Full,Light}HRTF. XACT pre-allocates dwMax3DHwVoices
+    // voices inside XACTEngineCreate, so a title that leaves the choice to XACT
+    // (e.g. the XActWMAPlayList sample) gets full HRTF from
+    // RxdkDirectSoundDefault3DAlgorithm, which XACTEngineCreate calls first.
     // Selection is still first-writer-wins, so an explicit choice made before
     // the first 3D voice is created is preserved.
     //
     if(!IsValidAlgorithm())
     {
-        DPF_WARNING("No 3D algorithm selected; defaulting to full HRTF");
-        SetAlgorithm_FullHrtf();
+        DPF_WARNING("No 3D algorithm selected (call DirectSoundUseFullHRTF or DirectSoundUseLightHRTF); using panning");
+        SetAlgorithm_Pan();
     }
 
     m_3dData = m_Default3dData;

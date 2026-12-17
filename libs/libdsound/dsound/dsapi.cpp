@@ -1707,6 +1707,47 @@ DirectSoundUseFullHRTF
 
 /****************************************************************************
  *
+ *  RxdkDirectSoundDefault3DAlgorithm
+ *
+ *  Description:
+ *      RXDK, library-internal (not an XDK API): selects the full HRTF table
+ *      unless the title already chose a 3D algorithm. XACTEngineCreate calls
+ *      it before it pre-allocates its 3D voices, so an XACT title that never
+ *      chooses keeps full HRTF. Kept out of the CHrtfSource constructor so the
+ *      HRTF tables are linked only into titles that ask for them.
+ *
+ *  Arguments:
+ *      (void)
+ *
+ *  Returns:
+ *      (void)
+ *
+ ****************************************************************************/
+
+#undef DPF_FNAME
+#define DPF_FNAME "RxdkDirectSoundDefault3DAlgorithm"
+
+EXTERN_C void WINAPI
+RxdkDirectSoundDefault3DAlgorithm
+(
+    void
+)
+{
+    DPF_ENTER();
+    ENTER_EXTERNAL_FUNCTION();
+
+    if(!CHrtfSource::IsValidAlgorithm())
+    {
+        DPF_ABSOLUTE("No 3D algorithm selected; using full HRTF");
+        CHrtfSource::SetAlgorithm_FullHrtf();
+    }
+
+    DPF_LEAVE_VOID();
+}
+
+
+/****************************************************************************
+ *
  *  DirectSoundUseLightHRTF
  *
  *  Description:

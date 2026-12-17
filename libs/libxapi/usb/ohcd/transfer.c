@@ -720,8 +720,22 @@ Return Value:
         #ifdef DVTSNOOPBUG
         OHCD_PoolStartDoubleBufferTransfer(Urb);
         #endif
-        MmLockUnlockBufferPages(Urb->CommonTransfer.TransferBuffer, bytesRemaining, FALSE);
-        currentVa = Urb->CommonTransfer.TransferBuffer;
+        //  A mirrored transfer (URB_IS_MIRRORED) moves its data through a
+        //  receive slot when one is free (OHCD_fPoolTakeMirrorSlot), else
+        //  through HardwareBuffer; TransferBuffer is never mapped.
+        if(URB_IS_MIRRORED(Urb))
+        {
+            currentVa = OHCD_fPoolTakeMirrorSlot(Urb, bytesRemaining);
+            if(!currentVa)
+            {
+                currentVa = URB_MIRRORED(Urb)->HardwareBuffer;
+                MmLockUnlockBufferPages(currentVa, bytesRemaining, FALSE);
+            }
+        } else
+        {
+            currentVa = Urb->CommonTransfer.TransferBuffer;
+            MmLockUnlockBufferPages(currentVa, bytesRemaining, FALSE);
+        }
     }else
     {
         //
@@ -903,6 +917,16 @@ Return Value:
     {
         previousTD->HcTransferDescriptor.DelayInterrupt = Urb->CommonTransfer.InterruptDelay;
         previousTD->Flags = OHCD_TD_FLAG_LAST_TD;
+        //
+        //  A mirrored transfer's one TD counts the mirror too (see
+        //  URB_MIRRORED_TRANSFER); OHCD_fTDBytesTransferred takes it off.
+        //
+        if(URB_IS_MIRRORED(Urb))
+        {
+            ASSERT(previousTD == firstTD);
+            ASSERT(previousTD->Bytes + URB_MIRRORED(Urb)->MirrorLength <= 0xFF);
+            previousTD->Bytes = (UCHAR)(previousTD->Bytes + URB_MIRRORED(Urb)->MirrorLength);
+        }
     }
 
     //
@@ -914,6 +938,10 @@ Return Value:
     //  Wipe out the transfer length, we will increment it as stuff completes
     //
     Urb->CommonTransfer.Hca.HcdOriginalLength = (USHORT)Urb->CommonTransfer.TransferBufferLength;
+    if(URB_IS_MIRRORED(Urb))
+    {
+        Urb->CommonTransfer.Hca.HcdOriginalLength += (USHORT)URB_MIRRORED(Urb)->MirrorLength;
+    }
     Urb->CommonTransfer.TransferBufferLength = 0;
 
     //

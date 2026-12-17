@@ -553,6 +553,11 @@ Return Value:
     {
         urb->CommonTransfer.TransferBufferLength += TD->Bytes;
     }
+    if(URB_IS_MIRRORED(urb))
+    {
+        //  The TD counted the mirror too (URB_MIRRORED_TRANSFER).
+        urb->CommonTransfer.TransferBufferLength -= URB_MIRRORED(urb)->MirrorLength;
+    }
     //
     //  Record whether this was the last TD in an URB
     //
@@ -672,6 +677,11 @@ Return Value:
         } else
         {
             urb->CommonTransfer.TransferBufferLength += TD->Bytes;
+        }
+        if(URB_IS_MIRRORED(urb))
+        {
+            //  The TD counted the mirror too (URB_MIRRORED_TRANSFER).
+            urb->CommonTransfer.TransferBufferLength -= URB_MIRRORED(urb)->MirrorLength;
         }
 
         USB_DBG_TRACE_PRINT(("OHCI_CC_DATA_UNDERRUN with ShortTransferOK"));
@@ -802,6 +812,16 @@ OHCD_fCompleteRequest(
     //
     //  Unlock buffer pages if needed
     //
+    if(URB_IS_MIRRORED(Urb))
+    {
+        //  The data came into a receive slot (copied out to HardwareBuffer
+        //  here), or straight into HardwareBuffer, the only buffer locked.
+        if(!OHCD_fPoolReleaseMirrorSlot(Urb))
+        {
+            MmLockUnlockBufferPages(URB_MIRRORED(Urb)->HardwareBuffer,
+                                    Urb->CommonTransfer.Hca.HcdOriginalLength - URB_MIRRORED(Urb)->MirrorLength, TRUE);
+        }
+    } else
     if(Urb->CommonTransfer.TransferBuffer)
     {
         MmLockUnlockBufferPages(Urb->CommonTransfer.TransferBuffer, Urb->CommonTransfer.Hca.HcdOriginalLength, TRUE);

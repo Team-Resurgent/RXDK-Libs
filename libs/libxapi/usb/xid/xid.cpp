@@ -136,6 +136,7 @@ static VOID XID_fBuildForeignOutput(PXID_OPEN_DEVICE OpenDevice, PURB Urb, PUCHA
                                     UCHAR ReportId, PURB_COMPLETE_PROC CompleteProc, PVOID Context);
 static VOID XID_fForeignInitStart(PXID_OPEN_DEVICE OpenDevice, UCHAR FirstIndex = 0);
 static VOID XID_fOpenForeignPartner(PXID_OPEN_DEVICE OpenDevice);
+static VOID XID_fBuildInputUrb(PXID_OPEN_DEVICE OpenDevice, PURB Urb);
 static VOID XID_fGripWatchStart(PXID_OPEN_DEVICE OpenDevice);
 static VOID XID_fForeignInitWait(PXID_OPEN_DEVICE OpenDevice, ULONG Milliseconds);
 static VOID XID_fForeignInitReply(PXID_OPEN_DEVICE OpenDevice, const UCHAR *Report, ULONG Length);
@@ -1044,16 +1045,7 @@ XID_fOpenDevice(
         //
         //  Prepare the URB for the interrupt-in endpoint.
         //
-        USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
-            (PURB_BULK_OR_INTERRUPT_TRANSFER)&openDevice->Urb,
-            openDevice->InterruptInEndpointHandle,
-            XID_InputTransferBuffer(openDevice),
-            XID_InputTransferLength(xidNode),
-            USB_TRANSFER_DIRECTION_IN,
-            (PURB_COMPLETE_PROC)XID_NewInterruptData,
-            (PVOID)openDevice,
-            TRUE
-            );
+        XID_fBuildInputUrb(openDevice, (PURB)&openDevice->Urb);
 
         //
         //  If autopoll is set, start polling
@@ -1117,6 +1109,46 @@ exit_open_device:
     return errorCode;
 }
 
+
+//
+//  Build the interrupt-IN poll of an open device in Urb, its own URB.
+//
+//  A foreign pad's poll is mirrored (URB_MIRRORED_TRANSFER, usb/inc/hcdi.h):
+//  the pad's own report lands in ForeignInput, and the request's buffer is the
+//  Xbox report the pad's input was last translated into (the title's handle's,
+//  for the other Joy-Con of a grip). Whatever reads the finished transfer off
+//  the done list - a BIOS's in-game reset - then finds an Xbox pad's report,
+//  as it does with an Xbox pad. It is one report behind: the pad's newest
+//  report is translated after the transfer is done.
+//
+static VOID
+XID_fBuildInputUrb(
+    PXID_OPEN_DEVICE OpenDevice,
+    PURB             Urb
+    )
+{
+    PXID_DEVICE_NODE xidNode = OpenDevice->XidNode;
+    USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
+        &Urb->BulkOrInterruptTransfer,
+        OpenDevice->InterruptInEndpointHandle,
+        XID_InputTransferBuffer(OpenDevice),
+        XID_InputTransferLength(xidNode),
+        USB_TRANSFER_DIRECTION_IN,
+        (PURB_COMPLETE_PROC)XID_NewInterruptData,
+        (PVOID)OpenDevice,
+        TRUE
+        );
+    if(xidNode->ForeignKind)
+    {
+        PXID_OPEN_DEVICE shown = (OpenDevice->ForeignIsPartner && OpenDevice->ForeignPartner) ?
+                                 OpenDevice->ForeignPartner : OpenDevice;
+        Urb->BulkOrInterruptTransfer.TransferBuffer = shown->ReportForUrb;
+        Urb->BulkOrInterruptTransfer.Padding = URB_TRANSFER_MIRRORED;
+        URB_MIRRORED(Urb)->HardwareBuffer = OpenDevice->ForeignInput;
+        URB_MIRRORED(Urb)->MirrorLength = shown->XidNode->bMaxInputReportSize;
+    }
+}
+
 static VOID
 XID_fOpenForeignPartner(
     PXID_OPEN_DEVICE OpenDevice
@@ -1173,16 +1205,7 @@ XID_fOpenForeignPartner(
                         RxdkPadName(xidNode->ForeignKind), node->InterfaceNumber, xidNode->InterfaceNumber, status));
         if(USBD_SUCCESS(status))
         {
-            USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
-                (PURB_BULK_OR_INTERRUPT_TRANSFER)&partner->Urb,
-                partner->InterruptInEndpointHandle,
-                XID_InputTransferBuffer(partner),
-                XID_InputTransferLength(node),
-                USB_TRANSFER_DIRECTION_IN,
-                (PURB_COMPLETE_PROC)XID_NewInterruptData,
-                (PVOID)partner,
-                TRUE
-                );
+            XID_fBuildInputUrb(partner, (PURB)&partner->Urb);
             node->Device->SubmitRequest(&partner->Urb);
             //  Both Joy-Cons started at once, the grip loses some of the first
             //  one's packets (it answers, but never streams): this one starts
@@ -1912,16 +1935,7 @@ XID_NewInterruptData(
                 USB_ENDPOINT_STATE_CLEAR_HALT
                 );
             xidNode->Device->SubmitRequest(Urb);
-            USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
-                (PURB_BULK_OR_INTERRUPT_TRANSFER)Urb,
-                OpenDevice->InterruptInEndpointHandle,
-                XID_InputTransferBuffer(OpenDevice),
-                XID_InputTransferLength(xidNode),
-                USB_TRANSFER_DIRECTION_IN,
-                (PURB_COMPLETE_PROC)XID_NewInterruptData,
-                (PVOID)OpenDevice,
-                TRUE
-                );
+            XID_fBuildInputUrb(OpenDevice, (PURB)Urb);
             xidNode->Device->SubmitRequest(Urb);
             return;
         }
@@ -2000,16 +2014,7 @@ XID_ClearInputStallComplete(
         else {
         #endif
 
-        USB_BUILD_BULK_OR_INTERRUPT_TRANSFER(
-                    (PURB_BULK_OR_INTERRUPT_TRANSFER)&OpenDevice->Urb,
-                    OpenDevice->InterruptInEndpointHandle,
-                    XID_InputTransferBuffer(OpenDevice),
-                    XID_InputTransferLength(xidNode),
-                    USB_TRANSFER_DIRECTION_IN,
-                    (PURB_COMPLETE_PROC)XID_NewInterruptData,
-                    (PVOID)OpenDevice,
-                    TRUE
-                    );
+        XID_fBuildInputUrb(OpenDevice, (PURB)&OpenDevice->Urb);
 	    xidNode->Device->SubmitRequest(Urb);
         #ifdef ALAMO_RAW_DATA_HACK
         }

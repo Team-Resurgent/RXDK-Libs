@@ -102,6 +102,7 @@ extern "C" {
 /* These are compiler builtins. A macro cannot be used as a function pointer,
    which the XDK declarations could. A static inline calls the builtin and
    still has an address. */
+#if !defined(_XBOXKRNL_H_) /* xboxkrnl.h declares these as extern FASTCALL kernel exports; defining them again here gives static-inline copies external linkage and duplicates symbols in every object */
 static inline LONG InterlockedCompareExchange(LONG volatile *Destination, LONG Exchange, LONG Comparand) {
     return _InterlockedCompareExchange(Destination, Exchange, Comparand);
 }
@@ -109,11 +110,12 @@ static inline LONG InterlockedDecrement(LONG volatile *Addend) { return _Interlo
 static inline LONG InterlockedExchange(LONG volatile *Target, LONG Value) { return _InterlockedExchange(Target, Value); }
 static inline LONG InterlockedExchangeAdd(LONG volatile *Addend, LONG Value) { return _InterlockedExchangeAdd(Addend, Value); }
 static inline LONG InterlockedIncrement(LONG volatile *Addend) { return _InterlockedIncrement(Addend); }
+#endif
 static inline void *InterlockedExchangePointer(void *volatile *Target, void *Value) {
-    return _InterlockedExchangePointer(Target, Value);
+    return (void *)InterlockedExchange((LONG volatile *)Target, (LONG)Value);
 }
 static inline void *InterlockedCompareExchangePointer(void *volatile *Destination, void *Exchange, void *Comparand) {
-    return _InterlockedCompareExchangePointer(Destination, Exchange, Comparand);
+    return (void *)InterlockedCompareExchange((LONG volatile *)Destination, (LONG)Exchange, (LONG)Comparand);
 }
 #endif // !defined(_NTOS_)
 

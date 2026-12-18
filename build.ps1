@@ -43,7 +43,6 @@ function Invoke-Clean {
     Write-Host ''
     Write-Host '==> clean: removing generated outputs (forces full recompile)' -ForegroundColor Cyan
     $targets = @(
-        '.zig-cache',
         'build-out\obj', 'build-out\lib', 'build-out\include',
         'build-out\samples', 'build-out\link', 'build-out\xbe', 'build-out\iso'
     )
@@ -94,7 +93,7 @@ function Invoke-DistBuild {
         # The UIX drop-in Live UI (its own uix.lib in 5849; calls into libxonline).
         'libuix.lib',
         # The COMDAT-fix lib (picolibc math + msvc_lldiv), now assembled by the engine's
-        # build-sdk (was build.ps1's Copy-DistCompatLib + `zig ar`), shipped like any other lib.
+        # build-sdk from build/sdk/sdk.json's "libcompat" object list, shipped like any other lib.
         'libcompat.lib'
     )
 

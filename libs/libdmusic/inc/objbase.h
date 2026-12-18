@@ -13,8 +13,8 @@
  * `#include <objbase.h>` for the base OLE/COM surface (IUnknown/IClassFactory/
  * IStream/IPersistStream + the HRESULT/GUID/STDMETHOD machinery). On Xbox that
  * surface is xobjbase.h, which site/bridge_dmusic.h already force-includes; this
- * shim shadows zig's MinGW objbase.h (which pulls rpc.h -> _mingw vadefs and
- * fails on this freestanding target) so the angle-bracket include resolves to
+ * shim supplies <objbase.h> (the build is -nostdinc, so there is no host copy,
+ * and the Win32 one's rpc.h chain does not apply here) so the include resolves to
  * the Xbox COM headers instead. COM_NO_WINDOWS_H is set by the callers.
  */
 #include <xobjbase.h>

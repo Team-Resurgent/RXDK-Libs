@@ -9,8 +9,8 @@
 #pragma once
 /*
  * RXDK stub for the vendored D3D8 sources (mp.hpp / mpcore.cpp #include <conio.h>).
- * Shadows zig's MinGW conio.h, which pulls _mingw.h/vadefs.h and fails to compile
- * under our flags. The Xbox has no console I/O; the only thing the D3D8 driver
+ * RXDK compiles -nostdinc with no host Windows/MinGW headers, so this supplies the
+ * <conio.h> they include. The Xbox has no console I/O; the only thing the D3D8 driver
  * actually uses from here is the MSVC x86 port-I/O intrinsics (_outp/_inp...),
  * which we provide as inline asm.
  */

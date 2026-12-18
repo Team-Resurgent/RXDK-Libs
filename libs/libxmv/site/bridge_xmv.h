@@ -19,7 +19,7 @@
  * Structured like libxgraphics' site/bridge_xgraphics.h (a title-side helper
  * that also leans on the public d3d8 surface):
  *  1. Reuse libxapi compile.h for the NT/title build env (NT_INCLUDED so windef
- *     skips zig's MinGW winnt.h; XBOX=1 -- the decoder selects <xtl.h> via XBOX).
+ *     skips its winnt.h include; XBOX=1 -- the decoder selects <xtl.h> via XBOX).
  *  2. Supply the Win32/COM macros our slimmed headers lack, then pull the umbrella
  *     the decoder leans on: <xtl.h> (CreateFile/ReadFile/VirtualAlloc + HANDLE/
  *     OVERLAPPED), <d3d8.h> (D3DSurface/D3DLOCKED_RECT/D3DFMT_YUY2 + the

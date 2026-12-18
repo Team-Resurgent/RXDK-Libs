@@ -24,7 +24,7 @@
 
 // Diagnostic toggle: define this to force MatrixProduct4x4 below to use its
 // portable-C fallback instead of the raw MSVC-style SSE __asm block, to test
-// whether Clang/Zig is miscompiling that inline asm. Remove once resolved.
+// whether Clang is miscompiling that inline asm. Remove once resolved.
 // Currently OFF -- samples/d3dmath-smoke's matrix_product4x4_known /
 // matrix_multiply_vs_product4x4 tests had actually only been exercising this
 // C fallback (this define was still 1 from the earlier diagnostic session),
@@ -211,7 +211,7 @@ void MatrixProduct4x4 (D3DMATRIX *res, CONST D3DMATRIX *a, CONST D3DMATRIX *b)
 // Diagnostic: force the portable-C fallback for this one function, bypassing
 // the raw MSVC-style SSE __asm block. This is the function that actually
 // feeds the GPU's MODEL_VIEW/COMPOSITE transform registers for every draw
-// call, so if the blank-cube bug is Clang/Zig mishandling these legacy
+// call, so if the blank-cube bug is Clang mishandling these legacy
 // __asm blocks (likely, since this build always defines _X86_ unconditionally
 // and Clang's MS-inline-asm support has known gaps), this isolates it cleanly.
 #if defined(_X86_) && !defined(RXDK_FORCE_C_MATRIXPRODUCT)

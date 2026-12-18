@@ -1066,7 +1066,7 @@ D3DXMATRIX* WINAPI D3DXMatrixMultiply
 // This function's asm is entered via a C-level `goto` into a label
 // (LRowByColumn / LColumnByRow) whose __asm block contains its own internal
 // backward jump (`jnz LLoopRow`/`jnz LLoopColumn`) implementing a 4-iteration
-// loop over the matrix rows/columns. Under this toolchain (Zig/Clang's
+// loop over the matrix rows/columns. Under this toolchain (Clang's
 // MS-inline-asm compatibility mode), that shape reliably miscompiles: the
 // loop body runs once instead of iterating all 16 elements, leaving the rest
 // of *pOut as whatever stack garbage was already there. Confirmed via

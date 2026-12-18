@@ -21,7 +21,7 @@
  *
  * Same shape as libxact's site/bridge_xact.h:
  *  1. Reuse libxapi compile.h for the NT/title build env (NT_INCLUDED so windef
- *     skips zig's MinGW winnt.h; XBOX=1 -- xtl.h is selected via XBOX). Pulls
+ *     skips its winnt.h include; XBOX=1 -- xtl.h is selected via XBOX). Pulls
  *     xboxkrnl (KTIMER/KDPC, KeGetCurrentIrql/PASSIVE_LEVEL, ExAllocatePool...).
  *  2. Supply the Win32/COM macros our slimmed headers lack, then pull the title
  *     umbrella DirectMusic leans on: <xtl.h> + <xobjbase.h> (Xbox COM machinery)

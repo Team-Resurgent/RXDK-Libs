@@ -6,7 +6,7 @@ The original Xbox CPU is a Pentium III "Coppermine": base x86 + CMOV + x87 (FPU)
 and NO SSE2. A compiler that emits SSE2/SSE3/.../AVX faults as STATUS_ILLEGAL_INSTRUCTION on real
 hardware -- and xemu often masks it, so it is a silent, ship-breaking regression. This scans the
 emitted COFF objects/libraries and flags every instruction whose LLVM/Capstone ISA group is above
-SSE1, so a build/toolchain change (e.g. swapping zig for LLVM clang) can be gated on it. Uses
+SSE1, so a build/toolchain change (e.g. a new clang version or new flags) can be gated on it. Uses
 Capstone's per-instruction ISA groups rather than a hand-written mnemonic list, so it cannot miss
 an opcode.
 
@@ -44,7 +44,7 @@ DISALLOWED = {
 # their extra prefix is simply ignored on older CPUs, so they execute as a legal base instruction.
 #   tzcnt = `rep bsf`, lzcnt = `rep bsr`  (execute as bsf/bsr; only the zero-input result differs)
 #   pause = `rep nop`                      (executes as nop)
-# clang emits these even at -march=pentium3 (zig does too), and they run fine on hardware -- so they
+# clang emits these even at -march=pentium3, and they run fine on hardware -- so they
 # are not part of the "would fault" gate. (Genuinely-illegal newer ops like popcnt/crc32/movnti and
 # the whole SSE2 xmm set have NO legal PIII encoding and stay flagged.)
 BACKWARD_COMPATIBLE = {"tzcnt", "lzcnt", "pause"}

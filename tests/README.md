@@ -18,9 +18,19 @@ the `RxdkTests/` folder in VS Code.
 ## Running it
 
 **Build the libs it links, and stage them into the SDK** the project resolves
-(`C:\ProgramData\RXDK\sdk\lib\{debug,release}`), so the test exercises *current*
-source. For a single lib: `zig build libc -Doptimize=Debug` then copy
-`build-out\lib\libc.lib` over the SDK's; for a full refresh, `build.ps1` +
+(`C:\ProgramData\RXDK\sdk\lib`, one flat folder: `libc.lib` is Release, `libcd.lib`
+Debug), so the test exercises *current* source. For a single lib, from the repo root:
+
+```powershell
+C:\ProgramData\RXDK\tools\Rxdk.Cli.exe build-sdk-lib --repo-root . --manifest build\sdk\libc.json --config Debug
+.\scripts\split-sections.ps1
+```
+
+(`build-sdk-lib` builds one manifest exactly as `build-sdk`, which `scripts\compile.ps1`
+runs, builds them all; a sibling RXDK-Tools checkout's `Rxdk.Cli.dll` takes the same
+arguments through `dotnet`. `split-sections.ps1` gives the objects the per-function
+sections the shipped libs have.) Then copy `build-out\lib\libc.lib` over the SDK's
+`libcd.lib` (`--config Release` for `libc.lib`). For a full refresh, `build.ps1` +
 `scripts\publish-sdk.ps1`.
 
 **In VS / VS Code:** build `RxdkTests`, then Deploy to your Xbox / Launch in

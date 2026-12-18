@@ -19,7 +19,7 @@
  * Two gaps between the original XDK build environment and ours, both mirroring
  * bridge_d3d8.h:
  *  1. The component pch*.h files pull <xtl.h>, whose windef.h wants the Win32
- *     base/NT types from winnt.h. We must skip zig's MinGW winnt.h (NT_INCLUDED)
+ *     base/NT types from winnt.h. We must skip windef's winnt.h (NT_INCLUDED)
  *     and supply those types from xboxkrnl. libxapi's compile.h is exactly that
  *     title-build environment, so we reuse it.
  *  2. The original xtl.h pulled in the whole DirectX surface, including the

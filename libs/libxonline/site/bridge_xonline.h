@@ -62,8 +62,8 @@
 #endif
 
 /* i386 machine identity + NT-header selection (mirror libxapi compile.h essentials
-   WITHOUT pulling the xboxkrnl umbrella). NT_INCLUDED makes windef skip zig's
-   MinGW winnt.h and defer to the NT headers below. */
+   WITHOUT pulling the xboxkrnl umbrella). NT_INCLUDED makes windef skip its
+   winnt.h include and defer to the NT headers below. */
 #ifndef _X86_
 #define _X86_ 1
 #endif

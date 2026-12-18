@@ -19,7 +19,7 @@
  * title-side d3dx8 one. Built default-__cdecl (APIs carry explicit WINAPI).
  *
  * dscommon.h does its own NT includes (its `#include <nt.h>` defines NT_INCLUDED,
- * so windef skips zig's MinGW winnt.h). This bridge only needs to: mark the
+ * so windef skips its winnt.h include). This bridge only needs to: mark the
  * kernel-runtime env so the Av/Mm/Ke calls bind to xboxkrnl's import lib, supply
  * the Win32/COM macros our slimmed headers lack, and add the MSVC-CRT shims.
  */

@@ -11,7 +11,7 @@
 
 /*
  * Xbox USB stack header — vendor sources include <usb.h>; usbd.h is the
- * private Xbox definition (not zig libc's Win32 usb.h).
+ * private Xbox definition (not the Win32 DDK usb.h).
  */
 
 #ifdef __cplusplus

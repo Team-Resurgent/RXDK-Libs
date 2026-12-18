@@ -10,7 +10,7 @@
  * malloc family on the Xbox process heap.
  *
  * Replaces picolibc's sbrk chunk allocator (libc/stdlib/malloc.c and friends,
- * excluded in libs/libc/build.zig). The reason is alignment, not speed.
+ * deleted from our picolibc fork). The reason is alignment, not speed.
  *
  * XDK math and graphics code loads matrices and vectors with SSE `movaps`,
  * which requires a 16-byte-aligned operand and raises #GP otherwise -- on this

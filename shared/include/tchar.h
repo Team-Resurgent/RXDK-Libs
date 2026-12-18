@@ -9,8 +9,8 @@
 /*
  * RXDK minimal <tchar.h> shim (ANSI / non-UNICODE).
  *
- * Shadows zig's MinGW tchar.h (which pulls _mingw.h -> vadefs.h and fails under
- * our freestanding flags). The Xbox builds are ANSI, so the generic-text TCHAR
+ * RXDK compiles -nostdinc with no host Windows/MinGW headers, so this supplies
+ * the <tchar.h> ported code includes. The Xbox builds are ANSI, so the generic-text TCHAR
  * maps to char and the _t* routines map to the plain C string/printf functions.
  */
 #ifndef RXDK_TCHAR_H

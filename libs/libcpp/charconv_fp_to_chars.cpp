@@ -14,7 +14,7 @@
  * this libc++ snapshot does not vendor. std::format / std::print only need the
  * FP to_chars (output) path, so only those overloads are instantiated here. They
  * are backed by the Ryu sources (vendor/llvm-project/libcxx/src/ryu/*.cpp,
- * compiled by libs/libcpp/build.zig). Definitions mirror charconv.cpp.
+ * listed in build/sdk/libcpp.json). Definitions mirror charconv.cpp.
  */
 
 #include <charconv>

@@ -24,7 +24,7 @@
  *
  * Rather than patch the vendored picolibc engine, the entry points that titles
  * actually reach translate the format first. sprintf and swprintf live here
- * because picolibc's versions are excluded from the build in libs/libc/build.zig;
+ * because picolibc's versions are left out of build/sdk/libc.json's source list;
  * the MSVC-spelled _vsnprintf and _snwprintf translate in msvc_crt.c.
  *
  * MSVC's %I64/%I32 size prefixes are respelled here too: picolibc knows only the
@@ -267,7 +267,7 @@ int __cdecl swprintf(wchar_t *s, size_t n, const wchar_t *fmt, ...)
 
 /*
  * The bounded narrow printf family. picolibc's snprintf/vsnprintf are excluded
- * from the build (libs/libc/build.zig) in favour of these so that a bare
+ * from the build (not listed in build/sdk/libc.json) in favour of these so that a bare
  * snprintf(buf, n, "%S", L"...") -- which is exactly what SDL's SDL_vsnprintf
  * reaches when HAVE_VSNPRINTF is set, and what any ported MSVC code expects --
  * gets the same %S/%C/%I64 translation that sprintf already applies. The engine

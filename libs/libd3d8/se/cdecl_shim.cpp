@@ -8,7 +8,7 @@
 
 //------------------------------------------------------------------------------
 // cdecl_shim.cpp -- compiled with -fdefault-calling-conv=cdecl (overriding the
-// libd3d8-wide -fdefault-calling-conv=stdcall; see build.zig).
+// libd3d8-wide -fdefault-calling-conv=stdcall; see build/sdk/libd3d8.json).
 //
 // libd3d8 is built /Gz (stdcall default) like the Xbox D3D8.  Under a stdcall
 // default Clang IGNORES an explicit __cdecl on a function-pointer TYPE at an

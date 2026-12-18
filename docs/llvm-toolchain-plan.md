@@ -1,7 +1,14 @@
 # RXDK-Libs on the Team-Resurgent LLVM toolchain (in place of zig)
 
-Status: **scoping / experiment** on branch `llvm-toolchain`. Goal: **stop using zig entirely** and
-drive everything with the Team-Resurgent LLVM toolchain, so we own the exact LLVM version + patches.
+Status: **done; Zig is retired.** The migration finished on 2026-09-20: RXDK-Libs deleted its zig
+build system (`df2bdb4`; the SDK is now built by the RXDK-Tools engine's `build-sdk` from the
+`build/sdk/*.json` manifests) and the engine dropped zig entirely (RXDK-Tools `8c6795c`, "engine:
+remove zig entirely (LLVM-only)"). This document is kept unchanged below as the historical record of
+the plan (originally scoping / experiment on branch `llvm-toolchain`); its "today", "current" and
+"default" refer to the zig era, and the `build.zig` / `build/*.zig` files it names no longer exist.
+
+Goal (achieved): **stop using zig entirely** and drive everything with the Team-Resurgent LLVM
+toolchain, so we own the exact LLVM version + patches.
 
 Like zig, this is **per host OS/CPU, cross-compiling to the Xbox target**: the developer/CI runs the
 native host toolchain (`xboxog-<os>-<arch>.zip` — one of win-x64, win-arm64, linux-x64, linux-arm64,

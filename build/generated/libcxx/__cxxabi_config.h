@@ -16,7 +16,7 @@
 //
 // Forcing the qualifier here keeps the fix in the owned tree -- no patch to the
 // vendored llvm-project submodule, so it survives a fresh clone / submodule
-// update. Gated on _LIBCXXABI_FORCE_THISCALL_DTOR (set in libs/libcpp/build.zig),
+// update. Gated on _LIBCXXABI_FORCE_THISCALL_DTOR (set in build/sdk/libcpp.json),
 // which the libc++ headers (shared/libcxx/.../exception_ptr.h) also honor so the
 // two declarations of __cxa_init_primary_exception agree.
 //===----------------------------------------------------------------------===//

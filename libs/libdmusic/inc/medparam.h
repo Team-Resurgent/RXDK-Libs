@@ -35,7 +35,7 @@
 #endif
 
 /* RXDK: the standard <medparam.h> is a MIDL stub that pulls the whole rpc/rpcndr/
-   windows/ole2/oaidl/ocidl/strmif chain (which drags in zig's MinGW rpc headers
+   windows/ole2/oaidl/ocidl/strmif chain (which needs Win32 rpc headers RXDK lacks
    and DirectShow). Xbox DirectMusic only needs the IMediaParams* interface + the
    MP_* value types below, all built on the base COM surface -- so resolve those
    from our objbase/oleauto shims instead and drop the MIDL import chain. */

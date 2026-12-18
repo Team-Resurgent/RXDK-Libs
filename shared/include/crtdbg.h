@@ -9,8 +9,8 @@
 /*
  * RXDK minimal <crtdbg.h> shim.
  *
- * Shadows zig's MinGW crtdbg.h (which pulls _mingw.h -> vadefs.h and fails under
- * our freestanding flags). The MSVC CRT debug header is only used by the leak
+ * RXDK compiles -nostdinc with no host MSVC/MinGW CRT headers, so this supplies
+ * the <crtdbg.h> ported code includes. The MSVC CRT debug header is only used by the leak
  * sources for debug assertions/heap tracking, all of which are no-ops in our
  * retail (NDEBUG) build (e.g. xgraphics/dxtc/s3_intrf.cpp includes it
  * unconditionally but only uses _ASSERTE under #if _DEBUG). Provide the common

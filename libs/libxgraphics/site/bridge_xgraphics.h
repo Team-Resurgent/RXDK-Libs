@@ -17,7 +17,7 @@
  *
  * Same shape as libd3dx8's site/bridge_d3dx8.h:
  *  1. Reuse libxapi compile.h for the NT/title build env (defines NT_INCLUDED so
- *     windef skips zig's MinGW winnt.h, and XBOX=1 -- the components select their
+ *     windef skips its winnt.h include, and XBOX=1 -- the components select their
  *     <xtl.h> include via `#ifdef XBOX`; the #else path is win32-only).
  *  2. Supply the Win32/COM macros + handle/fixed-width types our slimmed headers
  *     lack, then pull <d3d8.h> (D3DFORMAT etc. that <xgraphics.h> uses but does

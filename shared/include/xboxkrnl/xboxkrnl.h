@@ -21,7 +21,7 @@
 /*
  * MSVC IntelliSense compatibility.
  *
- * The RXDK headers are compiled by clang/Zig and use GNU/clang extensions
+ * The RXDK headers are compiled by clang and use GNU/clang extensions
  * (__attribute__, __restrict__, __asm__, __typeof__, ...). Visual Studio's
  * IntelliSense parses with the MSVC front-end, which does not understand those
  * tokens, so it would report spurious errors on every title even though the real

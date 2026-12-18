@@ -4,9 +4,9 @@
   link needs, from the vendored compiler-rt source.
 
 .DESCRIPTION
-  When a title is linked with the RXDK LLVM toolchain (clang + lld) instead of `zig cc`, the
-  link is `-nostdlib` and clang provides NO compiler-rt -- unlike `zig cc`, whose driver
-  auto-links its bundled compiler-rt. The SDK libraries reference a handful of 64-bit integer
+  Titles are linked with the RXDK LLVM toolchain (clang + lld) and the link is `-nostdlib`,
+  so clang provides NO compiler-rt (the retired `zig cc` driver auto-linked a bundled copy;
+  a plain clang link does not). The SDK libraries reference a handful of 64-bit integer
   builtins (__divdi3/__udivdi3/__moddi3/__umoddi3, pulled in by libcompat's MSVC __alldiv shim
   and picolibc's __ultoa_invert), plus the usual 64-bit shift/mul/compare and int<->float
   conversion helpers, so those symbols are undefined without this archive.
@@ -78,9 +78,10 @@ $files = @(
 )
 
 # i386 stack-probe asm: _alloca (decorated __alloca -- what clang lowers alloca() to on
-# i386 mingw), __chkstk (chkstk2.S) and __chkstk_ms (chkstk.S). zig's mingw runtime supplied
-# these; a bare clang link does not. These define NEW symbols (no overlap with the generic .c
-# divide/shift builtins above), so keep both alongside the .c set.
+# i386 mingw), __chkstk (chkstk2.S) and __chkstk_ms (chkstk.S). A bare clang link has no
+# mingw runtime to supply these (the retired Zig toolchain's did). These define NEW symbols
+# (no overlap with the generic .c divide/shift builtins above), so keep both alongside the
+# .c set.
 $asmFiles = @('i386/chkstk', 'i386/chkstk2')
 
 $tmp = Join-Path $env:TEMP ('rxdk-rt-builtins-{0}' -f ([guid]::NewGuid().ToString('N')))

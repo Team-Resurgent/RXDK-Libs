@@ -21,7 +21,7 @@
  * Same shape as libxmv's site/bridge_xmv.h (a title-side helper that also leans
  * on the public DirectSound surface):
  *  1. Reuse libxapi compile.h for the NT/title build env (NT_INCLUDED so windef
- *     skips zig's MinGW winnt.h; XBOX=1 -- xtl.h is selected via XBOX). This also
+ *     skips its winnt.h include; XBOX=1 -- xtl.h is selected via XBOX). This also
  *     pulls xboxkrnl (KTIMER/KDPC/KFLOATING_SAVE, KeGetCurrentIrql/PASSIVE_LEVEL,
  *     ExAllocatePoolWithTag) that the sequencer + memory manager need.
  *  2. Supply the Win32/COM macros our slimmed headers lack, then pull the title

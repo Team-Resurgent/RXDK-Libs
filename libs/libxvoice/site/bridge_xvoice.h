@@ -16,12 +16,12 @@
  * tables. It implements the public C surface: engine/talker bookkeeping is real;
  * anything that needs the voice communicator USB audio driver or the SC03/WMAVoice
  * codecs (which RXDK does not provide) reports the same failure the retail lib
- * produces when no communicator is inserted. See libs/libxvoice/sources.zig.
+ * produces when no communicator is inserted. See src/xhv.cpp and src/xvoice.cpp.
  *
  * Same shape as libxact's site/bridge_xact.h (a title-side lib built on the
  * public header surface):
  *  1. Reuse libxapi compile.h for the NT/title build env (NT_INCLUDED so windef
- *     skips zig's MinGW winnt.h; XBOX=1 -- xtl.h is selected via XBOX).
+ *     skips its winnt.h include; XBOX=1 -- xtl.h is selected via XBOX).
  *  2. Supply the Win32/COM macros our slimmed headers lack, then pull the title
  *     umbrella: <xtl.h>, <xobjbase.h> (DECLARE_INTERFACE/THIS_/PURE for the
  *     ITitleXHV + XMO vtables), <d3dx8math.h> + the PUBLIC <dsound.h>

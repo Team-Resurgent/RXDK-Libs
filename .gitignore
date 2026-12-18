@@ -1,5 +1,4 @@
 # Build output
-.zig-cache/
 build-out/
 
 # Staged redistributable bundle (build-iso.ps1 -Dist)

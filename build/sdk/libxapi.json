@@ -335,6 +335,7 @@
         "-fdata-sections",
         "-ffunction-sections",
         "-fno-exceptions",
+        "-fcheck-new",
         "-frtti",
         "-nostdinc",
         "-nostdinc++",

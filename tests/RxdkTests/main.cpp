@@ -16,6 +16,7 @@
 
 #include <exception>
 #include <stdexcept>
+#include <string>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -149,6 +150,17 @@ static void section_exceptions()
         rethrew = (v == 42);
     }
     check(rethrew, "rethrow preserves the exception");
+
+    /* Thrown inside libcpp.lib (std::stoi's out-of-line body), so the unwinder walks
+     * library frames, each described by its own .eh_frame section. */
+    bool lib_caught = false;
+    try {
+        (void)std::stoi(std::string("not a number"));
+    } catch (const std::invalid_argument &) {
+        lib_caught = true;
+    } catch (...) {
+    }
+    check(lib_caught, "caught std::invalid_argument thrown inside libc++ (std::stoi)");
 }
 
 /* ---- relative path resolution --------------------------------------------- */

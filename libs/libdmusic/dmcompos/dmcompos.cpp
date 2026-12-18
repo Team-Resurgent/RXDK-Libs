@@ -105,7 +105,7 @@ DMChordData::DMChordData(DMUS_CHORD_PARAM& DMC)
                 rSubChord->m_dwParts = DMC.SubChordList[n].dwLevels;
                 rSubChord->m_bRoot = DMC.SubChordList[n].bChordRoot;    
                 rSubChord->m_bScaleRoot = DMC.SubChordList[n].bScaleRoot;
-                m_pSubChords = m_pSubChords->Cat(pSub);
+                m_pSubChords = m_pSubChords ? m_pSubChords->Cat(pSub) : pSub;
             }
             else
             {
@@ -469,7 +469,7 @@ HRESULT LoadChordChunk(LPSTREAM pStream, PlayChord& rChord)
                 rSubChord->m_dwParts = iSubChord.dwLevels;
                 rSubChord->m_bRoot = iSubChord.bChordRoot;  
                 rSubChord->m_bScaleRoot = iSubChord.bScaleRoot;
-                rChord.m_pChord->m_pSubChords = rChord.m_pChord->m_pSubChords->Cat(pSub);
+                rChord.m_pChord->m_pSubChords = rChord.m_pChord->m_pSubChords ? rChord.m_pChord->m_pSubChords->Cat(pSub) : pSub;
             }
             else
             {

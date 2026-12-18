@@ -11,6 +11,7 @@
         "-fdata-sections",
         "-ffunction-sections",
         "-fno-exceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc",
         "-nostdinc++",

@@ -70,14 +70,15 @@ public:
 		if (m_pHead) TListItem<T>::Delete(m_pHead);
 		m_pHead=NULL;
 	}
-    LONG GetCount() const {return m_pHead->GetCount();}; 
-    TListItem<T> *GetItem(LONG index) { return m_pHead->GetItem(index);}; 
+    // An empty list has a NULL head: never call an item method through it.
+    LONG GetCount() const {return m_pHead ? m_pHead->GetCount() : 0;}; 
+    TListItem<T> *GetItem(LONG index) { return m_pHead ? m_pHead->GetItem(index) : NULL;}; 
     void InsertBefore(TListItem<T> *pItem,TListItem<T> *pInsert);
-    void Cat(TListItem<T> *pItem) {m_pHead=m_pHead->Cat(pItem);};
+    void Cat(TListItem<T> *pItem) {m_pHead = m_pHead ? m_pHead->Cat(pItem) : pItem;};
     void Cat(TList<T> *pList)
         {
 //            assert(pList!=NULL);
-            m_pHead=m_pHead->Cat(pList->GetHead());
+            m_pHead = m_pHead ? m_pHead->Cat(pList->GetHead()) : pList->GetHead();
         };
     void AddHead(TListItem<T> *pItem)
         {
@@ -86,8 +87,8 @@ public:
             m_pHead=pItem;
         }
     void AddTail(TListItem<T> *pItem);// {m_pHead=m_pHead->AddTail(pItem);};
-    void Remove(TListItem<T> *pItem) {m_pHead=m_pHead->Remove(pItem);};
-    TListItem<T> *GetPrev(TListItem<T> *pItem) const {return m_pHead->GetPrev(pItem);};
+    void Remove(TListItem<T> *pItem) {if (m_pHead) m_pHead=m_pHead->Remove(pItem);};
+    TListItem<T> *GetPrev(TListItem<T> *pItem) const {return m_pHead ? m_pHead->GetPrev(pItem) : NULL;};
     TListItem<T> *GetTail() const {return GetPrev(NULL);};
     BOOL IsEmpty(void) const {return (m_pHead==NULL);};
     TListItem<T> *RemoveHead(void)

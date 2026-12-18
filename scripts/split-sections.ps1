@@ -8,7 +8,9 @@
 # got whole objects for one call. MSVC's /Gy made per-function COMDATs under the
 # code_seg name; CoffSectionSplit.cs does the same to the objects, so a title's
 # --gc-sections (/OPT:REF) drops unused library functions and tables one by one.
-# See CoffSectionSplit.cs for what is split and why it is safe.
+# It also gives every FDE of .eh_frame its own section tied to its function, so
+# unwind tables (and, without exceptions, the C++ exception runtime) are dropped
+# with the functions. See CoffSectionSplit.cs for what is split and why it is safe.
 #
 # Runs after the engine's build-sdk (scripts\compile.ps1) on build-out\obj, then
 # rebuilds build-out\lib\<lib>.lib from build-out\lib\<lib>.rsp the way the
@@ -42,18 +44,20 @@ $rsps = @(Get-ChildItem -LiteralPath $libDir -Filter '*.rsp' -File | Sort-Object
 if ($rsps.Count -eq 0) { throw "no lib response files in $libDir (run the SDK build first)" }
 
 $seen = @{}
-$objs = 0; $split = 0; $sections = 0
+$objs = 0; $split = 0; $sections = 0; $fdes = 0
 foreach ($rsp in $rsps) {
     foreach ($line in [IO.File]::ReadAllLines($rsp.FullName)) {
         $obj = $line.Trim().Trim('"')
         if (-not $obj -or $seen.ContainsKey($obj)) { continue }
         $seen[$obj] = $true
         $objs++
-        $n = [RxdkCoffSplit]::SplitFile($obj)
+        $f = 0
+        $n = [RxdkCoffSplit]::SplitFile($obj, [ref]$f)
         if ($n -gt 0) { $split++; $sections += $n }
+        $fdes += $f
     }
 }
-Write-Host ('==> split-sections: {0} sections in {1} of {2} objects' -f $sections, $split, $objs) -ForegroundColor Cyan
+Write-Host ('==> split-sections: {0} sections in {1} of {2} objects, {3} FDEs' -f $sections, $split, $objs, $fdes) -ForegroundColor Cyan
 
 $llvmLib = Resolve-LlvmLib
 $oldEpoch = $env:SOURCE_DATE_EPOCH

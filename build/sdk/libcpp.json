@@ -90,7 +90,6 @@
         "vendor/llvm-project/libcxx/src/valarray.cpp",
         "vendor/llvm-project/libcxx/src/variant.cpp",
         "vendor/llvm-project/libcxx/src/vector.cpp",
-        "vendor/llvm-project/libcxx/src/verbose_abort.cpp",
         "vendor/llvm-project/libcxx/src/filesystem/directory_entry.cpp",
         "vendor/llvm-project/libcxx/src/filesystem/directory_iterator.cpp",
         "vendor/llvm-project/libcxx/src/filesystem/filesystem_clock.cpp",
@@ -124,6 +123,56 @@
       ]
     },
     {
+      "cpp": false,
+      "outSubdir": "libcxx",
+      "flags": [
+        "-std=c++23",
+        "-ffreestanding",
+        "-fno-stack-protector",
+        "-fdata-sections",
+        "-ffunction-sections",
+        "-fno-exceptions",
+        "-frtti",
+        "-nostdinc++",
+        "-fno-sanitize=undefined",
+        "-fno-builtin",
+        "-U_DEBUG",
+        "-femulated-tls",
+        "-g0",
+        "-fsized-deallocation",
+        "-Wno-everything",
+        "-U_WIN32",
+        "-U__MINGW32__",
+        "-D_LIBCXXABI_FORCE_THISCALL_DTOR",
+        "-include",
+        "picolibc_prereq.h",
+        "-include",
+        "__config_site",
+        "-D_LIBCPP_BUILDING_LIBRARY",
+        "-DLIBCXX_BUILDING_LIBCXXABI",
+        "-DLIBCXXABI_BUILDING_LIBCXXABI",
+        "-DLIBCXXABI_NON_DEMANGLING_TERMINATE",
+        "-D_LIBCXXABI_HAS_NO_THREADS",
+        "-D_LIBCPP_LIBC_NEWLIB",
+        "-D_LIBCPP_HAS_CLOCK_GETTIME",
+        "-D_LIBCPP_USING_GETENTROPY"
+      ],
+      "includeDirs": [
+        "build/generated/libcxx",
+        "vendor/llvm-project/libcxx/include",
+        "vendor/llvm-project/libcxx/src/include",
+        "vendor/llvm-project/libcxxabi/include",
+        "vendor/llvm-project/libcxx/src",
+        "build/generated",
+        "shared/include",
+        "vendor/picolibc/libc/include",
+        "vendor/picolibc/libc/machine/x86"
+      ],
+      "sources": [
+        "vendor/llvm-project/libcxx/src/verbose_abort.cpp"
+      ]
+    },
+    {
       "cpp": true,
       "outSubdir": "libunwind",
       "flags": [
@@ -141,6 +190,7 @@
         "-femulated-tls",
         "-g0",
         "-D_LIBUNWIND_IS_BAREMETAL",
+        "-D_LIBUNWIND_HIDE_SYMBOLS",
         "-D_LIBUNWIND_HAS_NO_THREADS",
         "-funwind-tables",
         "-Wno-everything",
@@ -175,6 +225,7 @@
         "-fno-builtin",
         "-U_DEBUG",
         "-D_LIBUNWIND_IS_BAREMETAL",
+        "-D_LIBUNWIND_HIDE_SYMBOLS",
         "-D_LIBUNWIND_HAS_NO_THREADS",
         "-funwind-tables",
         "-Wno-everything",
@@ -197,7 +248,9 @@
     {
       "cpp": false,
       "outSubdir": "libunwind",
-      "flags": [],
+      "flags": [
+        "-D_LIBUNWIND_HIDE_SYMBOLS"
+      ],
       "includeDirs": [
         "build/generated/libunwind_stubs",
         "vendor/llvm-project/libunwind/include",
@@ -209,6 +262,15 @@
       "sources": [
         "vendor/llvm-project/libunwind/src/UnwindRegistersSave.S",
         "vendor/llvm-project/libunwind/src/UnwindRegistersRestore.S"
+      ]
+    },
+    {
+      "cpp": false,
+      "outSubdir": "libcxx",
+      "flags": [],
+      "includeDirs": [],
+      "sources": [
+        "libs/libcpp/gxx_personality.S"
       ]
     }
   ]

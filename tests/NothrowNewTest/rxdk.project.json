@@ -1,0 +1,58 @@
+{
+  "name": "NothrowNewTest",
+  "defaultConfiguration": "Debug",
+  "configurations": {
+    "Debug": {
+      "configuration": "debug",
+      "exceptions": false,
+      "sources": [
+        "main.cpp"
+      ],
+      "createIso": true,
+      "libraries": [
+        "libxbdmd.lib",
+        "libxapid.lib",
+        "libkerneld.lib",
+        "libcd.lib",
+        "libcppd.lib",
+        "libcompatd.lib"
+      ],
+      "imageBuild": {
+        "stackSize": 65536,
+        "debug": true,
+        "noLogo": true,
+        "noLibWarn": true,
+        "dontMountUtilityDrive": true,
+        "testId": "0xffff2002",
+        "testName": "NothrowNewTest",
+        "testVersion": "4096"
+      },
+      "outputDir": "out\\Debug"
+    },
+    "Release": {
+      "configuration": "release",
+      "exceptions": false,
+      "sources": [
+        "main.cpp"
+      ],
+      "libraries": [
+        "libxapi.lib",
+        "libkernel.lib",
+        "libc.lib",
+        "libcpp.lib",
+        "libcompat.lib"
+      ],
+      "imageBuild": {
+        "stackSize": 65536,
+        "debug": true,
+        "noLogo": true,
+        "noLibWarn": true,
+        "dontMountUtilityDrive": true,
+        "testId": "0xffff2002",
+        "testName": "NothrowNewTest",
+        "testVersion": "4096"
+      },
+      "outputDir": "out\\Release"
+    }
+  }
+}

@@ -103,6 +103,7 @@ rxdk build-sdk-lib --repo-root . --manifest build\sdk\libxapi.json --config Rele
 |--------|----------|
 | `build-out/lib/libc.lib` | picolibc + minimal libm + `libs/libc/xbox/*` runtime |
 | `build-out/lib/libcpp.lib` | LLVM libc++ + libcxxabi (freestanding profile) |
+| `build-out/lib/libcppnothrow.lib` | XDK-style global `operator new`/`delete` that return NULL on failure; the RXDK toolset links it ahead of `libcpp` for titles built without C++ exceptions |
 | `build-out/lib/libkernel.lib` | Xbox kernel import library (from `libs/libkernel/xboxkrnl.def`) |
 | `build-out/lib/libxbdm.lib` | Xbox debug monitor import library |
 | `build-out/lib/libxapi.lib` | xAPI (k32 + dll + rtl + uuid + USB) |

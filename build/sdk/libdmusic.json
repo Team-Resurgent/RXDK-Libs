@@ -8,6 +8,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -91,6 +92,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -155,6 +157,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -233,6 +236,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -311,6 +315,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -395,6 +400,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -478,6 +484,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -648,6 +655,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",
@@ -723,6 +731,7 @@
       "flags": [
         "-std=c++17",
         "-fexceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",

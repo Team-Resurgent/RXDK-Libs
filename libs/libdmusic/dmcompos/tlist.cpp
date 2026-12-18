@@ -50,8 +50,6 @@ TListItem<T>* TListItem<T>::Cat(TListItem<T> *pItem)
 {
     TListItem<T> *li;
 
-    if(this==NULL)
-        return pItem;
     for(li=this ; li->m_pNext!=NULL ; li=li->m_pNext);
     li->m_pNext=pItem;
     return this;
@@ -181,7 +179,7 @@ template <class T>
 void TList<T>::AddTail(TListItem<T> *pItem) 
 
 {
-	m_pHead = m_pHead->AddTail(pItem);
+	m_pHead = m_pHead ? m_pHead->AddTail(pItem) : pItem;
 }
 
 template <class T>

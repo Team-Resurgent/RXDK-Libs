@@ -39,14 +39,15 @@ public:
     CListItem *GetHead() const { return m_pHead;};
 
     void RemoveAll() { m_pHead=NULL;};
-    LONG GetCount() const {return m_pHead->GetCount();}; 
-    CListItem *GetItem(LONG index) { return m_pHead->GetItem(index);}; 
+    // An empty list has a NULL head: never call an item method through it.
+    LONG GetCount() const {return m_pHead ? m_pHead->GetCount() : 0;}; 
+    CListItem *GetItem(LONG index) { return m_pHead ? m_pHead->GetItem(index) : NULL;}; 
     void InsertBefore(CListItem *pItem,CListItem *pInsert);
-    void Cat(CListItem *pItem) {m_pHead=m_pHead->Cat(pItem);};
+    void Cat(CListItem *pItem) {m_pHead = m_pHead ? m_pHead->Cat(pItem) : pItem;};
     void Cat(CList *pList)
         {
 //            assert(pList!=NULL);
-            m_pHead=m_pHead->Cat(pList->GetHead());
+            m_pHead = m_pHead ? m_pHead->Cat(pList->GetHead()) : pList->GetHead();
         };
     void AddHead(CListItem *pItem)
         {
@@ -65,11 +66,11 @@ public:
     		m_pHead=m_pHead->AddTail(pItem);
     	}
     };
-    void Remove(CListItem *pItem) {m_pHead=m_pHead->Remove(pItem);};
-    CListItem *GetPrev(CListItem *pItem) const {return m_pHead->GetPrev(pItem);};
+    void Remove(CListItem *pItem) {if (m_pHead) m_pHead=m_pHead->Remove(pItem);};
+    CListItem *GetPrev(CListItem *pItem) const {return m_pHead ? m_pHead->GetPrev(pItem) : NULL;};
     CListItem *GetTail() const {return GetPrev(NULL);};
     BOOL IsEmpty(void) const {return (m_pHead==NULL);};
-    BOOL IsMember(CListItem *pItem) {return (m_pHead->IsMember(pItem));};
+    BOOL IsMember(CListItem *pItem) {return m_pHead ? m_pHead->IsMember(pItem) : FALSE;};
     CListItem *RemoveHead(void)
         {
             CListItem *li;

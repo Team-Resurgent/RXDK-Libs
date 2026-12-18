@@ -8,6 +8,7 @@
       "flags": [
         "-std=c++17",
         "-fno-exceptions",
+        "-fcheck-new",
         "-fno-rtti",
         "-nostdinc++",
         "-ffreestanding",

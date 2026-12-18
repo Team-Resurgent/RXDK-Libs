@@ -59,12 +59,19 @@ BOOL _WSAAPI_ XNetLoadConfigSector(HANDLE hVolume, UINT iSector, BYTE * pbData, 
     IO_STATUS_BLOCK     statusBlock;
     NTSTATUS            status;
 
-    Assert(hVolume != INVALID_HANDLE_VALUE);
+    UINT                uiChecksum;
+
     Assert(cbData == sizeof(pxbcs->Data));
+
+    if (hVolume == INVALID_HANDLE_VALUE)
+    {
+        TraceSz1(Warning, "XNetLoadConfigSector (%d): hVolume is invalid.  Sector not read.", iSector);
+        return(FALSE);
+    }
 
     if (iSector >= XBOX_NUM_CONFIG_SECTORS)
     {
-        TraceSz2(Warning, "XNetSaveConfigSector (%d): iSector must be between 0 and %d",
+        TraceSz2(Warning, "XNetLoadConfigSector (%d): iSector must be between 0 and %d",
                  iSector, XBOX_NUM_CONFIG_SECTORS);
         return(FALSE);
     }
@@ -79,11 +86,25 @@ BOOL _WSAAPI_ XNetLoadConfigSector(HANDLE hVolume, UINT iSector, BYTE * pbData, 
         return(FALSE);
     }
 
+    // Verify the checksum of the configuration sector
+
+    uiChecksum = pxbcs->Checksum;
+    pxbcs->Checksum = 0;
+    pxbcs->Checksum = ~XConfigChecksum(pxbcs, sizeof(*pxbcs));
+
     if (    pxbcs->SectorBeginSignature != XBOX_CONFIG_SECTOR_BEGIN_SIGNATURE
         ||  pxbcs->SectorEndSignature != XBOX_CONFIG_SECTOR_END_SIGNATURE
-        ||  pxbcs->Version < XBOX_CONFIG_VERSION
-        ||  pxbcs->SectorCount < XBOX_CONFIG_SECTOR_COUNT)
+        ||  pxbcs->Version == 0
+        ||  pxbcs->SectorCount == 0
+        ||  pxbcs->Checksum != uiChecksum)
     {
+        TraceSz6(Warning, "XNetLoadConfigSector (%d): Sector contents is invalid (%d,%d,%d,%d,%d)",
+                 iSector,
+                 pxbcs->SectorBeginSignature != XBOX_CONFIG_SECTOR_BEGIN_SIGNATURE,
+                 pxbcs->SectorEndSignature != XBOX_CONFIG_SECTOR_END_SIGNATURE,
+                 pxbcs->Version == 0,
+                 pxbcs->SectorCount == 0,
+                 pxbcs->Checksum != uiChecksum);
         return(FALSE);
     }
 
@@ -99,8 +120,13 @@ BOOL _WSAAPI_ XNetSaveConfigSector(HANDLE hVolume, UINT iSector, const BYTE * pb
     IO_STATUS_BLOCK     statusBlock;
     NTSTATUS            status;
 
-    Assert(hVolume != INVALID_HANDLE_VALUE);
     Assert(cbData == sizeof(pxbcs->Data));
+
+    if (hVolume == INVALID_HANDLE_VALUE)
+    {
+        TraceSz1(Warning, "XNetSaveConfigSector (%d): hVolume is invalid.  Sector not written.", iSector);
+        return(FALSE);
+    }
 
     if (iSector >= XBOX_NUM_CONFIG_SECTORS)
     {

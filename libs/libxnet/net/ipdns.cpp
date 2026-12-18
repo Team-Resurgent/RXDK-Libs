@@ -46,7 +46,7 @@ struct CDnsName
     BOOL            IsEqual(CDnsName * pdnsname);
     UINT            GetSize();
 
-#if DBG
+#if DBG || defined(XNET_FEATURE_TRACE)
     char *          Str();
 #endif
 
@@ -338,7 +338,7 @@ BOOL CDnsName::IsEqual(CDnsName * pdnsname)
     return(TRUE);
 }
 
-#if DBG
+#if DBG || defined(XNET_FEATURE_TRACE)
 
 char * CDnsName::Str()
 {
@@ -847,7 +847,7 @@ BYTE * CXnIp::IpDnsDumpSection(BYTE * pbBeg, BYTE * pbEnd, BYTE * pb, UINT cSec,
         if (pb == NULL)
             goto err;
 
-        if (strcmp(pszSec, "Qd") == 0)
+        if (XnLibcStrcmp(pszSec, "Qd") == 0)
         {
             if (pbEnd - pb < sizeof(WORD) + sizeof(WORD))
                 goto err;

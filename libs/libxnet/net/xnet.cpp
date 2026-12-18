@@ -118,7 +118,7 @@ INT _WSAAPI_ XnInit(void ** ppXn, char * pszXbox, const XNetStartupParams * pxns
         if (err == 0 && (pxnsp == NULL || (pxnsp->cfgFlags & XNET_STARTUP_MANUAL_CONFIG) == 0))
         {
         #if defined(XNET_FEATURE_XBDM_SERVER) && defined(DEVKIT)
-            xncp.ina.s_addr = (ULONG)DmTell(DMTELL_GETDBGIP, NULL);
+            xncp.inaLegacy.s_addr = (ULONG)DmTell(DMTELL_GETDBGIP, NULL);
         #endif
 
             err = pXn->XNetConfig(&xncp, XNET_CONFIG_NORMAL);
@@ -443,7 +443,11 @@ INT CXn::XNetConfig(const XNetConfigParams * pxncp, DWORD dwFlags)
 INT CXn::XNetGetConfigStatus(XNetConfigStatus * pxncs)
 {
     XNetEnter(XNetGetConfigStatus, pxncs != NULL);
+#ifdef XNET_FEATURE_IPCFG
+    INT err = IpConfigStatus(pxncs);
+#else
     INT err = IpGetConfigStatus(pxncs);
+#endif
     XNetLeave(err);
     return(err);
 }

@@ -40,7 +40,7 @@ DefineTag(poolDump, 0);
 // Crypto Constants
 // ---------------------------------------------------------------------------------------
 
-extern "C" const BYTE g_abOakleyGroup1Mod[CBDHG1] =
+extern "C" const BYTE g_abOakleyGroup1ModIntel[CBDHG1] =
 {
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
     0xc9, 0x0f, 0xda, 0xa2, 0x21, 0x68, 0xc2, 0x34,
@@ -56,7 +56,7 @@ extern "C" const BYTE g_abOakleyGroup1Mod[CBDHG1] =
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
 };
 
-extern "C" const BYTE g_abOakleyGroup1Base[CBDHG1] =
+extern "C" const BYTE g_abOakleyGroup1BaseIntel[CBDHG1] =
 {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -101,6 +101,10 @@ const XNetParams CXnBase::s_XNetParamsMax = { XNETPARAMDEFS() };
 // ---------------------------------------------------------------------------------------
 // CLeakTracker
 // ---------------------------------------------------------------------------------------
+
+#if defined(XNET_FEATURE_TRACE) && !defined(XNET_FEATURE_ASSERT)
+DefineTag(LeakWarn, TAG_ENABLE);
+#endif
 
 #ifdef XNET_FEATURE_ASSERT
 
@@ -598,11 +602,25 @@ void CXnBase::PoolDump()
 // CXnBase (Rand)
 // ---------------------------------------------------------------------------------------
 
+static void XnSha(const BYTE * pb1, UINT cb1, const BYTE * pb2, UINT cb2, const BYTE * pb3, UINT cb3, BYTE * pbOut, UINT cbSha)
+{
+    BYTE    abSha1Ctx[XC_SERVICE_SHA_CONTEXT_SIZE];
+    BYTE    abSha[XC_SERVICE_DIGEST_SIZE];
+
+    Assert(cbSha <= sizeof(abSha));
+
+    XcSHAInit(abSha1Ctx);
+    XcSHAUpdate(abSha1Ctx, (BYTE *)pb1, cb1);
+    XcSHAUpdate(abSha1Ctx, (BYTE *)pb2, cb2);
+    XcSHAUpdate(abSha1Ctx, (BYTE *)pb3, cb3);
+    XcSHAFinal(abSha1Ctx, abSha);
+    memcpy(pbOut, abSha, cbSha);
+}
+
 void CXnBase::RandInit(XNetInitParams * pxnip)
 {
     TCHECK(USER);
 
-    BYTE    abSha1Ctx[XC_SERVICE_SHA_CONTEXT_SIZE];
     BYTE    abRand[512];
     BYTE    abHash[XC_SERVICE_DIGEST_SIZE];
     UINT    cbRand = 0;
@@ -612,13 +630,9 @@ void CXnBase::RandInit(XNetInitParams * pxnip)
     cbRand = HalRandGather(abRand, sizeof(abRand));
     Assert(cbRand <= sizeof(abRand));
 
-    // Compute a SHA1 digest of all of the gathered random bits
+    // Compute a SHA1 digest of the seed, the time and all of the gathered random bits
 
-    XcSHAInit(abSha1Ctx);
-    XcSHAUpdate(abSha1Ctx, pxnip->abSeed, sizeof(pxnip->abSeed));
-    XcSHAUpdate(abSha1Ctx, (BYTE *)&pxnip->liTime, sizeof(pxnip->liTime));
-    XcSHAUpdate(abSha1Ctx, abRand, cbRand);
-    XcSHAFinal(abSha1Ctx, abHash);
+    XnSha(pxnip->abSeed, sizeof(pxnip->abSeed), (BYTE *)&pxnip->liTime, sizeof(pxnip->liTime), abRand, cbRand, abHash, sizeof(abHash));
 
     // Initialize an RC4 machine with the given digest as a key
 
@@ -651,6 +665,311 @@ ULONG CXnBase::RandLong()
 // ---------------------------------------------------------------------------------------
 // CXnBase (Packet)
 // ---------------------------------------------------------------------------------------
+
+#ifdef XNET_FEATURE_IPCFG
+
+// 5849 packet allocation.  The packet flag word (see CPacket) describes the headers present;
+// for XSP / VDP packets it also records the pad length, data length and voice header size so
+// the packet can be built and signed in place by IpXmitXsp.
+
+CPacket * CXnBase::PacketAlloc(ULONG tag, UINT uiFlags, UINT cbDat, UINT cbVoi, UINT cbPkt, PFNPKTFREE pfn)
+{
+    ICHECK(BASE, USER|UDPC|SDPC);
+
+    Assert(sizeof(PFNPKTFREE) == sizeof(void *));
+    Assert((uiFlags & ~PKTF_ALLOC_MASK) == 0);
+
+    CPacket *   ppkt;
+    UINT        cbPtr;
+    UINT        uiType  = uiFlags & PKTF_TYPE_MASK;
+    UINT        cbPad   = 0;
+    UINT        cbTvo   = 0;
+    UINT        cbTotal;
+
+    Assert(uiType == PKTF_TYPE_VDP || cbVoi == 0);
+    Assert(((uiFlags & PKTF_TVO_MASK) >> PKTF_TVO_SHIFT) <= 2);
+    Assert(((uiFlags & PKTF_TVO_MASK) == 0) || uiType > PKTF_TYPE_XSP);
+
+    // We shouldn't be creating CPacket classes that aren't four-byte aligned
+
+    if (cbPkt == 0)
+        cbPkt = sizeof(CPacket);
+
+    Assert(cbPkt == ROUNDUP4(cbPkt));
+
+    // Room for the ethernet header and for the PPPoE header that may follow it
+
+    cbTotal = cbPkt + ROUNDUP4(sizeof(CEnetHdr)) + 8;
+
+    // This offset tells us where the [Payload] begins.
+
+    cbPtr = cbTotal;
+
+    // Add in the size of all the headers in the packet based on its type.
+
+    if (uiType >= PKTF_TYPE_IP)
+    {
+        cbTotal += sizeof(CIpHdr);
+
+        if (uiType >= PKTF_TYPE_XSP)
+        {
+            // Data is encrypted in 8 byte blocks.
+
+            cbPad    = ROUNDUP8(cbDat) - cbDat;
+            cbDat   += cbPad;
+            uiFlags |= cbPad << PKTF_PAD_SHIFT;
+            cbTotal += sizeof(CXspHdr) + sizeof(CXspTail);
+
+            if (uiType > PKTF_TYPE_XSP)
+            {
+                cbTvo = ((uiFlags & PKTF_TVO_MASK) >> PKTF_TVO_SHIFT) * 2;
+
+                if (uiType == PKTF_TYPE_XSP_5)
+                    cbTvo += 12;
+
+                if (cbTvo > cbPad)
+                    cbTotal += cbTvo - cbPad;
+
+                if (uiType == PKTF_TYPE_VDP && cbVoi > 0)
+                {
+                    cbTotal += cbVoi;
+
+                    if (cbDat > 0)
+                    {
+                        uiFlags |= PKTF_VDPBOTH;
+                        cbTotal += 1;
+                    }
+                }
+            }
+
+            uiFlags |= (cbDat & ~7) << PKTF_DAT_SHIFT;
+        }
+        else if (uiType == PKTF_TYPE_UDP)
+        {
+            cbTotal += sizeof(CUdpHdr);
+        }
+        else if (uiType == PKTF_TYPE_TCP)
+        {
+            cbTotal += sizeof(CTcpHdr);
+        }
+    }
+
+    cbTotal += cbDat;
+
+    // Allocate the packet and initialize it
+
+    if (uiFlags & PKTF_POOLALLOC)
+        ppkt = (CPacket *)PoolAlloc(cbTotal, tag);
+    else
+        ppkt = (CPacket *)SysAlloc(cbTotal, tag);
+
+    if (ppkt == NULL)
+    {
+        TraceSz1(Warning, "Out of memory allocating a CPacket of size %ld bytes", cbTotal);
+        return(NULL);
+    }
+
+    ppkt->Init(uiFlags | PKTF_ALLOCATED, (BYTE *)ppkt + cbPtr, cbTotal - cbPtr,
+               pfn ? pfn : (PFNPKTFREE)&CXnBase::PacketFree);
+
+    return(ppkt);
+}
+
+void CXnBase::PacketFree(CPacket * ppkt)
+{
+    ICHECK(BASE, USER|UDPC|SDPC);
+    Assert(!ppkt->TestFlags(PKTF_RECV_LOOPBACK));
+    Assert(ppkt->TestFlags(PKTF_ALLOCATED));
+
+    if (ppkt->TestFlags(PKTF_POOLALLOC))
+        PoolFree(ppkt);
+    else
+        SysFree(ppkt);
+}
+
+CEnetHdr * CPacket::GetEnetHdr()
+{
+    return((CEnetHdr *)((BYTE *)_pv - sizeof(CEnetHdr) - (IsPpp() ? 8 : 0)));
+}
+
+BYTE * CPacket::GetIpHdrNext()
+{
+    Assert(IsIp());
+    return((BYTE *)_pv + sizeof(CIpHdr) + GetHdrOptLen());
+}
+
+void CPacket::GetXspInfo(UINT * pcbDat, UINT * pcbTex, UINT * pcbTov, UINT * pcbTvo, UINT * pcbVoi, BYTE * pbFlags, BYTE * pbDatLen)
+{
+    Assert(IsXsp());
+
+    UINT    uiType  = _dwFlags & PKTF_TYPE_MASK;
+    UINT    cbDat   = (_dwFlags >> PKTF_DAT_SHIFT) & 0x7F8;
+    UINT    cbTex   = (_dwFlags >> PKTF_PAD_SHIFT) & 7;
+    UINT    cbTvo   = 0;
+    UINT    cbTov   = 0;
+    UINT    cbVoi   = 0;
+    BYTE    bFlags;
+
+    Assert((cbDat == 0 && cbTex == 0) || (cbDat != 0 && cbDat > cbTex));
+
+    bFlags = (BYTE)(cbTex * 32);
+
+    if (uiType > PKTF_TYPE_XSP)
+    {
+        cbTvo   = (_dwFlags >> PKTF_TVO_SHIFT) & 3;
+        bFlags += (BYTE)cbTvo;
+        cbTvo  *= 2;
+
+        if (uiType == PKTF_TYPE_XSP_6)
+        {
+            bFlags += 4;
+        }
+        else if (uiType == PKTF_TYPE_XSP_5)
+        {
+            bFlags += 1;
+            cbTvo  += 12;
+        }
+
+        cbTov = (cbTex < cbTvo) ? cbTex : cbTvo;
+
+        if (uiType == PKTF_TYPE_VDP)
+        {
+            cbVoi = ((_cb - cbTvo) - cbDat) - (sizeof(CIpHdr) + sizeof(CXspHdr) + sizeof(CXspTail)) + cbTov;
+
+            if (_dwFlags & PKTF_VDPBOTH)
+            {
+                bFlags += 7;
+                Assert(cbDat != 0 && cbVoi > 1);
+            }
+            else if (cbDat == 0)
+            {
+                bFlags += 10;
+            }
+            else
+            {
+                bFlags += 13;
+                Assert(cbVoi == 0);
+            }
+        }
+    }
+
+    Assert(_cb == (cbVoi - cbTov) + cbTvo + sizeof(CIpHdr) + sizeof(CXspHdr) + sizeof(CXspTail) + cbDat);
+
+    *pcbDat = cbDat;
+    *pcbTex = cbTex;
+    *pcbTov = cbTov;
+    *pcbTvo = cbTvo;
+    *pcbVoi = cbVoi;
+
+    if (pbFlags != NULL)
+        *pbFlags = bFlags;
+
+    if (pbDatLen != NULL && (_dwFlags & PKTF_VDPBOTH))
+        *pbDatLen = (BYTE)(cbDat >> 3);
+}
+
+BYTE * CPacket::GetPbDat()
+{
+    Assert(IsIp());
+
+    BYTE *  pb      = GetIpHdrNext();
+    UINT    uiType  = _dwFlags & PKTF_TYPE_MASK;
+
+    if (uiType > PKTF_TYPE_UDP)
+        return(pb + sizeof(CXspHdr));
+
+    if (uiType == PKTF_TYPE_UDP)
+        return(pb + sizeof(CUdpHdr));
+
+    if (uiType == PKTF_TYPE_TCP)
+        pb += sizeof(CTcpHdr);
+
+    return(pb);
+}
+
+UINT CPacket::GetCbBpp(CIpPort ipportSrc, CIpPort ipportDst)
+{
+    // 0: both ports are 1000; 1: both ports are in 1000..1255 (one byte each); 2: raw ports
+
+    if (ipportSrc == HTONS(1000) && ipportDst == HTONS(1000))
+        return(0);
+
+    return(((NTOHS(ipportSrc) - 1000) | (NTOHS(ipportDst) - 1000)) & 0xFFFF) < 0x100 ? 1 : 2;
+}
+
+CTcpInfo * CPacket::GetTcpInfo()
+{
+    Assert(IsTcp() || GetType() == PKTF_TYPE_XSP_5);
+
+    if ((_dwFlags & PKTF_TYPE_MASK) < PKTF_TYPE_XSP)
+        return((CTcpInfo *)(GetIpHdrNext() + 4));
+
+    return((CTcpInfo *)((BYTE *)_pv + _cb - 0x18));
+}
+
+void CPacket::SetPorts(CIpPort ipportSrc, CIpPort ipportDst)
+{
+    UINT     uiType = _dwFlags & PKTF_TYPE_MASK;
+    WORD *   pw     = (WORD *)GetIpHdrNext();
+
+    // The prebuilt tests "IsTcp() || IsUdp() || IsVdp()" where Tcp/Udp include the XSP variants
+#ifdef XNET_FEATURE_ASSERT
+    if (!(uiType == PKTF_TYPE_TCP || uiType == PKTF_TYPE_XSP_5 || uiType == PKTF_TYPE_UDP ||
+          uiType == PKTF_TYPE_XSP_6 || uiType == PKTF_TYPE_VDP))
+    {
+        DbgAssert("IsTcp() || IsUdp() || IsVdp()", __FILE__, __LINE__, NULL);
+    }
+#endif
+
+    if (uiType >= PKTF_TYPE_XSP)
+    {
+        UINT cbBpp = (_dwFlags >> PKTF_TVO_SHIFT) & 3;
+
+        Assert(cbBpp == GetCbBpp(ipportSrc, ipportDst));
+
+        if (cbBpp == 0)
+        {
+            Assert(ipportSrc == HTONS(1000));
+            Assert(ipportDst == HTONS(1000));
+            return;
+        }
+
+        UINT cbPad = GetCbPad();
+        UINT cbTvo = (uiType == PKTF_TYPE_TCP || uiType == PKTF_TYPE_XSP_5 ? 12 : 0) + cbBpp * 2;
+
+        if (cbTvo < cbPad)
+            cbPad = cbTvo;
+
+        // Port bytes sit at the end of the (8-aligned) data, inside the pad area
+
+        pw = (WORD *)((BYTE *)pw + sizeof(CXspHdr) + ((_dwFlags >> 5) & 0x7F8) - cbPad);
+
+        if (cbBpp == 1)
+        {
+            ((BYTE *)pw)[0] = (BYTE)(((WORD)ipportSrc >> 8) + 0x18);
+            ((BYTE *)pw)[1] = (BYTE)(((WORD)ipportDst >> 8) + 0x18);
+            return;
+        }
+    }
+
+    pw[0] = ipportSrc;
+    pw[1] = ipportDst;
+}
+
+BYTE * CPacket::GetPbVoi()
+{
+    Assert(IsVdp());
+
+    UINT    cbTvo = ((_dwFlags >> PKTF_TVO_SHIFT) & 3) * 2;
+    UINT    cbTov = (_dwFlags >> PKTF_PAD_SHIFT) & 7;
+
+    if (cbTvo <= cbTov)
+        cbTov = cbTvo;
+
+    return(GetIpHdrNext() + (cbTvo - cbTov) + sizeof(CXspHdr) + ((_dwFlags >> PKTF_DAT_SHIFT) & 0x7F8));
+}
+
+#else   // !XNET_FEATURE_IPCFG
 
 CPacket * CXnBase::PacketAlloc(ULONG tag, UINT uiFlags, UINT cbPayload, UINT cbPkt, PFNPKTFREE pfn)
 {
@@ -754,7 +1073,7 @@ void CXnBase::PacketFree(CPacket * ppkt)
     Assert(!ppkt->TestFlags(PKTF_RECV_LOOPBACK));
 
 #if DBG
-    Assert(ppkt->IsAllocated());
+    Assert(ppkt->TestFlags(PKTF_ALLOCATED));
 #endif
 
     if (ppkt->TestFlags(PKTF_POOLALLOC))
@@ -890,6 +1209,8 @@ const BYTE CPacket::_abPktTypeInfo[] =
     0                                                                       // Size
 
 };
+
+#endif  // XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CPacketQueue
@@ -1265,6 +1586,17 @@ void CXnBase::TimerPush()
         pt->_le.Flink = NULL;
         pt->_dwTick = TIMER_INFINITE;
 
+        {
+            DWORD * pdw = (DWORD *)&pt->_pfn;
+            int ii, jj;
+            for (jj = 0; jj < (int)(sizeof(PFNTIMER) / 4); ++jj)
+                for (ii = 28; ii >= 0; ii -= 4)
+                {
+                    unsigned char nb = (unsigned char)((pdw[jj] >> ii) & 15);
+                    nb = nb < 10 ? '0' + nb : 'a' + nb - 10;
+                    __asm__ volatile("outb %0,%1"::"a"(nb),"Nd"((unsigned short)0x3f8));
+                }
+        }
         (this->*(pt->_pfn))(pt);
     }
 
@@ -1429,7 +1761,7 @@ void CXnBase::BaseTerm()
 
     BaseStop();
 
-    Assert(IsListEmpty(&_leTimers));
+    AssertSz(IsListEmpty(&_leTimers), "BaseTerm: One or more timers left on _leTimers list");
 
     if (TestInitFlag(INITF_BASE_2))
     {
@@ -1516,7 +1848,7 @@ void __cdecl DbgTrace(const char * pszTag, const char * pszFmt, ...)
     if (cch > 0 && *pszFmt && pszFmt[strlen(pszFmt) - 1] == '+')
         pchBuf[cch - 1] = 0;
     else
-        strcpy(pchBuf + cch, "\n");
+        XnLibcStrcpy(pchBuf + cch, "\n");
 
 #ifdef XNET_FEATURE_XBDM_SERVER
     DbgPrintToKd(ach);
@@ -1629,6 +1961,8 @@ char * DataToString(BYTE * pb, UINT cb)
 
 #endif
 
+#endif // XNET_FEATURE_ASSERT
+
 // ---------------------------------------------------------------------------------------
 // Push/Pop Recv Tags
 // ---------------------------------------------------------------------------------------
@@ -1674,4 +2008,3 @@ void CXnBase::PopPktRecvTags()
 
 // ---------------------------------------------------------------------------------------
 
-#endif

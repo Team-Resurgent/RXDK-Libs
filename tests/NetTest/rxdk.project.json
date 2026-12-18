@@ -1,0 +1,60 @@
+{
+  "name": "NetTest",
+  "defaultConfiguration": "Debug",
+  "configurations": {
+    "Debug": {
+      "configuration": "debug",
+      "exceptions": false,
+      "sources": [
+        "main.cpp"
+      ],
+      "createIso": false,
+      "libraries": [
+        "libxnetd.lib",
+        "libxbdmd.lib",
+        "libxapid.lib",
+        "libkerneld.lib",
+        "libcd.lib",
+        "libcppd.lib",
+        "libcompatd.lib"
+      ],
+      "imageBuild": {
+        "stackSize": 65536,
+        "debug": true,
+        "noLogo": true,
+        "noLibWarn": true,
+        "dontMountUtilityDrive": false,
+        "testId": "0xffff2001",
+        "testName": "NetTest",
+        "testVersion": "4096"
+      },
+      "outputDir": "out\\Debug"
+    },
+    "Release": {
+      "configuration": "release",
+      "exceptions": false,
+      "sources": [
+        "main.cpp"
+      ],
+      "libraries": [
+        "libxapi.lib",
+        "libkernel.lib",
+        "libc.lib",
+        "libcpp.lib",
+        "libcompat.lib"
+      ],
+      "imageBuild": {
+        "stackSize": 65536,
+        "debug": true,
+        "noLogo": true,
+        "noLibWarn": true,
+        "dontMountUtilityDrive": false,
+        "testId": "0xffff2001",
+        "testName": "NetTest",
+        "testVersion": "4096"
+      },
+      "outputDir": "out\\Release",
+      "createIso": false
+    }
+  }
+}

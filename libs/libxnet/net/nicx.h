@@ -31,6 +31,7 @@ struct NICSTATS
     ULONG               txDefers;
     ULONG               txExcessiveDefers;
     ULONG               txRetryErrors;
+    ULONG               txBwLimitDiscards;
     ULONG               rxMinSizeErrors;
     ULONG               rxFramingErrors;
     ULONG               rxOverFlowErrors;
@@ -128,6 +129,7 @@ protected:
     NTSTATUS            NicInit(XNetInitParams * pxnip);
     INLINE INT          NicConfig(const XNetConfigParams * pxncp) { return(0); }
     void                NicStart();
+    void                NicSetEa(const BYTE * pbEa);   // 5849 ipcfg: override/restore the Ethernet address (ipcfg.cpp)
     void                NicFlush();
     void                NicStop();
     void                NicTerm();
@@ -173,8 +175,13 @@ private:
         // to an incompatible version.  We only change it when this interface changes in
         // a non-backward compatible way.
         #define XBDM_SERVER_COOKIE 'XBD6'
-        CXbdmServer() { _dwCookie = XBDM_SERVER_COOKIE; }
+        // 5849 added an extended cookie and a capability word: a server that carries
+        // XBDM_SERVER_COOKIE_EX with a non-zero _dwCaps supports virtual SetEa
+        #define XBDM_SERVER_COOKIE_EX 'XBDV'
+        #define XBDM_SERVER_CAPS      2
+        CXbdmServer() { _dwCookie = XBDM_SERVER_COOKIE; _dwCookieEx = XBDM_SERVER_COOKIE_EX; _dwCaps = XBDM_SERVER_CAPS; }
         BOOL                    IsValidServer() { return(_dwCookie == XBDM_SERVER_COOKIE); }
+        BOOL                    CanSetEa() { return(_dwCookieEx == XBDM_SERVER_COOKIE_EX && _dwCaps != 0); }
         INLINE CXnNic *         GetXnNic();
         virtual void            NicStop();
         virtual NTSTATUS        InitClient(UINT cfgRecvQ, UINT cfgXmitQ, CEnetAddr * pea, BOOL * pfLinkIsUp);
@@ -183,7 +190,10 @@ private:
         virtual DWORD           GetXnAddr(XNADDRXBDM * pxnaXbdm);
         virtual void            Xmit(void * pvPkt, void * pv, UINT cb);
         virtual BOOL            XmitReady();
+        virtual void            SetEa(const BYTE * pbEa, CEnetAddr * pea);
         DWORD                   _dwCookie;
+        DWORD                   _dwCookieEx;
+        DWORD                   _dwCaps;
     };
 
     class CXbdmPacket : public CPacket
@@ -213,6 +223,7 @@ private:
 public:
 
     CEnetAddr                   _ea;                // Ethernet address
+    CEnetAddr                   _eaBase;            // Ethernet address as read from the EEPROM (low bit set for the debug address)
 
 private:
 

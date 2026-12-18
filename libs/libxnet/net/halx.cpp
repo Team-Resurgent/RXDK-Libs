@@ -115,6 +115,13 @@ void HalQueryTsc(LARGE_INTEGER * pli)
     QueryTsc(pli);
 }
 
+// HalTscToUsec: converts a TSC delta to microseconds (5849: (*pli * 1000000) / KeQueryPerformanceFrequency()).
+DWORD HalTscToUsec(LARGE_INTEGER * pli)
+{
+    ULONGLONG ullFreq = (ULONGLONG)KeQueryPerformanceFrequency().QuadPart;
+    return((DWORD)(((ULONGLONG)pli->QuadPart * 1000000ULL) / ullFreq));
+}
+
 // ---------------------------------------------------------------------------------------
 // HalRandGather
 // ---------------------------------------------------------------------------------------

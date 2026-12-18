@@ -138,7 +138,9 @@ NTSTATUS CXnSock::UdpRead(CSocket * pSocket, CRecvReq * pRecvReq)
     }
 
     pRecvReq->SetFromAddrPort(pUdpRecvBuf->fromaddr, pUdpRecvBuf->fromport);
+#ifndef XNET_FEATURE_IPCFG
     SecRegSetOwned(pUdpRecvBuf->fromaddr);
+#endif
 
     if (pUdpRecvBuf->GetCbBuf() <= pRecvReq->buflen)
     {
@@ -164,6 +166,204 @@ NTSTATUS CXnSock::UdpRead(CSocket * pSocket, CRecvReq * pRecvReq)
 // UdpRecv
 // ---------------------------------------------------------------------------------------
 
+#ifdef XNET_FEATURE_IPCFG
+
+// Copy cb bytes starting at offset from a WSABUF vector (5849 helper at 0x45e9d2)
+
+static void UdpCopyFromBufs(WSABUF * pbufs, UINT cbufs, UINT uiOffset, BYTE * pbDst, UINT cb)
+{
+    while (cbufs > 0 && uiOffset >= pbufs->len)
+    {
+        uiOffset -= pbufs->len;
+        pbufs++;
+        cbufs--;
+    }
+
+    while (cb > 0 && cbufs > 0)
+    {
+        UINT n = min(cb, (UINT)pbufs->len - uiOffset);
+        memcpy(pbDst, (BYTE *)pbufs->buf + uiOffset, n);
+        pbDst    += n;
+        cb       -= n;
+        uiOffset  = 0;
+        pbufs++;
+        cbufs--;
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------
+// UdpRecv (5849)
+// ---------------------------------------------------------------------------------------
+
+void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst,
+                      BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi)
+{
+    TCHECK(SDPC);
+
+    BOOL        fDelivered  = FALSE;
+    CIpAddr     ipaSrc      = pIpHdr->_ipaSrc;
+    CIpAddr     ipaDst      = pIpHdr->_ipaDst;
+    BOOL        fVdp        = (ppkt->GetType() == PKTF_TYPE_VDP);
+    CSocket *   pSocket;
+
+    Assert(ipportDst != 0);
+    Assert(ipportSrc != 0);
+
+    if (ipaDst.IsBroadcast())
+    {
+        for (pSocket = GetFirstSocket(); pSocket; pSocket = GetNextSocket(pSocket))
+        {
+            if (    pSocket->GetFlags(SOCKF_TCP|SOCKF_BOUND|SOCKF_NOMORE_RECV|SOCKF_VDP) == SOCKF_BOUND
+                &&  (pSocket->_ipportSrc == ipportDst)
+                &&  (pSocket->_ipaDst == ipaSrc || !pSocket->_ipaDst)
+                &&  (pSocket->_ipportDst == ipportSrc || !pSocket->_ipportDst))
+            {
+                if (pSocket->TestFlags(SOCKF_OPT_BROADCAST) || (cfgFlags & XNET_STARTUP_BYPASS_SECURITY))
+                {
+                    UdpRecvData(pSocket, ipaSrc, ipportSrc, pbDat, cbDat, NULL, 0, FALSE);
+                    fDelivered = TRUE;
+                }
+            }
+        }
+    }
+    else
+    {
+        pSocket = SockFindMatch(ipportDst, ipaSrc, ipportSrc, SOCK_DGRAM);
+
+        if (pSocket == NULL || !pSocket->TestFlags(SOCKF_BOUND) || pSocket->TestFlags(SOCKF_NOMORE_RECV))
+        {
+            goto discard;
+        }
+
+        if (!pSocket->TestFlags(SOCKF_VDP) && fVdp)
+        {
+            goto discard;
+        }
+
+        UdpRecvData(pSocket, ipaSrc, ipportSrc, pbDat, cbDat, pbVoi, cbVoi, fVdp);
+        fDelivered = TRUE;
+    }
+
+    if (fDelivered)
+    {
+        return;
+    }
+
+discard:
+    TraceSz4(pktRecv, "[DISCARD] No UDP socket found for packet from %s:%d to %s:%d",
+             ipaSrc.Str(), NTOHS(ipportSrc), ipaDst.Str(), NTOHS(ipportDst));
+}
+
+void CXnSock::UdpRecvData(CSocket* pSocket, CIpAddr fromaddr, CIpPort fromport,
+                          BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi, BOOL fVdp)
+{
+    TCHECK(SDPC);
+
+    WSABUF  abuf[3];
+    UINT    cbuf;
+    UINT    cbTotal;
+    DWORD   dwDat = cbDat;
+
+    Assert(fVdp || cbVoi == 0);
+
+    if (!fVdp)
+    {
+        Assert(cbVoi == 0);
+        abuf[0].len = cbDat;
+        abuf[0].buf = (CHAR *)pbDat;
+        cbuf        = 1;
+        cbTotal     = cbDat;
+    }
+    else
+    {
+        // VDP receive buffers are { WORD cbDat, data, voice }
+
+        abuf[0].len = 2;
+        abuf[0].buf = (CHAR *)&dwDat;
+        abuf[1].len = cbDat;
+        abuf[1].buf = (CHAR *)pbDat;
+        abuf[2].len = cbVoi;
+        abuf[2].buf = (CHAR *)pbVoi;
+        cbuf        = 3;
+        cbTotal     = cbDat + 2 + cbVoi;
+    }
+
+    if (!pSocket->HasRecvReq())
+    {
+        if (pSocket->IsRecvBufFull())
+        {
+            TraceSz3(udpWarn, "[%X] Receive buffer is full (%ld bytes).  UDP packet plus %ld data bytes lost.",
+                     pSocket, pSocket->GetCbRecvBuf(), cbTotal);
+            return;
+        }
+
+        CUdpRecvBuf * pUdpRecvBuf = (CUdpRecvBuf *)PoolAlloc(sizeof(CUdpRecvBuf) + cbTotal, PTAG_CUdpRecvBuf);
+
+        if (pUdpRecvBuf == NULL)
+        {
+            TraceSz2(udpWarn, "[%X] Out of memory allocating receive buffer.  Packet and %ld data bytes lost.",
+                     pSocket, cbTotal);
+            return;
+        }
+
+        pUdpRecvBuf->Init(this);
+
+        UdpCopyFromBufs(abuf, cbuf, 0, (BYTE *)(pUdpRecvBuf + 1), cbTotal);
+        pUdpRecvBuf->SetCbBuf(cbTotal);
+        pUdpRecvBuf->fromaddr = fromaddr;
+        pUdpRecvBuf->fromport = fromport;
+
+        pSocket->SetCbRecvBuf(pSocket->GetCbRecvBuf() + cbTotal);
+        pSocket->EnqueueRecvBuf(pUdpRecvBuf);
+        pSocket->SignalEvent(SOCKF_EVENT_READ);
+
+        TraceSz3(pktRecv, "[%X.u] Buffered %ld bytes (%ld available)",
+                 pSocket, cbTotal, pSocket->GetCbRecvBuf());
+        return;
+    }
+
+    // A receive request is pending: copy straight into it
+
+    CRecvReq *      pRecvReq        = pSocket->GetRecvReq();
+    WSAOVERLAPPED * pWsaOverlapped  = pRecvReq->_pWsaOverlapped;
+    UINT            cbCopy;
+    NTSTATUS        status;
+
+    Assert(pSocket->IsUdpRecvBufEmpty());
+
+    pRecvReq->SetFromAddrPort(fromaddr, fromport);
+
+    cbCopy = min(cbTotal, pRecvReq->GetCbBuf());
+
+    UdpCopyFromBufs(abuf, cbuf, 0, pRecvReq->GetPbBuf(), cbCopy);
+
+    pWsaOverlapped->_ioxfercnt = cbCopy;
+
+    if (cbCopy < cbTotal)
+    {
+        pWsaOverlapped->_ioflags = MSG_PARTIAL;
+        status = NETERR_MSGSIZE;
+        TraceSz3(udpWarn, "[%X] Copied %ld bytes (%ld lost) into overlapped request",
+                 pSocket, cbCopy, cbTotal - cbCopy);
+    }
+    else
+    {
+        pWsaOverlapped->_ioflags = 0;
+        status = NETERR_OK;
+        TraceSz2(pktRecv, "[%X] Copied %ld bytes directly into overlapped request",
+                 pSocket, cbCopy);
+    }
+
+    SockReqComplete(pSocket, pRecvReq, status);
+}
+
+#endif // XNET_FEATURE_IPCFG
+
+#ifndef XNET_FEATURE_IPCFG
+
+#define PktIsSecure(p)  ((p)->IsEsp())
+
 void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbData)
 {
     TCHECK(SDPC);
@@ -173,6 +373,7 @@ void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
     CIpPort     ipportDst   = pUdpHdr->_ipportDst;
     CIpPort     ipportSrc   = pUdpHdr->_ipportSrc;
     BYTE *      pbData      = (BYTE *)pUdpHdr + sizeof(CUdpHdr);
+
     BOOL        fDelivered  = FALSE;
     CSocket *   pSocket;
 
@@ -184,7 +385,7 @@ void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
         // Insecure broadcast UDP packets in the secure online stack are discarded. 
 
     #if defined(XNET_FEATURE_ONLINE) && !defined(XNET_FEATURE_INSECURE)
-        if (ppkt->IsEsp())
+        if (PktIsSecure(ppkt))
     #endif
         {
             for (pSocket = GetFirstSocket(); pSocket; pSocket = GetNextSocket(pSocket))
@@ -194,7 +395,11 @@ void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
                     &&  (pSocket->_ipaDst == ipaSrc || !pSocket->_ipaDst)
                     &&  (pSocket->_ipportDst == ipportSrc || !pSocket->_ipportDst))
                 {
+                    #ifdef XNET_FEATURE_IPCFG
+                    TraceSz3(pktRecv, "[%X.u] [UDP %d %d]", pSocket, NTOHS(ipportDst), NTOHS(ipportSrc));
+#else
                     TraceUdpHdr(pktRecv, pSocket, pUdpHdr, cbData);
+#endif
                     UdpRecvData(pSocket, ipaSrc, ipportSrc, pbData, cbData);
                     fDelivered = TRUE;
                 }
@@ -211,10 +416,14 @@ void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
             // secure online stack if the socket has explicitly allowed insecure packets.
 
         #if defined(XNET_FEATURE_ONLINE) && !defined(XNET_FEATURE_INSECURE)
-            if (ppkt->IsEsp() || ppkt->TestFlags(PKTF_RECV_LOOPBACK) || pSocket->TestFlags(SOCKF_INSECURE))
+            if (PktIsSecure(ppkt) || ppkt->TestFlags(PKTF_RECV_LOOPBACK) || pSocket->TestFlags(SOCKF_INSECURE))
         #endif
             {
-                TraceUdpHdr(pktRecv, pSocket, pUdpHdr, cbData);
+                #ifdef XNET_FEATURE_IPCFG
+                    TraceSz3(pktRecv, "[%X.u] [UDP %d %d]", pSocket, NTOHS(ipportDst), NTOHS(ipportSrc));
+#else
+                    TraceUdpHdr(pktRecv, pSocket, pUdpHdr, cbData);
+#endif
                 UdpRecvData(pSocket, ipaSrc, ipportSrc, pbData, cbData);
                 fDelivered = TRUE;
             }
@@ -224,7 +433,7 @@ void CXnSock::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
 #ifdef XNET_FEATURE_TRACE
     if (!fDelivered)
     {
-        if (!ppkt->IsEsp() || ipaDst.IsBroadcast())
+        if (!PktIsSecure(ppkt) || ipaDst.IsBroadcast())
             TraceSz4(pktRecv, "[DISCARD] No UDP socket listening on port %d from %s:%d%s",
                      NTOHS(ipportDst), ipaSrc.Str(), NTOHS(ipportSrc),
                      ipaDst.IsBroadcast() ? " (via broadcast)" : "");
@@ -314,9 +523,175 @@ void CXnSock::UdpRecvData(CSocket* pSocket, CIpAddr fromaddr, CIpPort fromport, 
              pSocket, cbData, pSocket->GetCbRecvBuf());
 }
 
+#endif // !XNET_FEATURE_IPCFG
+
 // ---------------------------------------------------------------------------------------
 // UdpSend
 // ---------------------------------------------------------------------------------------
+
+#ifdef XNET_FEATURE_IPCFG
+
+#define UDP_MAXIMUM_XSP_SEND    0x518
+#define UDP_MAXIMUM_NONXSP_SEND 0x554
+
+NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
+{
+    CIpAddr         ipaDst;
+    CIpPort         ipportDst;
+    CRouteEntry **  pprte;
+    BYTE            abVoi[8];
+
+    Assert((uiFlags & ~(PKTF_POOLALLOC)) == 0);
+
+    if (pSendReq->toaddr)
+    {
+        ipaDst    = (CIpAddr)pSendReq->toaddr->sin_addr.s_addr;
+        ipportDst = pSendReq->toaddr->sin_port;
+        pprte     = NULL;
+    }
+    else
+    {
+        ipaDst    = pSocket->_ipaDst;
+        ipportDst = pSocket->_ipportDst;
+        pprte     = &pSocket->_prte;
+    }
+
+    if (IpSecureAddrUnreachable(ipaDst))
+    {
+        return(NETERR(WSAEHOSTUNREACH));
+    }
+
+    UINT    cbSend  = pSendReq->sendtotal;
+    UINT    cbDat   = cbSend;       // bytes of data
+    UINT    cbVoi   = 0;            // bytes of voice
+    UINT    cbSkip  = 0;            // bytes of the message prefix to skip
+    BOOL    fVdp    = pSocket->TestFlags(SOCKF_VDP);
+
+    {
+        if (fVdp)
+        {
+            WORD wcbDat;
+
+            if (cbSend < 2)
+            {
+                TraceSz3(udpWarn, "[%08lX] VDP socket message is too small (%d bytes).  Minimum is %d bytes",
+                         pSocket, cbSend, 2);
+                return(NETERR_MSGSIZE);
+            }
+
+            UdpCopyFromBufs(pSendReq->bufs, pSendReq->bufcnt, 0, (BYTE *)&wcbDat, 2);
+
+            if (cbSend < (UINT)wcbDat + 2)
+            {
+                TraceSz3(udpWarn, "[%08lX] VDP socket message cbData prefix (%d) is too large for a message of %d bytes",
+                         pSocket, wcbDat, cbSend);
+                return(NETERR_MSGSIZE);
+            }
+
+            cbVoi  = cbSend - wcbDat - 2;
+            cbSkip = 2;
+            cbDat  = wcbDat;
+        }
+    }
+
+    BOOL fBroadcastVoi = FALSE;
+
+    if (!ipaDst.IsSecure())
+    {
+        if (ipaDst.IsBroadcast())
+        {
+            Assert(!fVdp);
+
+            if ((cfgFlags & XNET_STARTUP_BYPASS_SECURITY) == 0)
+            {
+                // Secure broadcast: voice header carries the title ID and version
+
+                PXBEIMAGE_CERTIFICATE pCert = XeImageHeader()->Certificate;
+                ((DWORD *)abVoi)[0] = pCert->TitleID;
+                ((DWORD *)abVoi)[1] = pCert->Version;
+                uiFlags |= PKTF_TYPE_VDP;
+                cbVoi = sizeof(abVoi);
+                fBroadcastVoi = TRUE;
+                goto checksize;
+            }
+        }
+
+        uiFlags |= PKTF_TYPE_UDP;
+    }
+    else
+    {
+        uiFlags |= fVdp ? PKTF_TYPE_VDP : PKTF_TYPE_XSP_6;
+    }
+
+checksize:
+
+    UINT cbMaxSend = ipaDst.IsSecure() ? UDP_MAXIMUM_XSP_SEND : UDP_MAXIMUM_NONXSP_SEND;
+
+    if (cbVoi + cbDat > cbMaxSend)
+    {
+        if (ipaDst.IsSecure())
+        {
+            TraceSz4(udpWarn, "S:[%08lX] %s socket can't send %ld bytes.  Maximum is %ld bytes.",
+                     pSocket, fVdp ? "VDP" : "UDP", cbSend, cbMaxSend);
+        }
+        else
+        {
+            TraceSz4(udpWarn, "NS:[%08lX] %s socket can't send %ld bytes.  Maximum is %ld bytes.",
+                     pSocket, fVdp ? "VDP" : "UDP", cbSend, cbMaxSend);
+        }
+        return(NETERR_MSGSIZE);
+    }
+
+    if ((uiFlags & PKTF_TYPE_MASK) < PKTF_TYPE_XSP_6)
+    {
+        if (fVdp)
+        {
+            cbDat  = cbSend;
+            cbSkip = 0;
+            cbVoi  = 0;
+        }
+    }
+    else
+    {
+        uiFlags |= CPacket::GetCbBpp(pSocket->_ipportSrc, ipportDst) << PKTF_TVO_SHIFT;
+    }
+
+    CSendBuf * pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, cbDat, cbVoi,
+                                                  sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+
+    if (pSendBuf == NULL)
+    {
+        TraceSz1(udpWarn, "[%X] Out of memory allocating UDP packet", pSocket);
+        return(NETERR_MEMORY);
+    }
+
+    pSendBuf->Init(pSocket, cbSend, 2);
+    pSendBuf->SetPorts(pSocket->_ipportSrc, ipportDst);
+
+    if (cbDat != 0)
+    {
+        UdpCopyFromBufs(pSendReq->bufs, pSendReq->bufcnt, cbSkip, pSendBuf->GetPbDat(), cbDat);
+    }
+
+    if (cbVoi != 0)
+    {
+        if (fBroadcastVoi)
+            memcpy(pSendBuf->GetPbVoi(), abVoi, cbVoi);
+        else
+            UdpCopyFromBufs(pSendReq->bufs, pSendReq->bufcnt, cbDat + cbSkip, pSendBuf->GetPbVoi(), cbVoi);
+    }
+
+    {
+        RaiseToDpc();
+        pSocket->IncCbSendBuf(cbSend);
+        pSocket->EnqueueSendBuf(pSendBuf);
+        IpFillAndXmit(pSendBuf, ipaDst, IPPROTOCOL_UDP, pprte);
+    }
+
+    return(NETERR_OK);
+}
+
+#else
 
 NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
 {
@@ -338,6 +713,14 @@ NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
 
     ipaDst = pSendReq->toaddr ? (CIpAddr)pSendReq->toaddr->sin_addr.s_addr : pSocket->_ipaDst;  /* RXDK: both ternary arms CIpAddr (clang ambiguity) */
 
+#ifdef XNET_FEATURE_IPCFG
+    // RXDK: secure (XSP) UDP send is not ported yet; the packet is built as plain UDP and
+    // IpXmit will discard it unless the socket is insecure.
+    if (ipaDst.IsSecure() || ipaDst.IsBroadcast())
+    {
+    }
+    else
+#else
     if (ipaDst.IsSecure())
     {
         uiFlags |= PKTF_TYPE_ESP|PKTF_CRYPT;
@@ -354,6 +737,7 @@ NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
     #endif
     }
     else
+#endif
     {
     #ifdef XNET_FEATURE_ONLINE
         if (pSocket->TestFlags(SOCKF_INSECURE))
@@ -363,8 +747,13 @@ NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
     #endif
     }
 
+#ifdef XNET_FEATURE_IPCFG
+    pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, pSendReq->sendtotal, 0,
+                                       sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+#else
     pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, pSendReq->sendtotal,
                                        sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+#endif
 
     if (pSendBuf == NULL)
     {
@@ -422,6 +811,8 @@ NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
 
     return(NETERR_OK);
 }
+
+#endif // XNET_FEATURE_IPCFG
 
 void CXnSock::UdpPacketFree(CPacket * ppkt)
 {

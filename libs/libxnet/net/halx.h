@@ -191,6 +191,7 @@ private:
 
 void DbgPrintToKd(const char * psz);
 void HalQueryTsc(LARGE_INTEGER * pli);
+DWORD HalTscToUsec(LARGE_INTEGER * pli);
 
 // ---------------------------------------------------------------------------------------
 

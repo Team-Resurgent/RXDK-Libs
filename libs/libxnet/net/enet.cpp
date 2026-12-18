@@ -161,6 +161,13 @@ void CXnEnet::EnetRecv(CPacket * ppkt, UINT uiType)
         ArpRecv(ppkt);
     }
 #endif
+#ifdef XNET_FEATURE_IPCFG
+    else if (uiType == ENET_TYPE_PPPOE_DISCOVER || uiType == ENET_TYPE_PPPOE_SESSION ||
+             uiType == ENET_TYPE_PPPOE_DISCOVER_3COM || uiType == ENET_TYPE_PPPOE_SESSION_3COM)
+    {
+        IpRecvPppoe(ppkt, uiType);
+    }
+#endif
     else
     {
         TraceSz1(pktRecv, "[DISCARD] No support for Ethernet type %04X", NTOHS((WORD)uiType));
@@ -215,8 +222,9 @@ void CXnEnet::ArpXmit(WORD wOp, CIpAddr ipaTarget, CIpAddr ipaSender, CEnetAddr 
     pArpMsg->_ipaSender = ipaSender;
     pArpMsg->_ipaTarget = ipaTarget;
 
-    TraceSz5(Arp, "%s (%s) is %s %s (%s)",
-             ipaSender.Str(), _ea.Str(), peaTarget ? "replying to" : "broadcasting request for",
+    TraceSz6(Arp, "%s (%s) is %s %s %s (%s)",
+             ipaSender.Str(), _ea.Str(), peaTarget ? "unicasting" : "broadcasting",
+             (wOp == ARP_OP_REPLY) ? "reply to" : "request for",
              ipaTarget.Str(), pArpMsg->_eaTarget.Str());
 
     EnetXmit(ppkt);
@@ -400,22 +408,6 @@ void CXnEnet::ArpRecv(CPacket * ppkt)
     CArpEntry * pae;
     ArpResolve  eResolve;
 
-    TraceSz5(pktRecv, "[ARP %s %s %s %s %s]",
-             pArpMsg->_wOp == ARP_OP_REQUEST ? "Request" :
-             pArpMsg->_wOp == ARP_OP_REPLY ? "Reply" : "???",
-             pArpMsg->_ipaSender.Str(), pArpMsg->_eaSender.Str(),
-             pArpMsg->_ipaTarget.Str(), pArpMsg->_eaTarget.Str());
-
-    if (_ea.IsEqual(pEnetHdr->_eaSrc))
-    {
-        // We received an ARP packet from someone who has the same Ethernet address
-        // as us.  Issue a warning and discard the packet.  There's not a lot we
-        // can do at this point.
-
-        TraceSz(pktWarn, "[DISCARD] ARP sender has conflicting Ethernet address!");
-        return;
-    }
-
     if (cbMsg < sizeof(CArpMsg))
     {
         TraceSz1(pktRecv, "[DISCARD] ARP packet is too small (%d)", cbMsg);
@@ -432,41 +424,56 @@ void CXnEnet::ArpRecv(CPacket * ppkt)
         ||  pArpMsg->_bHln != sizeof(CEnetAddr)
         ||  pArpMsg->_bPln != sizeof(CIpAddr)
         ||  wOp != ARP_OP_REQUEST && wOp != ARP_OP_REPLY
-        ||  !ipaSender.IsValidUnicast()
-        ||  !ipaTarget.IsValidUnicast()
-        ||  eaSender.IsMulticast())
+        ||  ipaSender != 0 && !ipaSender.IsValidUnicast()
+        ||  eaSender.IsMulticast()
+        ||  eaSender.IsEqual(_ea)
+        ||  ipaTarget != 0 && !ipaTarget.IsValidUnicast())
     {
-        TraceSz9(pktRecv, "[DISCARD] ARP message is invalid (%d,%d,%d,%d,%d,%d,%d,%d,%d)",
+        TraceSz8(pktRecv, "[DISCARD] ARP message is invalid (%d,%d,%d,%d,%d,%d,%d,%d)",
                  pArpMsg->_wHrd != ARP_HWTYPE_ENET && pArpMsg->_wHrd != ARP_HWTYPE_802,
                  pArpMsg->_wPro != ENET_TYPE_IP,
                  pArpMsg->_bHln != sizeof(CEnetAddr),
                  pArpMsg->_bPln != sizeof(CIpAddr),
                  wOp != ARP_OP_REQUEST && wOp != ARP_OP_REPLY,
-                 !ipaSender.IsValidUnicast(),
-                 !ipaTarget.IsValidUnicast(),
-                 eaSender.IsMulticast(),
-                 eaSender.IsBroadcast());
+                 ipaSender != 0 && !ipaSender.IsValidUnicast(),
+                 ipaTarget != 0 && !ipaTarget.IsValidUnicast(),
+                 eaSender.IsMulticast() || eaSender.IsEqual(_ea));
         return;
     }
+
+    TraceSz5(pktRecv, "[ARP %s %s %s %s %s]",
+             pArpMsg->_wOp == ARP_OP_REQUEST ? "Request" :
+             pArpMsg->_wOp == ARP_OP_REPLY ? "Reply" : "???",
+             pArpMsg->_ipaSender.Str(), pArpMsg->_eaSender.Str(),
+             pArpMsg->_ipaTarget.Str(), pArpMsg->_eaTarget.Str());
 
     // Check to see if we have an existing entry for the sender
     // in our ARP cache. If we're the target and there is no
     // existing entry, then we'll create a new entry.
     // This assumes that communication will likely be bidirectional.
 
-    if (ipaSender == _ipaCheck)
+    if (ipaSender == _ipaCheck && _ipaCheck != 0)
     {
         TraceSz(Arp, "Auto-IP collision detected");
         _ipaCheck = 0;
         IpRecvArp(&eaSender);
+        return;
+    }
+
+    if (_fCheckProbe && ipaTarget == _ipaCheck && _ipaCheck != 0)
+    {
+        // somebody else is probing the address we are probing
+        _ipaCheck = 0;
+        IpRecvArp(&pArpMsg->_eaTarget);
+        return;
     }
 
     // If we don't have an IP address yet, there is nothing more to do
 
-    if (_ipa == 0)
+    if (_ipa == 0 || _ipaMask == 0)
         return;
 
-    if (ipaSender != _ipa)
+    if (ipaSender != 0 && ipaSender != _ipa && ipaSender != ipaTarget)
     {
         eResolve = (ipaTarget == _ipa) ? eCreateEntry : eNone;
 

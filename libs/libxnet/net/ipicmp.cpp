@@ -45,6 +45,7 @@ class CIcmpHdr
     #define   ICMPCODE_DEST_HOST_PROHIBITED     10
     #define   ICMPCODE_NET_UNREACHABLE_TOS      11
     #define   ICMPCODE_HOST_UNREACHABLE_TOS     12
+    #define   ICMPCODE_COMM_PROHIBITED          13
     #define ICMPTYPE_SOURCE_QUENCH              4
     #define ICMPTYPE_REDIRECT                   5
     #define   ICMPCODE_REDIRECT_NET             0
@@ -106,6 +107,8 @@ public:
                         return("Network Unreachable For Tos");
                     case ICMPCODE_HOST_UNREACHABLE_TOS:
                         return("Host Unreachable For Tos");
+                    case ICMPCODE_COMM_PROHIBITED:
+                        return("Communication Prohibited By Filtering");
                     default:
                         return("Destination Unreachable");
                 }

@@ -22,6 +22,11 @@
 // ---------------------------------------------------------------------------------------
 
 DefineTag(secStat, 0);
+#ifdef XNET_FEATURE_IPCFG
+#define SECREG_IVXMIT(_p)   ((_p)->_abIvXmit)
+#else
+#define SECREG_IVXMIT(_p)   ((_p)->_abIv)
+#endif
 DefineTag(tcpRetrans, 0);
 DefineTag(pktPreAuth, 0);
 DefineTag(keyExDrop, 0);
@@ -53,6 +58,10 @@ NTSTATUS CXnIp::IpInit(XNetInitParams * pxnip)
     status = DhcpInit();
     if (!NT_SUCCESS(status))
         return(status);
+
+#ifdef XNET_FEATURE_IPCFG
+    IpConfigInit();
+#endif
 
     _pKeyReg = (CKeyReg *)SysAllocZ(cfgKeyRegMax * sizeof(CKeyReg), PTAG_CKeyReg);
 
@@ -105,8 +114,8 @@ NTSTATUS CXnIp::IpInit(XNetInitParams * pxnip)
 
 #if defined(XNET_FEATURE_SG) && defined(XNET_FEATURE_INSECURE)
     Rand(_abDhXNull, sizeof(_abDhXNull));
-    XcModExp((DWORD *)_abDhGXNull, (DWORD *)g_abOakleyGroup1Base,
-             (DWORD *)_abDhXNull, (DWORD *)g_abOakleyGroup1Mod, CBDHG1 / sizeof(DWORD));
+    XcModExp((DWORD *)_abDhGXNull, (DWORD *)g_abOakleyGroup1BaseIntel,
+             (DWORD *)_abDhXNull, (DWORD *)g_abOakleyGroup1ModIntel, CBDHG1 / sizeof(DWORD));
 #endif
 
     return(NETERR_OK);
@@ -135,6 +144,9 @@ void CXnIp::IpTerm()
     if (TestInitFlag(INITF_IP))
     {
         DhcpTerm();
+#ifdef XNET_FEATURE_IPCFG
+        IpConfigTerm();
+#endif
         RouteTerm();
         FragTerm();
 
@@ -160,10 +172,14 @@ void CXnIp::IpTerm()
 
             for (; cSecReg > 0; ++pSecReg, --cSecReg)
             {
+#ifdef XNET_FEATURE_IPCFG
+                SecRegSetFree(pSecReg, 0);
+#else
                 if (pSecReg->_dwSpiRecv)
                 {
                     SecRegFree(pSecReg);
                 }
+#endif
             }
 
             SysFree(_pSecReg);
@@ -179,6 +195,7 @@ void CXnIp::IpTerm()
 // IpConfig
 // ---------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG   // replaced by ipcfg.cpp
 INT CXnIp::IpConfig(const XNetConfigParams * pxncp, DWORD dwFlags)
 {
     ICHECK(IP, USER|UDPC);
@@ -206,6 +223,8 @@ INT CXnIp::IpGetConfigStatus(XNetConfigStatus * pxncs)
     return(0);
 }
 
+#endif // !XNET_FEATURE_IPCFG
+
 // ---------------------------------------------------------------------------------------
 // Utilities
 // ---------------------------------------------------------------------------------------
@@ -223,7 +242,7 @@ void CXnIp::IpSetAddress(CIpAddr ipa, CIpAddr ipaMask)
     else if (!ipa.IsValidUnicast())
     {
         TraceSz4(Warning, "IpSetAddress - Cannot set IP address to %s (reason %d/%d/%d)",
-                 ipa.Str, ipa.IsBroadcast(), ipa.IsMulticast(), ipa.IsLoopback());
+                 ipa.Str(), ipa.IsBroadcast(), ipa.IsMulticast(), ipa.IsLoopback());
         ipa = 0;
         ipaMask = 0;
     }
@@ -301,6 +320,17 @@ void CXnIp::IpRecv(CPacket * ppkt)
         return;
     }
 
+#ifdef XNET_FEATURE_IPCFG
+    // RXDK (5849): a packet carried in a PPPoE session must be addressed to our IP address.
+
+    if (ppkt->IsPpp() && pIpHdr->_ipaDst != _ipa)
+    {
+        TraceSz3(pktRecv, "[DISCARD] IP packet via PPPoE from %s to %s but my IP is %s",
+                 pIpHdr->_ipaSrc.Str(), pIpHdr->_ipaDst.Str(), _ipa.Str());
+        return;
+    }
+#endif
+
     // Change the size of the packet to match the size specified in the IP header.  An
     // ethernet frame, especially a small one, can sometimes be longer than the IP
     // packet length.  We've already checked above that the ethernet frame is at least
@@ -340,7 +370,7 @@ void CXnIp::IpRecv(CPacket * ppkt)
 
     if (ipaDst == 0)
     {
-        TraceSz(pktWarn, "[DISCARD] Destination address is zero");
+        TraceSz(pktWarn, "[DISCARD] IP packet destination address is zero");
         return;
     }
 
@@ -350,24 +380,47 @@ void CXnIp::IpRecv(CPacket * ppkt)
         return;
     }
 
+#ifdef XNET_FEATURE_IPCFG
+    if (ipaSrc.IsBroadcast())
+    {
+        TraceSz1(pktRecv, "[DISCARD] IP packet has source address %s", ipaSrc.Str());
+        return;
+    }
+#else
     if (ipaSrc.IsBroadcast() || (ipaSrc == 0 && !IsGateway(0)))
     {
         TraceSz1(pktRecv, "[DISCARD] Source address is %s", ipaSrc == 0 ? "zero" : "broadcast");
         return;
     }
+#endif
 
     if (!ppkt->TestFlags(PKTF_RECV_LOOPBACK))
     {
+#ifdef XNET_FEATURE_IPCFG
+        if (ipaDst.IsLoopback() || ipaSrc.IsLoopback() || (ipaSrc == _ipa && ipaSrc != 0))
+#else
         if (ipaDst.IsLoopback() || ipaSrc.IsLoopback() || ipaSrc == _ipa)
+#endif
         {
             TraceSz3(pktRecv, "[DISCARD] IP loopback addresses received via link-level (%d,%d,%d)",
                     ipaDst.IsLoopback(), ipaSrc.IsLoopback(), ipaSrc == _ipa);
             return;
         }
 
+#ifdef XNET_FEATURE_IPCFG
+        // RXDK (5849): UDP datagrams to the DHCP client port are let through whatever their
+        // destination address, and there is no gateway exemption.
+
+        if (!ppkt->TestFlags(PKTF_RECV_BROADCAST) && !ipaDst.IsBroadcast() && _ipa != ipaDst &&
+            (pIpHdr->_bProtocol != IPPROTOCOL_UDP || cbLen < cbHdrLen + sizeof(CUdpHdr) ||
+             ((CUdpHdr *)((BYTE *)pIpHdr + cbHdrLen))->_ipportDst != HTONS(68)) &&
+            (ipaDst != IPADDR_SECURE_DEFAULT || pIpHdr->_bProtocol != IPPROTOCOL_UDP))
+        {
+#else
         if (!ppkt->TestFlags(PKTF_RECV_BROADCAST) && !ipaDst.IsBroadcast() && !IsGateway(0))
         {
             if (_ipa != ipaDst && (ipaDst != IPADDR_SECURE_DEFAULT || pIpHdr->_bProtocol != IPPROTOCOL_UDP))
+#endif
             {
             #if DBG
                 BYTE bProtocol = pIpHdr->_bProtocol;
@@ -386,7 +439,7 @@ void CXnIp::IpRecv(CPacket * ppkt)
     if (pIpHdr->_wFragOff & HTONS(MORE_FRAGMENTS|FRAGOFFSET_MASK))
     {
 #ifdef XNET_FEATURE_FRAG
-    #ifdef XNET_FEATURE_FRAG_LOOPBACK
+    #if defined(XNET_FEATURE_FRAG_LOOPBACK) && !defined(XNET_FEATURE_IPCFG)
         if (ppkt->TestFlags(PKTF_RECV_BROADCAST))
     #else
         if (ppkt->TestFlags(PKTF_RECV_BROADCAST|PKTF_RECV_LOOPBACK))
@@ -438,6 +491,7 @@ void CXnIp::IpRecv(CPacket * ppkt)
     return;
 }
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvUdp(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbLen)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -496,7 +550,11 @@ void CXnIp::IpRecvUdp(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
             if (pUdpHdr->_ipportDst == DHCP_CLIENT_PORT)
             {
                 TraceSz(pktRecv, "[DHCPRECV]");
+#ifdef XNET_FEATURE_IPCFG
+                IpRecvDhcp(ppkt, pUdpHdr, cbLen - sizeof(CUdpHdr));
+#else
                 DhcpRecv(ppkt, pUdpHdr, cbLen - sizeof(CUdpHdr));
+#endif
                 return;
             }
 #endif
@@ -531,7 +589,9 @@ void CXnIp::IpRecvUdp(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT c
 
     UdpRecv(ppkt, pIpHdr, pUdpHdr, cbLen - sizeof(CUdpHdr));
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvTcp(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbLen)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -592,7 +652,9 @@ void CXnIp::IpRecvTcp(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT c
 
     TcpRecv(ppkt, pIpHdr, pTcpHdr, cbHdrLen, cbLen - cbHdrLen);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvEsp(CPacket * ppkt, CIpHdr * pIpHdr, CEspHdr * pEspHdr, UINT cbLen)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -876,7 +938,9 @@ void CXnIp::IpRecvEsp(CPacket * ppkt, CIpHdr * pIpHdr, CEspHdr * pEspHdr, UINT c
         IpRecvSecMsg(ppkt, pSecReg, dwSeq, (CSecMsgHdr *)pb, cbLen);
     }
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvKeyEx(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExHdr * pKeyExHdr, UINT cbKeyEx)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -916,7 +980,9 @@ void CXnIp::IpRecvKeyEx(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyE
              ipaSrc.Str(), NTOHS(ipportSrc), pKeyExHdr->_wType);
     return;
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvKeyExXbToXb(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExXbToXb * pKeyExXbToXb, UINT cbKeyEx)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -1288,6 +1354,7 @@ void CXnIp::IpRecvKeyExXbToXb(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc,
             SecRegXmitQueue(pSecReg);
     }
 }
+#endif // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_SG
 
@@ -1661,6 +1728,7 @@ ApRepDone:
 
 #endif
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpRecvSecMsg(CPacket * ppkt, CSecReg * pSecReg, DWORD dwSeq, CSecMsgHdr * pSecMsgHdr, UINT cb)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -1820,11 +1888,13 @@ void CXnIp::IpRecvSecMsg(CPacket * ppkt, CSecReg * pSecReg, DWORD dwSeq, CSecMsg
              pSecReg->Str(), pSecMsgHdr->_wType, pSecMsgHdr->_cbEnt - sizeof(CSecMsgHdr));
     return;
 }
+#endif // !XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CXnIp (Xmit)
 // ---------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmit(CPacket * ppkt, CRouteEntry ** pprte)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -1905,7 +1975,9 @@ void CXnIp::IpXmit(CPacket * ppkt, CRouteEntry ** pprte)
     TraceSz1(pktWarn, "[DISCARD] %s is not a registered secure address", ipaDst.Str());
     EnetXmit(ppkt, 0);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitEsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -2000,7 +2072,7 @@ void CXnIp::IpXmitEsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte)
         if (pSecReg == NULL)
             Rand(pb, XC_SERVICE_DES_BLOCKLEN);
         else
-            memcpy(pb, pSecReg->_abIv, XC_SERVICE_DES_BLOCKLEN);
+            memcpy(pb, SECREG_IVXMIT(pSecReg), XC_SERVICE_DES_BLOCKLEN);
 
         Assert(cb == ROUNDUP8(cb));
 
@@ -2013,7 +2085,7 @@ void CXnIp::IpXmitEsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte)
             // extends the cipher-block-chaining and prevents us from having to call Rand
             // for each packet.
 
-            memcpy(pSecReg->_abIv, pb + cb - XC_SERVICE_DES_BLOCKLEN, XC_SERVICE_DES_BLOCKLEN);
+            memcpy(SECREG_IVXMIT(pSecReg), pb + cb - XC_SERVICE_DES_BLOCKLEN, XC_SERVICE_DES_BLOCKLEN);
         }
     }
 
@@ -2033,7 +2105,9 @@ void CXnIp::IpXmitEsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte)
 
     IpXmitIp(ppkt, pprte);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitKeyEx(CSecReg * pSecReg)
 {
     if (pSecReg->_bState == SR_STATE_IDLE)
@@ -2055,7 +2129,9 @@ void CXnIp::IpXmitKeyEx(CSecReg * pSecReg)
 
     IpXmitKeyExXbToXb(pSecReg);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitKeyExXbToXb(CSecReg * pSecReg, BOOL fInhibitNatOpen)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -2197,7 +2273,9 @@ void CXnIp::IpXmitKeyExXbToXb(CSecReg * pSecReg, BOOL fInhibitNatOpen)
 
     IpXmitIp(ppkt, NULL);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpFillKeyExXbToXb(CSecReg * pSecReg, CKeyExXbToXb * pKeyExXbToXb)
 {
     memset(pKeyExXbToXb, 0, sizeof(CKeyExXbToXb));
@@ -2263,6 +2341,7 @@ void CXnIp::IpFillKeyExXbToXb(CSecReg * pSecReg, CKeyExXbToXb * pKeyExXbToXb)
            (BYTE *)pKeyExXbToXb, (BYTE *)pKeyExSha - (BYTE *)pKeyExXbToXb,
            NULL, 0, (BYTE *)(pKeyExSha + 1));
 }
+#endif // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_SG
 
@@ -2470,6 +2549,7 @@ ApReqDone:
 
 #endif
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitSecMsg(CSecReg * pSecReg, WORD wType, void * pv1, UINT cb1, void * pv2, UINT cb2)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -2509,13 +2589,16 @@ void CXnIp::IpXmitSecMsg(CSecReg * pSecReg, WORD wType, void * pv1, UINT cb1, vo
 
     IpXmitEsp(ppkt, pSecReg, NULL);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitSecMsgDelete(CSecReg * pSecReg, DWORD dwReason)
 {
     ICHECK(IP, UDPC|SDPC);
 
     IpXmitSecMsg(pSecReg, SECMSG_TYPE_DELETE, &dwReason, sizeof(dwReason));
 }
+#endif // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_SG
 
@@ -2607,6 +2690,7 @@ void CXnIp::IpXmitSecMsgXbToSgPulse(CSecReg * pSecReg)
 
 #endif
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpXmitIp(CPacket * ppkt, CRouteEntry ** pprte)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -2713,11 +2797,13 @@ void CXnIp::IpXmitIp(CPacket * ppkt, CRouteEntry ** pprte)
     EnetXmit(ppkt, ipaDst);
     return;
 }
+#endif // !XNET_FEATURE_IPCFG
 
 // --------------------------------------------------------------------------------------
 // CXnIp (Xmit Helpers)
 // --------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpFillAndXmit(CPacket * ppkt, CIpAddr ipaDst, BYTE bProtocol, CRouteEntry ** pprte)
 {
     ICHECK(IP, USER|UDPC|SDPC);
@@ -2725,7 +2811,9 @@ void CXnIp::IpFillAndXmit(CPacket * ppkt, CIpAddr ipaDst, BYTE bProtocol, CRoute
     RaiseToDpc();
     IpXmit(ppkt, pprte);
 }
+#endif // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::IpFillHdr(CPacket * ppkt, CIpAddr ipaDst, BYTE bProtocol)
 {
     ICHECK(IP, USER|UDPC|SDPC);
@@ -2743,6 +2831,7 @@ void CXnIp::IpFillHdr(CPacket * ppkt, CIpAddr ipaDst, BYTE bProtocol)
     pIpHdr->_ipaSrc     = 0;
     pIpHdr->_ipaDst     = ipaDst;
 }
+#endif // !XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CXnIp (Frag)
@@ -2854,9 +2943,15 @@ void CXnIp::FragRecv(CPacket * ppkt, CIpHdr * pIpHdr, UINT cbHdrLen, UINT cbLen)
         cbPkt += ((cfgIpFragMaxPacketDiv256 * 256) / 8 + 7) / 8;
         cbPkt  = ROUNDUP4(cbPkt);
 
+#ifdef XNET_FEATURE_IPCFG
+        ppktFrag = (CFragPacket *)PacketAlloc(PTAG_CFragPacket, PKTF_TYPE_ENET|PKTF_POOLALLOC,
+                                              cfgIpFragMaxPacketDiv256 * 256, 0,
+                                              cbPkt, (PFNPKTFREE)&CXnIp::FragFree);
+#else
         ppktFrag = (CFragPacket *)PacketAlloc(PTAG_CFragPacket, PKTF_TYPE_ENET|PKTF_POOLALLOC,
                                               cfgIpFragMaxPacketDiv256 * 256,
                                               cbPkt, (PFNPKTFREE)&CXnIp::FragFree);
+#endif
 
         if (ppktFrag == NULL)
         {
@@ -3340,8 +3435,8 @@ INT CXnIp::IpRegisterKey(const XNKID * pxnkid, const XNKEY * pxnkey)
     // Generate a diffie-hellman X and g^X for use in key-exchange
 
     Rand(abDhX, sizeof(abDhX));
-    XcModExp((DWORD *)abDhGX, (DWORD *)g_abOakleyGroup1Base, (DWORD *)abDhX,
-             (DWORD *)g_abOakleyGroup1Mod, CBDHG1 / sizeof(DWORD));
+    XcModExp((DWORD *)abDhGX, (DWORD *)g_abOakleyGroup1BaseIntel, (DWORD *)abDhX,
+             (DWORD *)g_abOakleyGroup1ModIntel, CBDHG1 / sizeof(DWORD));
 
     RaiseToDpc();
 
@@ -3362,11 +3457,22 @@ INT CXnIp::IpRegisterKey(const XNKID * pxnkid, const XNKEY * pxnkey)
     pKeyReg = &_pKeyReg[_cKeyReg++];
     pKeyReg->_xnkid = *pxnkid;
     memcpy(pKeyReg->_abKeySha, abHash, sizeof(pKeyReg->_abKeySha));
+#ifdef XNET_FEATURE_IPCFG
+    // RXDK: the 5849 xbdm image does not contain IpRegisterKey (never called there), so the
+    // 24-byte key-exchange key derivation is not recoverable; stretch the digest to fill it.
+    memcpy(pKeyReg->_abKeyDes, abHash, sizeof(abHash));
+    memcpy(pKeyReg->_abKeyDes + sizeof(abHash), abHash, sizeof(pKeyReg->_abKeyDes) - sizeof(abHash));
+#else
     memcpy(pKeyReg->_abKeyDes, &abHash[sizeof(abHash) - sizeof(pKeyReg->_abKeyDes)], sizeof(pKeyReg->_abKeyDes));
+#endif
     memcpy(pKeyReg->_abDhX, abDhX, sizeof(pKeyReg->_abDhX));
     memcpy(pKeyReg->_abDhGX, abDhGX, sizeof(pKeyReg->_abDhGX));
     XcDESKeyParity(pKeyReg->_abKeyDes, sizeof(pKeyReg->_abKeyDes));
+#ifdef XNET_FEATURE_IPCFG
+    pKeyReg->_pQosSrv = NULL;
+#else
     pKeyReg->_pQosReg = NULL;
+#endif
 
     TraceSz1(secStat, "XNKID %s: Registered", HexStr(pxnkid->ab, sizeof(pxnkid->ab)));
 
@@ -3397,6 +3503,11 @@ INT CXnIp::IpUnregisterKey(const XNKID * pxnkid)
         return(WSAEINVAL);
     }
 
+#ifdef XNET_FEATURE_IPCFG
+    IpQosSrvFree(pKeyReg->_pQosSrv);
+    pKeyReg->_pQosSrv = NULL;
+#endif
+
 #if 0
 //@@@
     if (pKeyReg->_pbQos)
@@ -3426,6 +3537,10 @@ INT CXnIp::IpUnregisterKey(const XNKID * pxnkid)
         {
             if (pSecReg->_pKeyReg == pKeyReg)
             {
+#ifdef XNET_FEATURE_IPCFG
+                // SecRegSetFree -> SecRegSetTerm sends the SecMsg delete with this reason
+                SecRegSetFree(pSecReg, SECMSG_DELETE_UNREGISTER);
+#else
                 if (pSecReg->IsXmitReady() && !pSecReg->TestFlags(SRF_SECMSG_DELETE))
                 {
                     pSecReg->SetFlags(SRF_SECMSG_DELETE);
@@ -3433,6 +3548,7 @@ INT CXnIp::IpUnregisterKey(const XNKID * pxnkid)
                 }
 
                 SecRegFree(pSecReg);
+#endif
             }
             else if (pSecReg->_pKeyReg == pKeyRegLast)
             {
@@ -3704,12 +3820,16 @@ INT CXnIp::IpUnregisterInAddr(const CIpAddr ipa)
     {
         // Shutdown the security association and let the other side know if necessary.
 
+#ifdef XNET_FEATURE_IPCFG
+        SecRegSetFree(pSecReg, SECMSG_DELETE_SHUTDOWN);     // SetTerm sends the delete if the exchange completed
+#else
         if (pSecReg->IsXmitReady() && !pSecReg->TestFlags(SRF_SECMSG_DELETE))
         {
             IpXmitSecMsgDelete(pSecReg, SECMSG_DELETE_SHUTDOWN);
         }
 
         SecRegFree(pSecReg);
+#endif
     }
 
     return(0);
@@ -3719,6 +3839,7 @@ INT CXnIp::IpUnregisterInAddr(const CIpAddr ipa)
 // CXnIp (SecRegLookup / SecRegAlloc / SecRegFree)
 // ---------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG
 CXnIp::CSecReg * CXnIp::SecRegLookup(const XNADDR * pxna, const XNKID * pxnkid)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3742,6 +3863,7 @@ CXnIp::CSecReg * CXnIp::SecRegLookup(const XNADDR * pxna, const XNKID * pxnkid)
 
     return(NULL);
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_SG
 
@@ -3775,6 +3897,7 @@ CXnIp::CSecReg * CXnIp::SecRegLookup(const CIpAddr ipa, DWORD dwServiceId, const
 
 #endif
 
+#ifndef XNET_FEATURE_IPCFG
 CXnIp::CSecReg * CXnIp::SecRegLookup(DWORD dwSpiRecv)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3798,7 +3921,9 @@ CXnIp::CSecReg * CXnIp::SecRegLookup(DWORD dwSpiRecv)
 
     return(pSecReg);
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 CXnIp::CSecReg * CXnIp::SecRegAlloc()
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3831,7 +3956,9 @@ CXnIp::CSecReg * CXnIp::SecRegAlloc()
 
     return(pSecReg);
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 CXnIp::CSecReg * CXnIp::SecRegAlloc(const XNADDR * pxna, CKeyReg * pKeyReg)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3865,6 +3992,7 @@ CXnIp::CSecReg * CXnIp::SecRegAlloc(const XNADDR * pxna, CKeyReg * pKeyReg)
 
     return(pSecReg);
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_SG
 
@@ -3889,6 +4017,7 @@ CXnIp::CSecReg * CXnIp::SecRegAlloc(const CIpAddr ipa, DWORD dwServiceId)
 
 #endif
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegFree(CSecReg * pSecReg)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3900,11 +4029,13 @@ void CXnIp::SecRegFree(CSecReg * pSecReg)
         memset(pSecReg, 0, sizeof(CSecReg));
     }
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CXnIp (SecReg state machine)
 // ---------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegEnqueue(CSecReg * pSecReg, CPacket * ppkt)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3924,7 +4055,9 @@ void CXnIp::SecRegEnqueue(CSecReg * pSecReg, CPacket * ppkt)
 
     TraceSz2(secStat, "Packet enqueued to %s (%d waiting)", pSecReg->Str(), pSecReg->_pqWait.Count());
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegXmitQueue(CSecReg * pSecReg)
 {
     if (!pSecReg->_pqWait.IsEmpty())
@@ -3940,7 +4073,9 @@ void CXnIp::SecRegXmitQueue(CSecReg * pSecReg)
         while (!pSecReg->_pqWait.IsEmpty());
     }
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegShutdown(BOOL fOnlineOnly)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -3968,7 +4103,9 @@ void CXnIp::SecRegShutdown(BOOL fOnlineOnly)
         }
     }
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegSetIdle(CSecReg * pSecReg)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -4010,7 +4147,9 @@ void CXnIp::SecRegSetIdle(CSecReg * pSecReg)
 
 #endif
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegSetTicks(CSecReg * pSecReg)
 {
     ICHECK(IP, UDPC|SDPC);
@@ -4021,6 +4160,7 @@ void CXnIp::SecRegSetTicks(CSecReg * pSecReg)
     pSecReg->_dwTickPulseTimeout = cfgSecRegPulseTimeoutInSeconds * TICKS_PER_SECOND;
     pSecReg->_dwTickTimeout      = cfgSecRegTimeoutInSecondsDiv10 * 10 * TICKS_PER_SECOND;
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 void CXnIp::SecRegSetOwned(CIpAddr ipa)
 {
@@ -4039,6 +4179,7 @@ void CXnIp::SecRegSetOwned(CIpAddr ipa)
     }
 }
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegSetKey(CSecReg * pSecReg, BYTE * pbKeyHmac, UINT cbKeyHmac, BYTE * pbDhX, UINT cbDhX,
                          BYTE * pbDhGY, UINT cbDhGY, BOOL fInitiator)
 {
@@ -4050,7 +4191,7 @@ void CXnIp::SecRegSetKey(CSecReg * pSecReg, BYTE * pbKeyHmac, UINT cbKeyHmac, BY
 
     Assert(cbDhX == CBDHG1);
     Assert(cbDhGY == CBDHG1);
-    XcModExp((DWORD *)abDhGXY, (DWORD *)pbDhGY, (DWORD *)pbDhX, (DWORD *)g_abOakleyGroup1Mod, CBDHG1 / sizeof(DWORD));
+    XcModExp((DWORD *)abDhGXY, (DWORD *)pbDhGY, (DWORD *)pbDhX, (DWORD *)g_abOakleyGroup1ModIntel, CBDHG1 / sizeof(DWORD));
 
     BYTE * pbKeyOut = fInitiator ? pSecReg->_abKeyShaXmit : pSecReg->_abKeyShaRecv;
 
@@ -4070,7 +4211,9 @@ void CXnIp::SecRegSetKey(CSecReg * pSecReg, BYTE * pbKeyHmac, UINT cbKeyHmac, BY
     XcDESKeyParity(pSecReg->_abKeyDesXmit, sizeof(pSecReg->_abKeyDesXmit));
     XcDESKeyParity(pSecReg->_abKeyDesRecv, sizeof(pSecReg->_abKeyDesRecv));
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegTimer(CTimer * pt)
 {
     ICHECK(IP, SDPC);
@@ -4099,7 +4242,9 @@ void CXnIp::SecRegTimer(CTimer * pt)
         IpXmitKeyEx(pSecReg);
     }
 }
+#endif  // !XNET_FEATURE_IPCFG
 
+#ifndef XNET_FEATURE_IPCFG
 void CXnIp::SecRegProbe()
 {
     ICHECK(IP, SDPC);
@@ -4193,9 +4338,11 @@ void CXnIp::SecRegProbe()
 
     _pSecRegProbe = pSecReg;
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_TRACE
 
+#ifndef XNET_FEATURE_IPCFG
 char * CXnIp::CSecReg::Str()
 {
     #define SECREG_STR_BUFFS    32
@@ -4208,6 +4355,7 @@ char * CXnIp::CSecReg::Str()
            _bState == SR_STATE_RESPSENT ? "/RSENT" : "/READY");
     return(pch);
 }
+#endif  // !XNET_FEATURE_IPCFG
 
 #endif
 
@@ -4215,6 +4363,7 @@ char * CXnIp::CSecReg::Str()
 // CXnIp (IpDecrypt)
 // ---------------------------------------------------------------------------------------
 
+#ifndef XNET_FEATURE_IPCFG
 BOOL CXnIp::IpDecrypt(CPacket * ppkt, CIpAddr ipaDst)
 {
     ICHECK(IP, USER|UDPC|SDPC);
@@ -4262,6 +4411,7 @@ BOOL CXnIp::IpDecrypt(CPacket * ppkt, CIpAddr ipaDst)
 
     return(TRUE);
 }
+#endif // !XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CXnIp (GetXnAddr)
@@ -4292,7 +4442,11 @@ DWORD CXnIp::IpGetXnAddr(XNADDR * pxna)
 
 #endif
 
-#ifdef XNET_FEATURE_DHCP
+#ifdef XNET_FEATURE_IPCFG
+
+    dwFlags = IpConfigXnAddrFlags();
+
+#elif defined(XNET_FEATURE_DHCP)
 
     if (_options._gatewayCount > 0)
         dwFlags |= XNET_GET_XNADDR_GATEWAY;

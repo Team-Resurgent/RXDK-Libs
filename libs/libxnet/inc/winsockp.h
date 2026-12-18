@@ -39,20 +39,48 @@ extern "C" {
 
 #include <pshpack1.h>
 
+/* 5849 layout (recovered from the CodeView types of the 5849 xnet.lib).  The *Legacy
+ * fields are the pre-5849 static address block at the same offsets. */
 typedef struct {
-    BYTE        abSeed[20];                     // Last random seed
-    IN_ADDR     ina;                            // Static IP address (0 for DHCP)
-    IN_ADDR     inaMask;                        // Static IP subnet mask
-    IN_ADDR     inaGateway;                     // Static gateway IP address
-    IN_ADDR     inaDnsPrimary;                  // Static primary DNS server IP address
-    IN_ADDR     inaDnsSecondary;                // Static secondary DNS server IP address
-    char        achDhcpHostName[64];            // Host name for DHCP ("" means no host name)
-    char        achPppUserName[64];             // User name for PPPoE ("" means no PPPoE)
-    char        achPppPassword[64];             // User password for PPPoE
-    char        achPppServer[64];               // Server name for PPPoE ("" ok)
-    BYTE        abReserved[192];                // Reserved (makes structure 492 bytes)
-    DWORD       dwSigEnd;                       // XNET_CONFIG_PARAMS_SIGEND
+    BYTE        abSeed[20];                     // +0x00 Last random seed
+    IN_ADDR     inaLegacy;                      // +0x14
+    IN_ADDR     inaMaskLegacy;                  // +0x18
+    IN_ADDR     inaGatewayLegacy;               // +0x1c
+    IN_ADDR     inaDnsPrimaryLegacy;            // +0x20
+    IN_ADDR     inaDnsSecondaryLegacy;          // +0x24
+    BYTE        abHash[20];                     // +0x28
+    DWORD       dwSigBeg;                       // +0x3c XNET_CONFIG_PARAMS_SIGBEG
+    WORD        wFlags;                         // +0x40 XNET_CONFIG_PARAMS_FLAG_*
+    BYTE        abEnet[6];                      // +0x42 Ethernet address override
+    IN_ADDR     ina;                            // +0x48 Static IP address
+    IN_ADDR     inaMask;                        // +0x4c Static subnet mask
+    IN_ADDR     inaGateway;                     // +0x50 Static gateway
+    IN_ADDR     ainaDnsServers[2];              // +0x54 Static DNS servers
+    char        achDhcpHostName[40];            // +0x5c DHCP host name
+    char        achPppoeUserName[64];           // +0x84
+    char        achPppoePassword[64];           // +0xc4
+    char        achPppoeServer[40];             // +0x104
+    char        achPppoeService[40];            // +0x12c
+    LARGE_INTEGER liTimeOfLease;                // +0x154 Saved DHCP lease
+    DWORD       dwSecsInLease;                  // +0x15c
+    IN_ADDR     inaLease;                       // +0x160
+    IN_ADDR     inaMaskLease;                   // +0x164
+    IN_ADDR     inaServerLease;                 // +0x168
+    IN_ADDR     ainaGatewaysLease[4];           // +0x16c
+    IN_ADDR     ainaDnsServersLease[4];         // +0x17c
+    BYTE        abEnetUPnP[6];                  // +0x18c
+    WORD        wPortUPnP;                      // +0x192
+    BYTE        abEnetPppoeServer[6];           // +0x194
+    WORD        wPppoeSessionId;                // +0x19a
+    BYTE        abReserved[0x4c];               // +0x19c
+    DWORD       dwSigEnd;                       // +0x1e8 XNET_CONFIG_PARAMS_SIGEND
 } XNetConfigParams;
+
+// Meaning of wFlags as used by the 5849 IpConfig (names are ours)
+#define XNET_CONFIG_PARAMS_FLAG_ENET    0x0001  // abEnet is valid
+#define XNET_CONFIG_PARAMS_FLAG_PPPOE   0x0002  // PPPoE credentials are valid
+#define XNET_CONFIG_PARAMS_FLAG_STATIC  0x0004  // ina/inaMask/inaGateway are valid
+#define XNET_CONFIG_PARAMS_FLAG_DNS     0x0008  // ainaDnsServers is valid
 
 typedef int __farf__XNetConfigParams[sizeof(XNetConfigParams) == 492];
 
@@ -63,15 +91,26 @@ typedef int __farf__XNetConfigParams[sizeof(XNetConfigParams) == 492];
 #define XNET_CONFIG_TROUBLESHOOT_PPPOE  0x0002  // Attempt to discover PPPoE concentrators
 
 typedef struct {
-    DWORD       dwFlags;                        // See XNET_STATUS_* below
-    IN_ADDR     ina;                            // IP address
-    IN_ADDR     inaMask;                        // IP subnet mask
-    IN_ADDR     inaGateway;                     // Gateway IP address
-    IN_ADDR     inaDnsPrimary;                  // Primary DNS server IP address
-    IN_ADDR     inaDnsSecondary;                // Secondary DNS server IP address
-    IN_ADDR     inaDhcpServer;                  // IP address of DHCP server
-    char        achPppServer[64][4];            // PPPoE concentrators discovered
-} XNetConfigStatus;
+    char        achServer[40];                  // PPPoE concentrator name
+    UINT        cpchService;                    // Number of service names
+    char *      apchService[8];                 // Service names (point into achBuffer)
+    char        achBuffer[320];
+} XNetConfigPppoe;                              // 396 bytes
+
+typedef struct {
+    DWORD       dwFlags;                        // +0x00 See XNET_STATUS_* below
+    IN_ADDR     ina;                            // +0x04 IP address
+    IN_ADDR     inaMask;                        // +0x08 IP subnet mask
+    IN_ADDR     ainaGateways[4];                // +0x0c Gateways
+    IN_ADDR     ainaDnsServers[4];              // +0x1c DNS servers
+    UINT        cConfigPppoe;                   // +0x2c Number of PPPoE concentrators found
+    XNetConfigPppoe * pConfigPppoe;             // +0x30
+    BOOL        fConfigUPnP;                    // +0x34 UPnP gateway known
+    WORD        wPortUPnP;                      // +0x38
+} XNetConfigStatus;                             // 58 bytes
+
+typedef int __farf__XNetConfigStatus[sizeof(XNetConfigStatus) == 58];
+typedef int __farf__XNetConfigPppoe[sizeof(XNetConfigPppoe) == 396];
 
 #define XNET_STATUS_PENDING             0x0001  // XNet configuration is not yet complete
 #define XNET_STATUS_PPPOE_DISCOVERED    0x0002  // One or more PPPoE concentrators found

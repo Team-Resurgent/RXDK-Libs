@@ -17,6 +17,13 @@
 
 #include "xnp.h"
 #include "xnver.h"
+// Old libxnet parameters that the 5849 parameter table no longer has; kept so the legacy
+// DHCP client keeps its behaviour until ipcfg.cpp replaces this file.
+#define cfgDhcpRetryCount               cfgDhcpDiscoverRetryCount
+#define cfgDhcpDefaultLeaseTimeInDays   0
+#define cfgAutoIpMaxAttempts            cfgAutoIPDiscoverLoopLimit
+#define cfgAutoIpRexmitTimeoutInSeconds 2
+#define cfgAutoIpRetriesPerAttempt      2
 
 DefineTag(dhcp, 0);
 
@@ -358,34 +365,34 @@ INT CXnIp::DhcpConfig(const XNetConfigParams * pxncp)
 
     //@@@ Cannot be reconfigured.  Need DHCP rewrite.
 
-    _activeaddr = pxncp->ina.s_addr;
+    _activeaddr = pxncp->inaLegacy.s_addr;
 
     if (_activeaddr != 0)
     {
-        _activemask = pxncp->inaMask.s_addr;
+        _activemask = pxncp->inaMaskLegacy.s_addr;
 
         if (_activemask == 0 || !_activemask.IsValidMask())
             _activemask = _activeaddr.DefaultMask();
 
         _options._gatewayCount = 0;
 
-        if (pxncp->inaGateway.s_addr != 0)
+        if (pxncp->inaGatewayLegacy.s_addr != 0)
         {
-            _options._gateways[_options._gatewayCount] = pxncp->inaGateway.s_addr;
+            _options._gateways[_options._gatewayCount] = pxncp->inaGatewayLegacy.s_addr;
             _options._gatewayCount += 1;
         }
 
         _options._dnsServerCount = 0;
 
-        if (pxncp->inaDnsPrimary.s_addr != 0)
+        if (pxncp->inaDnsPrimaryLegacy.s_addr != 0)
         {
-            _options._dnsServers[_options._dnsServerCount] = pxncp->inaDnsPrimary.s_addr;
+            _options._dnsServers[_options._dnsServerCount] = pxncp->inaDnsPrimaryLegacy.s_addr;
             _options._dnsServerCount += 1;
         }
 
-        if (pxncp->inaDnsSecondary.s_addr != 0)
+        if (pxncp->inaDnsSecondaryLegacy.s_addr != 0)
         {
-            _options._dnsServers[_options._dnsServerCount] = pxncp->inaDnsSecondary.s_addr;
+            _options._dnsServers[_options._dnsServerCount] = pxncp->inaDnsSecondaryLegacy.s_addr;
             _options._dnsServerCount += 1;
         }
     }
@@ -1799,10 +1806,12 @@ Return Value:
 
 #endif // DBG
 
+#ifndef XNET_FEATURE_IPCFG   // replaced by ipcfg.cpp
 void CXnIp::IpRecvArp(CEnetAddr * pea)
 {
     ICHECK(IP, UDPC|SDPC);
     DhcpNotifyAddressConflict();
 }
+#endif
 
 #endif // XNET_FEATURE_DHCP

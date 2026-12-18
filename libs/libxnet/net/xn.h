@@ -42,7 +42,7 @@ INLINE void DbgBreak()
 
 #ifdef XNET_FEATURE_ASSERT
 #ifdef _XBOX
-#define DbgAssert(expr,file,line,msg) RtlAssert((PVOID)((msg)?(msg):(expr)),file,line,NULL)
+#define DbgAssert(expr,file,line,msg) RtlAssert((PVOID)((msg)?(msg):(expr)),(PVOID)(file),(ULONG)(line),(PCHAR)NULL)
 #else
 int DbgAssertPop(const char * pszExpr, const char * pszFile, int iLine, const char * pszMsg);
 #define DbgAssert(expr,file,line,msg) do { if (DbgAssertPop(expr,file,line,msg)) { DbgBreak(); } } while (0)
@@ -100,6 +100,24 @@ char * __cdecl DbgAssertFmt(char const * pszFmt, ...);
 // ---------------------------------------------------------------------------------------
 // Traces
 // ---------------------------------------------------------------------------------------
+
+// No libc here: bind the kernel formatters (cdecl, exported by name from libkernel) and keep
+// the two string helpers the trace code needs inline.
+extern "C" int __cdecl XnLibcVsnprintf(char *, unsigned, const char *, char *) __asm__("__vsnprintf");
+extern "C" int __cdecl XnLibcSnprintf(char *, unsigned, const char *, ...)   __asm__("__snprintf");
+static inline char * XnLibcStrcpy(char * pszDst, const char * pszSrc)
+{
+    char * p = pszDst;
+    while ((*p++ = *pszSrc++) != 0) { }
+    return(pszDst);
+}
+static inline int XnLibcStrcmp(const char * psz1, const char * psz2)
+{
+    while (*psz1 && *psz1 == *psz2) { psz1++; psz2++; }
+    return((int)(unsigned char)*psz1 - (int)(unsigned char)*psz2);
+}
+#define _snprintf   XnLibcSnprintf
+#define _vsnprintf  XnLibcVsnprintf
 
 #ifdef XNET_FEATURE_TRACE
 void __cdecl DbgTrace(const char * szTag, const char * szFmt, ...);
@@ -184,7 +202,7 @@ ExternTag(Verbose);
 // ---------------------------------------------------------------------------------------
 
 #ifdef _XBOX
-#define Rip(sz) RIP(sz)
+#define Rip(sz) RtlRip(NULL, NULL, (PVOID)(sz))
 #elif defined(XNET_FEATURE_ASSERT)
 #define Rip(sz) AssertSz1(0, "RIP: %s", sz)
 #else
@@ -263,8 +281,11 @@ INLINE USHORT NTOHS(USHORT us) { return(NTOHS_(us)); }
 // ---------------------------------------------------------------------------------------
 
 #define CBDHG1 96
-extern "C" const BYTE g_abOakleyGroup1Mod[CBDHG1];
-extern "C" const BYTE g_abOakleyGroup1Base[CBDHG1];
+extern "C" const BYTE g_abOakleyGroup1ModIntel[CBDHG1];
+extern "C" const BYTE g_abOakleyGroup1BaseIntel[CBDHG1];
+// libxonline (logon.cpp) still refers to the pre-5849-port names; same data.
+#define g_abOakleyGroup1Mod  g_abOakleyGroup1ModIntel
+#define g_abOakleyGroup1Base g_abOakleyGroup1BaseIntel
 
 struct XOKERBINFO;
 

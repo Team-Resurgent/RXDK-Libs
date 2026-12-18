@@ -90,9 +90,32 @@ CSocket * CXnSock::SockAlloc(BOOL fTcp, BOOL fPoolAlloc)
     UINT        cb  = fTcp ? sizeof(CTcpSocket) : sizeof(CSocket);
     ULONG       tag = fTcp ? PTAG_CTcpSocket : PTAG_CSocket;
 
+    // At the socket limit, reclaim lingering TCP sockets on demand (oldest first)
+
+    while (_cSockets >= cfgSockMaxSockets)
+    {
+        CTcpSocket * pTcpLinger = NULL;
+
+        for (CSocket * ps = GetFirstSocket(); ps != NULL; ps = GetNextSocket(ps))
+        {
+            if (ps->IsTcp() && ps->IsLingering())
+            {
+                pTcpLinger = (CTcpSocket *)ps;
+                break;
+            }
+        }
+
+        if (pTcpLinger == NULL)
+            break;
+
+        TraceSz2(Warning, "Closing TCP socket %08lX with %d secs of lingering left due to demand",
+                 pTcpLinger, pTcpLinger->GetLingerTimeout());
+        SockClose(pTcpLinger, TRUE);
+    }
+
     if (_cSockets >= cfgSockMaxSockets)
     {
-        TraceSz(Warning, "Too many sockets");
+        TraceSz2(Warning, "Reached config limit for open sockets (%d/%d)", _cSockets, cfgSockMaxSockets);
         return NULL;
     }
 
@@ -2267,12 +2290,14 @@ CSocket * CSocket::Lock(SOCKET s)
         err = (lLock == SOCK_LOCK_BUSY) ? WSAEINPROGRESS : WSAENOTSOCK;
     }
 
-#if defined(XNET_FEATURE_TRACE) && !defined(XNET_FEATURE_XBDM_SERVER)
     if (err == WSAEINPROGRESS)
     {
-        TraceSz1(sockWarn, "[%X] Socket thread contention", s);
+        TraceSz1(sockWarn, "Socket %08lX is in use by another thread", s);
     }
-#endif
+    else
+    {
+        TraceSz1(sockWarn, "Socket %08lX is invalid", s);
+    }
 
     SetLastError(err);
 
@@ -2414,7 +2439,11 @@ void CXnSock::SockReqComplete(CSocket * pSocket, CSockReq * pSockReq, NTSTATUS s
 }
 
 
+#ifdef XNET_FEATURE_IPCFG
+CSocket * CXnSock::SockFindMatch(CIpPort toport, CIpAddr fromaddr, CIpPort fromport, BYTE type, BOOL fSyn)
+#else
 CSocket * CXnSock::SockFindMatch(CIpPort toport, CIpAddr fromaddr, CIpPort fromport, BYTE type)
+#endif
 {
     TCHECK(SDPC);
 
@@ -2431,6 +2460,12 @@ CSocket * CXnSock::SockFindMatch(CIpPort toport, CIpAddr fromaddr, CIpPort fromp
 
         if (pSocket->_ipportSrc != toport)
             continue;
+
+#ifdef XNET_FEATURE_IPCFG
+        // 5849: an incoming SYN never matches a lingering socket
+        if (fSyn && pSocket->TestFlags(SOCKF_LINGERING))
+            continue;
+#endif
 
         cWild = 0;
 

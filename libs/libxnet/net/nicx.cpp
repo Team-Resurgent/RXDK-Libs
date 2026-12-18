@@ -745,7 +745,7 @@ NTSTATUS CXnNic::NicInit(XNetInitParams * pxnip)
 #endif
 
     ULONG ulType, ulSize;
-    status = ExQueryNonVolatileSetting(XC_FACTORY_ETHERNET_ADDR, &ulType, (BYTE *)&_ea, sizeof(CEnetAddr), &ulSize);
+    status = ExQueryNonVolatileSetting(XC_FACTORY_ETHERNET_ADDR, &ulType, (BYTE *)&_eaBase, sizeof(CEnetAddr), &ulSize);
 
     if (!NT_SUCCESS(status) || ulSize != sizeof(CEnetAddr))
     {
@@ -761,28 +761,28 @@ NTSTATUS CXnNic::NicInit(XNetInitParams * pxnip)
 
         BYTE bAddr;
         Rand(&bAddr, sizeof(bAddr));
-        _ea._ab[1] = 0x50;
-        _ea._ab[2] = 0xF2;
-        _ea._ab[5] = (BYTE)(bAddr & 0x3E);
+        _eaBase._ab[1] = 0x50;
+        _eaBase._ab[2] = 0xF2;
+        _eaBase._ab[5] = (BYTE)(bAddr & 0x3E);
     }
 
     _dwRxPollFreq = RXPOLL_FREQ_100MPS;
 
 #ifdef XNET_FEATURE_XBDM_SERVER
 
-    if (_ea._ab[5] & 1)
+    if (_eaBase._ab[5] & 1)
     {
         TraceSz(Warning, "***************************************************************************");
-        TraceSz1(Warning, "Ethernet address of this Development Kit is incorrect (%s).", _ea.Str());
+        TraceSz1(Warning, "Ethernet address of this Development Kit is incorrect (%s).", _eaBase.Str());
         TraceSz(Warning, "The last bit of the address should not be set.  Clearing last bit and");
         TraceSz(Warning, "continuing.  There may be conflicts with other network devices as a result.");
         TraceSz(Warning, "***************************************************************************");
         
-        _ea._ab[5] &= ~1;
+        _eaBase._ab[5] &= ~1;
     }
 
-    _eaClient = _ea;    // Title always gets EEPROM address
-    _ea._ab[5] |= 1;    // Debug always gets next address
+    _eaClient = _eaBase;    // Title always gets EEPROM address
+    _eaBase._ab[5] |= 1;    // Debug always gets next address
 
     // Enable unicast reception for the Ethernet address of the title stack
 
@@ -793,15 +793,15 @@ NTSTATUS CXnNic::NicInit(XNetInitParams * pxnip)
 
     pCsr->mult_mk0 = 0xFFFFFFFF;
     pCsr->mult_mk1 = 0xFFFF;
-    pCsr->mult0    = HWADDR0(_ea._ab);
-    pCsr->mult1    = HWADDR1(_ea._ab);
+    pCsr->mult0    = HWADDR0(_eaBase._ab);
+    pCsr->mult1    = HWADDR1(_eaBase._ab);
 
 #else
 
     // Enable unicast reception for the Ethernet address of the title stack
 
-    pCsr->uni0 = HWADDR0(_ea._ab);
-    pCsr->uni1 = HWADDR1(_ea._ab);
+    pCsr->uni0 = HWADDR0(_eaBase._ab);
+    pCsr->uni1 = HWADDR1(_eaBase._ab);
 
     // Disable multicast reception
 
@@ -811,6 +811,8 @@ NTSTATUS CXnNic::NicInit(XNetInitParams * pxnip)
     pCsr->mult1    = 0xFFFF;
 
 #endif
+
+    _ea = _eaBase;
 
     // Setup transmitter and receiver
     // NOTE: nVidia NIC somehow expects the maximum
@@ -1022,7 +1024,7 @@ void CXnNic::HalShutdownNotification(HAL_SHUTDOWN_REGISTRATION * pHalShutdownReg
 
 void CXnNic::StatInit()
 {
-    _timerStats.Init((PFNTIMER)StatTimer);
+    _timerStats.Init((PFNTIMER)&CXnNic::StatTimer);
 }
 
 void CXnNic::StatTerm()
@@ -1069,6 +1071,7 @@ void CXnNic::StatTimer(CTimer * pt)
     DUMPSTAT(txDefers);
     DUMPSTAT(txExcessiveDefers);
     DUMPSTAT(txRetryErrors);
+    DUMPSTAT(txBwLimitDiscards);
     DUMPSTAT(rxMinSizeErrors);
     DUMPSTAT(rxFramingErrors);
     DUMPSTAT(rxOverFlowErrors);
@@ -1152,16 +1155,18 @@ INLINE CXnNic * CXnNic::CXbdmServer::GetXnNic()
 
 void CXnNic::CXbdmServer::NicStop()
 {
-    Assert(GetXnNic()->_pXbdmClient == NULL);
+    CXnNic * pXnNic = GetXnNic();
+    Assert(pXnNic->_pXbdmClient == NULL);
     KIRQL irql = ::KeRaiseIrqlToDpcLevel();
-    GetXnNic()->NicStop();
+    pXnNic->NicStop();
     KeGetCurrentPrcb()->DmEnetFunc = NULL;
     ::KeLowerIrql(irql);
 }
 
 NTSTATUS CXnNic::CXbdmServer::InitClient(UINT cfgRecvQ, UINT cfgXmitQ, CEnetAddr * pea, BOOL * pfLinkIsUp)
 {
-    Assert(GetXnNic()->_pXbdmClient == NULL);
+    CXnNic * pXnNic = GetXnNic();
+    Assert(pXnNic->_pXbdmClient == NULL);
     *pea = GetXnNic()->_eaClient;
     *pfLinkIsUp = GetXnNic()->TestInitFlag(INITF_CONNECTED_BOOT);
     return(NETERR_OK);
@@ -1169,9 +1174,10 @@ NTSTATUS CXnNic::CXbdmServer::InitClient(UINT cfgRecvQ, UINT cfgXmitQ, CEnetAddr
 
 void CXnNic::CXbdmServer::AttachClient(CXbdmClient * pXbdmClient)
 {
-    Assert(GetXnNic()->_pXbdmClient == NULL);
+    CXnNic * pXnNic = GetXnNic();
+    Assert(pXnNic->_pXbdmClient == NULL);
     KIRQL irql = ::KeRaiseIrqlToDpcLevel();
-    GetXnNic()->_pXbdmClient = pXbdmClient;
+    pXnNic->_pXbdmClient = pXbdmClient;
     ::KeLowerIrql(irql);
 }
 
@@ -1213,6 +1219,13 @@ BOOL CXnNic::CXbdmServer::XmitReady()
     return(fReady);
 }
 
+void CXnNic::CXbdmServer::SetEa(const BYTE * pbEa, CEnetAddr * pea)
+{
+    CXnNic * pXnNic = GetXnNic();
+    pXnNic->NicSetEa(pbEa);
+    *pea = pXnNic->_eaClient;
+}
+
 DWORD CXnNic::CXbdmServer::GetXnAddr(XNADDRXBDM * pxnaXbdm)
 {
     XNADDR xnaddr;
@@ -1236,5 +1249,75 @@ DWORD CXnNic::NicGetOtherXnAddr(XNADDR * pxna)
 
 // ---------------------------------------------------------------------------------------
 
-#endif
+// ---------------------------------------------------------------------------------------
+// NicSetEa
+// ---------------------------------------------------------------------------------------
 
+// Overrides (pbEa is a valid unicast address) or restores (pbEa == NULL) the Ethernet
+// address that the title stack receives on.  On the debug monitor side this reprograms the
+// unicast filter; on the title side the monitor is asked to do it.
+
+void CXnNic::NicSetEa(const BYTE * pbEa)
+{
+    ICHECK(NIC, UDPC|SDPC);
+
+#ifdef XNET_FEATURE_XBDM_SERVER
+
+    CEnetAddr ea = _eaBase;
+    ea._ab[5] &= ~1;
+
+    if (pbEa != NULL && (((const DWORD *)pbEa)[0] != 0 || ((const WORD *)pbEa)[2] != 0) && !(pbEa[0] & 1))
+    {
+        memcpy(&ea, pbEa, sizeof(CEnetAddr));
+    }
+
+    if (!ea.IsEqual(_eaClient))
+    {
+        NicStopXmitRecv();
+
+        PNICCSR pCsr = PNicCsr();
+        pCsr->uni0 = HWADDR0(ea._ab);
+        pCsr->uni1 = HWADDR1(ea._ab);
+
+        _eaClient = ea;
+
+        NicStartXmitRecv();
+    }
+
+#else
+
+    if (_pXbdmServer == NULL)
+    {
+        CEnetAddr ea = _eaBase;
+
+        if (pbEa != NULL && (((const DWORD *)pbEa)[0] != 0 || ((const WORD *)pbEa)[2] != 0) && !(pbEa[0] & 1))
+        {
+            memcpy(&ea, pbEa, sizeof(CEnetAddr));
+        }
+
+        if (!ea.IsEqual(_ea))
+        {
+            NicStopXmitRecv();
+
+            PNICCSR pCsr = PNicCsr();
+            pCsr->uni0 = HWADDR0(ea._ab);
+            pCsr->uni1 = HWADDR1(ea._ab);
+
+            _ea = ea;
+
+            NicStartXmitRecv();
+        }
+    }
+    else if (_pXbdmServer->CanSetEa())
+    {
+        _pXbdmServer->SetEa(pbEa, &_ea);
+    }
+    else if (pbEa != NULL)
+    {
+        TraceSz(Warning, "NicSetEa - Must upgrade XBDM for ethernet address spoofing to work");
+    }
+
+#endif
+}
+
+#endif

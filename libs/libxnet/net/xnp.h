@@ -14,6 +14,7 @@
 
 #ifndef _XNP_H
 #define _XNP_H
+#line 17 "D:\\xbox-dec03\\private\\ntos\\net\\xnp.h"
 
 // ---------------------------------------------------------------------------------------
 // To Do List
@@ -128,6 +129,9 @@
         #pragma message("Building xneto.lib")
     #endif
 #elif defined(XNET_BUILD_LIBM)
+    #ifdef XNET_FEATURE_IPCFG
+    #define XNET_FEATURE_DNS        // 5849 xbdm links ipdns.obj
+    #endif
     #define XNET_FEATURE_ARP
     #define XNET_FEATURE_DHCP
     #define XNET_FEATURE_ICMP
@@ -329,6 +333,14 @@ ExternTag(sockWarn);
     XNETPTAG(CNatPort,          'NETA') \
     XNETPTAG(CNatFilt,          'NETB') \
     XNETPTAG(QosData,           'NETC') \
+    XNETPTAG(CXn,               'NETD') \
+    XNETPTAG(LeakInfo,          'NETE') \
+    XNETPTAG(CQosPkt,           'NETF') \
+    XNETPTAG(CQosSrv,           'NETG') \
+    XNETPTAG(CQosCli,           'NETH') \
+    XNETPTAG(CPppoePkt,         'NETI') \
+    XNETPTAG(PppoeData,         'NETJ') \
+    XNETPTAG(CLcpPkt,           'NETK') \
 
 #undef  XNETPTAG
 #define XNETPTAG(_name, _tag) PTAG_##_name = NTOHL_(_tag),
@@ -407,54 +419,82 @@ enum { XNETPTAGLIST() };
 // ---------------------------------------------------------------------------------------
 
 #define XNETPARAMDEFS() \
-    DEFINE_PARAM_( 0, cfgSizeOfStruct,                         0, 0,   0) \
-    DEFINE_PARAM_( 1, cfgFlags,                                0, 0, 255) \
-    DEFINE_PARAM_( 2, cfgPrivatePoolSizeInPages,              12, 4, 255) \
-    DEFINE_PARAM_( 3, cfgEnetReceiveQueueLength,               8, 4, 255) \
-    DEFINE_PARAM_( 4, cfgIpFragMaxSimultaneous,                4, 1, 255) \
-    DEFINE_PARAM_( 5, cfgIpFragMaxPacketDiv256,                8, 4, 255) \
-    DEFINE_PARAM_( 6, cfgSockMaxSockets,                      64, 1, 255) \
-    DEFINE_PARAM_( 7, cfgSockDefaultRecvBufsizeInK,           16, 1,  63) \
-    DEFINE_PARAM_( 8, cfgSockDefaultSendBufsizeInK,           16, 1,  63) \
-    DEFINE_PARAM_( 9, cfgKeyRegMax,                            4, 1, 255) \
-    DEFINE_PARAM_(10, cfgSecRegMax,                           32, 1, 255) \
-    DEFINE_PARAM_(11, cfgQosDataLimitDiv4,                   128, 0, 255) \
-    DEFINE_PARAM (    cfgEnetTransmitQueueLength,             10, 4, 255) \
-    DEFINE_PARAM (    cfgEnetArpReqRetries,                    2, 1, 255) \
-    DEFINE_PARAM (    cfgEnetArpRexmitTimeoutInSeconds,        1, 1, 255) \
-    DEFINE_PARAM (    cfgEnetArpPosCacheTimeoutInMinutes,     10, 1, 255) \
-    DEFINE_PARAM (    cfgEnetArpNegCacheTimeoutInMinutes,      1, 1, 255) \
-    DEFINE_PARAM (    cfgIpFragTimeoutInSeconds,              60, 1, 255) \
-    DEFINE_PARAM (    cfgIpDefaultTos,                         0, 0, 255) \
-    DEFINE_PARAM (    cfgIpDefaultTtl,                        64, 1, 255) \
-    DEFINE_PARAM (    cfgAutoIpMaxAttempts,                   10, 1, 255) \
-    DEFINE_PARAM (    cfgAutoIpRexmitTimeoutInSeconds,         2, 1, 255) \
-    DEFINE_PARAM (    cfgAutoIpRetriesPerAttempt,              2, 1, 255) \
-    DEFINE_PARAM (    cfgDhcpRetryCount,                       3, 1, 255) \
-    DEFINE_PARAM (    cfgDhcpRetryMaxTimeoutInSeconds,        10, 1, 255) \
-    DEFINE_PARAM (    cfgDhcpDefaultLeaseTimeInDays,           0, 0, 255) \
-    DEFINE_PARAM (    cfgDhcpRenewMinTimeoutInSeconds,        60, 1, 255) \
-    DEFINE_PARAM (    cfgDhcpDeclineWaitInSeconds,            10, 1, 255) \
-    DEFINE_PARAM (    cfgSockMaxListenBacklog,                 5, 1, 255) \
-    DEFINE_PARAM (    cfgSockMaxSendBufsizeInK,               63, 1,  63) \
-    DEFINE_PARAM (    cfgSockMaxRecvBufsizeInK,               63, 1,  63) \
-    DEFINE_PARAM (    cfgSockSegmentLifetimeInSeconds,        30, 1, 255) \
-    DEFINE_PARAM (    cfgSockConnectTimeoutInSeconds,         20, 1, 255) \
-    DEFINE_PARAM (    cfgSockLingerTimeoutInSeconds,         120, 1, 255) \
-    DEFINE_PARAM (    cfgSockRexmitRetries,                    5, 1, 255) \
-    DEFINE_PARAM (    cfgSockRexmitTimeoutInSeconds,           3, 1, 255) \
-    DEFINE_PARAM (    cfgSockRexmitMinTimeoutInSeconds,        1, 1, 255) \
-    DEFINE_PARAM (    cfgSockRexmitMaxTimeoutInSeconds,        8, 1, 255) \
-    DEFINE_PARAM (    cfgSockPersistTimeoutInSeconds,          5, 1, 255) \
-    DEFINE_PARAM (    cfgKeyExXbToXbRexmitRetries,             9, 1, 255) \
-    DEFINE_PARAM (    cfgKeyExXbToXbRexmitTimeoutInSeconds,    1, 1, 255) \
-    DEFINE_PARAM (    cfgKeyExXbToSgRexmitRetries,             4, 1, 255) \
-    DEFINE_PARAM (    cfgKeyExXbToSgRexmitTimeoutInSeconds,    2, 1, 255) \
-    DEFINE_PARAM (    cfgDnsRetries,                           4, 1, 255) \
-    DEFINE_PARAM (    cfgDnsTimeoutInSeconds,                  2, 1, 255) \
-    DEFINE_PARAM (    cfgSecRegVisitInSeconds,                 5, 1, 255) \
-    DEFINE_PARAM (    cfgSecRegPulseTimeoutInSeconds,         20, 1, 255) \
-    DEFINE_PARAM (    cfgSecRegTimeoutInSecondsDiv10,         13, 1, 255) \
+    DEFINE_PARAM_( 0, cfgSizeOfStruct,   0, 0,   0) \
+    DEFINE_PARAM_( 1, cfgFlags,   0, 0, 255) \
+    DEFINE_PARAM_( 2, cfgPrivatePoolSizeInPages,  12, 4, 255) \
+    DEFINE_PARAM_( 3, cfgEnetReceiveQueueLength,   8, 4, 255) \
+    DEFINE_PARAM_( 4, cfgIpFragMaxSimultaneous,   4, 1, 255) \
+    DEFINE_PARAM_( 5, cfgIpFragMaxPacketDiv256,   8, 4, 255) \
+    DEFINE_PARAM_( 6, cfgSockMaxSockets,  64, 1, 232) \
+    DEFINE_PARAM_( 7, cfgSockDefaultRecvBufsizeInK,  16, 1,  63) \
+    DEFINE_PARAM_( 8, cfgSockDefaultSendBufsizeInK,  16, 1,  63) \
+    DEFINE_PARAM_( 9, cfgKeyRegMax,   4, 1, 255) \
+    DEFINE_PARAM_(10, cfgSecRegMax,  32, 1, 255) \
+    DEFINE_PARAM_(11, cfgQosDataLimitDiv4,  64, 1, 255) \
+    DEFINE_PARAM (    cfgEnetTransmitQueueLength,  10, 4, 255) \
+    DEFINE_PARAM (    cfgEnetArpReqRetries,   4, 1, 255) \
+    DEFINE_PARAM (    cfgEnetArpRexmitTimeoutInSeconds,   1, 1, 255) \
+    DEFINE_PARAM (    cfgEnetArpPosCacheTimeoutInMinutes,  10, 1, 255) \
+    DEFINE_PARAM (    cfgEnetArpNegCacheTimeoutInMinutes,   1, 1, 255) \
+    DEFINE_PARAM (    cfgIpFragTimeoutInSeconds,  60, 1, 255) \
+    DEFINE_PARAM (    cfgIpDefaultTos,   0, 0, 255) \
+    DEFINE_PARAM (    cfgIpDefaultTtl,  64, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpDiscoverLoopLimit,   3, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpDiscoverRetryCount,   9, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpRebootRetryCount,   4, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpRequestRetryCount,   4, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpInformRetryCount,   4, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpRexmitTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpRetryMaxTimeoutInSeconds,  10, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpRenewMinTimeoutInSeconds,  60, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpMinLeaseTimeInMinutes,   5, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpMaxLeaseTimeInDays, 120, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpMinSavedLeaseTimeInHours,   2, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpMaxSavedLeaseTimeInDays,  14, 1, 255) \
+    DEFINE_PARAM (    cfgDhcpDeclineWaitInSeconds,   5, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeDiscoverLoopLimit,   3, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeDiscoverServerLimit,   8, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeDiscoverRetryCount,   9, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeRequestRetryCount,   5, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeLcpRetryCount,   8, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeRexmitTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgPppoePulseTimeoutInSeconds,  20, 1, 255) \
+    DEFINE_PARAM (    cfgPppoeTimeoutInSecondsDiv10,  13, 1, 255) \
+    DEFINE_PARAM (    cfgAutoIPDiscoverLoopLimit,  10, 1, 255) \
+    DEFINE_PARAM (    cfgAutoIPTestArpRetries,   3, 1, 255) \
+    DEFINE_PARAM (    cfgAutoIPTestArpRexmitTimeoutIn200ms,   1, 1, 255) \
+    DEFINE_PARAM (    cfgAutoIPRetryTimeoutIn200ms,   5, 1, 255) \
+    DEFINE_PARAM (    cfgSockMaxListenBacklog,   5, 1, 255) \
+    DEFINE_PARAM (    cfgSockMaxSendBufsizeInK,  63, 1,  63) \
+    DEFINE_PARAM (    cfgSockMaxRecvBufsizeInK,  63, 1,  63) \
+    DEFINE_PARAM (    cfgSockSegmentLifetimeInSeconds,  30, 1, 255) \
+    DEFINE_PARAM (    cfgSockConnectTimeoutInSeconds,  20, 1, 255) \
+    DEFINE_PARAM (    cfgSockLingerTimeoutInSeconds,  60, 1, 255) \
+    DEFINE_PARAM (    cfgSockRexmitRetries,   5, 1, 255) \
+    DEFINE_PARAM (    cfgSockRexmitTimeoutInSeconds,   3, 1, 255) \
+    DEFINE_PARAM (    cfgSockRexmitMinTimeoutInSeconds,   1, 1, 255) \
+    DEFINE_PARAM (    cfgSockRexmitMaxTimeoutInSeconds,   8, 1, 255) \
+    DEFINE_PARAM (    cfgSockPersistTimeoutInSeconds,   5, 1, 255) \
+    DEFINE_PARAM (    cfgKeyExXbToXbRexmitRetries,   9, 1, 255) \
+    DEFINE_PARAM (    cfgKeyExXbToXbRexmitTimeoutInSeconds,   1, 1, 255) \
+    DEFINE_PARAM (    cfgKeyExXbToSgRexmitRetries,   4, 1, 255) \
+    DEFINE_PARAM (    cfgKeyExXbToSgRexmitTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgDnsRetries,   4, 1, 255) \
+    DEFINE_PARAM (    cfgDnsTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgSecRegVisitInSeconds,   5, 1, 255) \
+    DEFINE_PARAM (    cfgSecRegPulseTimeoutInSeconds,  20, 1, 255) \
+    DEFINE_PARAM (    cfgSecRegTimeoutInSecondsDiv10,  13, 1, 255) \
+    DEFINE_PARAM (    cfgQosSrvInfoMaxSimultaneous,   8, 1, 255) \
+    DEFINE_PARAM (    cfgQosSrvInfoTimeoutInSeconds,   4, 1, 255) \
+    DEFINE_PARAM (    cfgQosSrvDefaultBitsPerSecInK,  32, 4, 255) \
+    DEFINE_PARAM (    cfgQosSrvWaitTimeInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliDefaultBitsPerSecInK,  64, 4, 255) \
+    DEFINE_PARAM (    cfgQosCliNatOpenTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliNatOpenRetries,   3, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliProbeTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliProbeRetries,   3, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliGetDataTimeoutInSeconds,   2, 1, 255) \
+    DEFINE_PARAM (    cfgQosCliGetDataRetries,   3, 1, 255) \
 
 #define DEFINE_PARAM_(idx, name, def, min, max) BYTE name;
 #define DEFINE_PARAM(name, def, min, max) BYTE name;
@@ -595,7 +635,11 @@ public:
     void *          PoolAllocZ(size_t size, ULONG tag);
     void            PoolFree(void * pv);
 
+#ifdef XNET_FEATURE_IPCFG
+    CPacket *       PacketAlloc(ULONG tag, UINT uiFlags, UINT cbDat = 0, UINT cbVoi = 0, UINT cbPkt = 0, PFNPKTFREE pfn = NULL);
+#else
     CPacket *       PacketAlloc(ULONG tag, UINT uiFlags, UINT cbPayload = 0, UINT cbPkt = 0, PFNPKTFREE pfn = NULL);
+#endif
     void            PacketFree(CPacket * ppkt);
 
     void            Rand(BYTE * pb, UINT cb);
@@ -709,6 +753,9 @@ extern "C" UINT tcpipxsum(UINT xsum, const void * buf, UINT buflen);
 const char * DbgVerifyList(LIST_ENTRY * ple, LIST_ENTRY * pleRequire);
 char * XnAddrStr(const XNADDR * pxnaddr);
 void XnInAddrToString(const IN_ADDR ina, char * pchBuf, INT cchBuf);
+#ifdef XNET_FEATURE_IPCFG
+char * XnSecRegStateStr(BYTE bState);
+#endif
 
 // Ethernet Address ----------------------------------------------------------------------
 
@@ -737,6 +784,10 @@ struct CEnetAddr
 #define ENET_DATA_MINSIZE   42
 #define ENET_TYPE_IP        HTONS_(0x0800)
 #define ENET_TYPE_ARP       HTONS_(0x0806)
+#define ENET_TYPE_PPPOE_DISCOVER        HTONS_(0x8863)  // PPPoE (RFC 2516)
+#define ENET_TYPE_PPPOE_SESSION         HTONS_(0x8864)
+#define ENET_TYPE_PPPOE_DISCOVER_3COM   HTONS_(0x3c12)  // pre-RFC PPPoE
+#define ENET_TYPE_PPPOE_SESSION_3COM    HTONS_(0x3c13)
 
 #include <pshpack1.h>
 
@@ -922,6 +973,25 @@ struct CTcpHdr
 
 };
 
+#ifdef XNET_FEATURE_IPCFG
+
+// 5849: TCP header fields 4..15 (everything between the ports and the checksum).  XSP-TCP
+// (type 5) packets carry only this block; plain TCP packets carry it at CTcpHdr+4.
+
+struct CTcpInfo
+{
+    INLINE void SetHdrLen(UINT cb)  { _bHdrLen = (BYTE)(ROUNDUP4(cb) << 2); }
+    INLINE UINT GetHdrLen()         { return((_bHdrLen & 0xF0) >> 2); }
+
+    TCPSEQ          _dwSeqNum;      // Sequence number
+    TCPSEQ          _dwAckNum;      // Ack number
+    BYTE            _bHdrLen;       // Header length (number of DWORDs)
+    BYTE            _bFlags;        // Flags
+    WORD            _wWindow;       // Window
+};
+
+#endif
+
 #include <poppack.h>
 
 // Return the sequence numbers in a TCP segment (in host byte order)
@@ -999,6 +1069,192 @@ struct CEspTail
 #define ESP_OVERHEAD_1      (sizeof(CIpHdr) + sizeof(CEspHdr) + (sizeof(CEspTail) - offsetof(CEspTail, _abHash)))
 #define ESP_OVERHEAD_8      (offsetof(CEspTail, _abHash))
 #define ESP_MSS(n,p)        (((((n) - ESP_OVERHEAD_1) / 8) * 8) - XC_SERVICE_DES_BLOCKLEN - (p) - ESP_OVERHEAD_8)
+
+#ifdef XNET_FEATURE_IPCFG
+
+// XSP Header / Tail in Network Byte Order -----------------------------------------------
+//
+// 5849 replaces ESP with XSP: a UDP-shaped header on port 0x20c followed by encrypted data
+// and a 12 byte tail whose first 2 bytes carry the low sequence word and whose bytes 2..11
+// are replaced by the truncated HMAC once the packet has been signed.
+
+#include <pshpack1.h>
+
+struct CXspHdr : public CUdpHdr
+{
+    union
+    {
+        BYTE        _bFlags;            // Low byte of _dwSpiAndFlags
+        DWORD       _dwSpiAndFlags;     // Security parameters index and flags
+    };
+};
+
+struct CXspTail
+{
+    WORD            _wSeqLo;            // Low word of sequence number
+    union
+    {
+        struct
+        {
+            WORD    _wSeqHi;            // High word of sequence number (before signing)
+            DWORD   _dwSpiAndFlags;     // Security parameters index and flags (before signing)
+            DWORD   _dwZero;            // Zero (before signing)
+        };
+        BYTE        _abHash[10];        // HMAC-SHA-1-80 digest (overlays the above once signed)
+    };
+};
+
+#include <poppack.h>
+
+#define XSP_HASH_LEN        10
+
+// ---------------------------------------------------------------------------------------
+// CPacket
+// ---------------------------------------------------------------------------------------
+//
+// 5849 layout of the packet flag word:
+//
+//   bits  0- 2  packet type (PKTF_TYPE_*)
+//   bits  4- 6  pad length in front of the XSP tail (XSP / VDP types)
+//   bit      7  VDP packet carries both data and voice
+//   bits  8-15  length of XSP data divided by 8 (XSP / VDP types)
+//   bits 16-17  voice header size divided by 2 (XSP / VDP types)
+//   bit     18  allocated with the pool allocator
+//   bit     19  carried in a PPPoE session (link header is 8 bytes longer)
+//   bits 20-23  number of DWORD's of IP header options
+//   bits 24-25  received via link-level broadcast / loopback
+//   bit      3  allocated via PacketAlloc
+//   bits 26-30  transmit-side flags (frame, priority, insecure, dualpage, xbdmclient)
+
+class CPacket
+{
+    friend class CPacketQueue;
+
+    // Definitions -----------------------------------------------------------------------
+
+public:
+
+    #define PKTF_TYPE_MASK          0x00000007
+    #define PKTF_ALLOCATED          0x00000008  // Packet was allocated via PacketAlloc
+    #define PKTF_PAD_MASK           0x00000070
+    #define PKTF_VDPBOTH            0x00000080  // VDP packet has both data and voice
+    #define PKTF_DAT_MASK           0x0000FF00
+    #define PKTF_TVO_MASK           0x00030000
+    #define PKTF_POOLALLOC          0x00040000  // Packet was allocated with pool allocator
+    #define PKTF_PPP                0x00080000  // Packet is carried in a PPPoE session
+    #define PKTF_IHL_MASK           0x00F00000  // Number of DWORD's of IP header options
+    #define PKTF_RECV_BROADCAST     0x01000000  // Packet was received via link-level broadcast
+    #define PKTF_RECV_LOOPBACK      0x02000000  // Packet was received via local loopback
+    #define PKTF_XMIT_FRAME         0x04000000  // Tells ENET layer to send packet without ARP
+    #define PKTF_XMIT_PRIORITY      0x08000000  // Tells ENET layer to queue packet before others
+    #define PKTF_XMIT_INSECURE      0x10000000  // Tells IP layer to bypass security
+    #define PKTF_XMIT_DUALPAGE      0x20000000  // Used by NIC layer during transmit
+    #define PKTF_XMIT_XBDMCLIENT    0x40000000  // Used by NIC layer during transmit
+
+    #define PKTF_PAD_SHIFT          4
+    #define PKTF_DAT_SHIFT          5           // (flags >> 5) & 0x7f8 == cbDat
+    #define PKTF_TVO_SHIFT          16
+    #define PKTF_IHL_SHIFT          18          // (flags >> 18) & 0x3c == cbHdrOpt
+
+    #define PKTF_TYPE_ENET          0           // [ENET]^[Payload]
+    #define PKTF_TYPE_IP            1           // [ENET]^[IP][Payload]
+    #define PKTF_TYPE_TCP           2           // [ENET]^[IP][TCP][Payload]
+    #define PKTF_TYPE_UDP           3           // [ENET]^[IP][UDP][Payload]
+    #define PKTF_TYPE_XSP           4           // [ENET]^[IP][XSP][Data][XSPT]
+    #define PKTF_TYPE_XSP_5         5
+    #define PKTF_TYPE_XSP_6         6
+    #define PKTF_TYPE_VDP           7           // [ENET]^[IP][XSP][Data][Voice][XSPT]
+
+    #define PKTF_ALLOC_MASK         (PKTF_TYPE_MASK|PKTF_TVO_MASK|PKTF_POOLALLOC|PKTF_PPP|PKTF_XMIT_FRAME|PKTF_XMIT_PRIORITY|PKTF_XMIT_INSECURE)
+
+    // Allocate / Deallocate -------------------------------------------------------------
+
+public:
+
+    INLINE void Init(UINT uiFlags, void * pv, UINT cb, PFNPKTFREE pfn)
+    {
+        _pv         = pv;
+        _cb         = (WORD)cb;
+        _wSeqHi     = 0;
+        _dwFlags    = uiFlags;
+        _ppktNext   = NULL;
+        _pfn        = pfn;
+    }
+
+    INLINE void Complete(CXnVoid * pXnVoid)
+    {
+        (pXnVoid->*_pfn)(this);
+    }
+
+    // Member Functions ------------------------------------------------------------------
+
+public:
+
+    INLINE DWORD       GetFlags()              { return(_dwFlags); }
+    INLINE void        SetFlags(DWORD dwFlags) { _dwFlags |= dwFlags; }
+    INLINE void        ClearFlags(DWORD dwFlags) { _dwFlags &= ~dwFlags; }
+    INLINE BOOL        TestFlags(DWORD dwFlags) { return(!!(_dwFlags & dwFlags)); }
+    INLINE UINT        GetType()               { return(_dwFlags & PKTF_TYPE_MASK); }
+    INLINE void        SetType(UINT uiType)    { _dwFlags = (_dwFlags & ~PKTF_TYPE_MASK) | (uiType & PKTF_TYPE_MASK); }
+
+    INLINE void *      GetPv()                 { return(_pv); }
+    INLINE void        SetPv(void * pv)        { _pv = pv; }
+    INLINE UINT        GetCb()                 { return(_cb); }
+    INLINE void        SetCb(UINT cb)          { _cb = (WORD)cb; }
+    INLINE void        SetPfn(PFNPKTFREE pfn)  { _pfn = pfn; }
+    INLINE UINT        GetSeqHi()              { return(_wSeqHi); }
+    INLINE void        SetSeqHi(UINT wSeqHi)   { _wSeqHi = (WORD)wSeqHi; }
+    INLINE UINT        GetHdrOptLen()          { return((_dwFlags >> PKTF_IHL_SHIFT) & 0x3C); }
+    INLINE void        SetHdrOptLen(UINT cb)   { Assert(ROUNDUP4(cb) == cb); Assert(cb <= 0x3C); _dwFlags = (_dwFlags & ~PKTF_IHL_MASK) | (cb << PKTF_IHL_SHIFT); }
+
+    INLINE BOOL        IsPpp()                 { return(TestFlags(PKTF_PPP)); }
+    INLINE BOOL        IsEnet()                { return(GetType() == PKTF_TYPE_ENET); }
+    INLINE BOOL        IsIp()                  { return(GetType() != PKTF_TYPE_ENET); }
+    INLINE BOOL        IsTcp()                 { return(GetType() == PKTF_TYPE_TCP); }
+    INLINE BOOL        IsUdp()                 { return(GetType() == PKTF_TYPE_UDP); }
+    INLINE BOOL        IsXsp()                 { return(GetType() >= PKTF_TYPE_XSP); }
+    INLINE BOOL        IsVdp()                 { return(GetType() == PKTF_TYPE_VDP); }
+
+    INLINE UINT        GetCbLink()             { return(sizeof(CEnetHdr) + (IsPpp() ? 8 : 0)); }
+    INLINE UINT        GetCbPad()              { return((_dwFlags >> PKTF_PAD_SHIFT) & 7); }
+
+           CEnetHdr *  GetEnetHdr();
+           BYTE *      GetIpHdrNext();
+    INLINE CIpHdr *    GetIpHdr()              { Assert(IsIp()); return((CIpHdr *)_pv); }
+    INLINE CUdpHdr *   GetUdpHdr()             { Assert(IsUdp()); return((CUdpHdr *)GetIpHdrNext()); }
+    INLINE CTcpHdr *   GetTcpHdr()             { Assert(IsTcp()); return((CTcpHdr *)GetIpHdrNext()); }
+    INLINE CXspHdr *   GetXspHdr()             { Assert(IsXsp()); return((CXspHdr *)GetIpHdrNext()); }
+    INLINE CXspTail *  GetXspTail()            { Assert(IsXsp()); return((CXspTail *)((BYTE *)_pv + _cb - sizeof(CXspTail))); }
+
+           void        GetXspInfo(UINT * pcbDat, UINT * pcbTex, UINT * pcbTov, UINT * pcbTvo, UINT * pcbVoi, BYTE * pbFlags, BYTE * pbDatLen);
+           BYTE *      GetPbDat();
+           BYTE *      GetPbVoi();
+           CTcpInfo *  GetTcpInfo();
+           void        SetPorts(CIpPort ipportSrc, CIpPort ipportDst);
+    static UINT        GetCbBpp(CIpPort ipportSrc, CIpPort ipportDst);
+
+    INLINE CPacket *   GetNextPkt()            { return(_ppktNext); }
+
+    // Data ------------------------------------------------------------------------------
+
+private:
+
+    void *              _pv;                // [LINK]^[Payload]
+    WORD                _cb;                // Size of [Payload]
+    WORD                _wSeqHi;            // High word of XSP sequence number
+    DWORD               _dwFlags;           // See PKTF_* above
+    CPacket *           _ppktNext;          // Next packet in packet queue
+    PFNPKTFREE          _pfn;               // Function which frees the packet
+
+public:
+
+    INLINE void         Validate()          {}
+    INLINE void         SetAllocated()      { _dwFlags |= PKTF_ALLOCATED; }
+    INLINE BOOL         IsAllocated()       { return(!!(_dwFlags & PKTF_ALLOCATED)); }
+
+};
+
+#else   // !XNET_FEATURE_IPCFG
 
 // ---------------------------------------------------------------------------------------
 // CPacket
@@ -1151,6 +1407,8 @@ public:
 
 };
 
+#endif  // XNET_FEATURE_IPCFG
+
 // ---------------------------------------------------------------------------------------
 // CPacketQueue
 // ---------------------------------------------------------------------------------------
@@ -1269,6 +1527,8 @@ public:
 
     void            EnetXmit(CPacket * ppkt, CIpAddr ipaNext = 0);
     void            EnetXmitArp(CIpAddr ipa);
+    void            EnetXmitArp(CIpAddr ipaSender, CIpAddr ipaTarget, BOOL fProbe);   // 5849 ipcfg (ipcfg.cpp)
+    void            EnetArpFlush(BOOL fAll);                                           // 5849 ipcfg (ipcfg.cpp)
     void            EnetPush();
 
 protected:
@@ -1280,6 +1540,9 @@ protected:
 
     VIRTUAL void    IpRecv(CPacket * ppkt) VPURE;
     VIRTUAL void    IpRecvArp(CEnetAddr * pea) VPURE;
+#ifdef XNET_FEATURE_IPCFG
+    VIRTUAL void    IpRecvPppoe(CPacket * ppkt, UINT uiType) VPURE;
+#endif
 
     VIRTUAL void    EnetRecv(CPacket * ppkt, UINT uiType);
     VIRTUAL void    EnetQueuePush();
@@ -1318,6 +1581,7 @@ private:
 #ifdef XNET_FEATURE_ARP
 
     CIpAddr         _ipaCheck;              // IP address we are checking for uniqueness
+    BOOL            _fCheckProbe;           // 5849: _ipaCheck is being probed (conflict if somebody else probes it too)
     CArpEntry *     _paeLast;               // Last entry fetched
     CArpEntry       _aae[ARP_CACHE_SIZE];   // Arp cache
     CTimer          _timerArp;              // Arp timer
@@ -1407,6 +1671,158 @@ class NOVTABLE CXnIp : public CXnEnet
         CIpAddr     _dnsServers[MAX_DEFAULT_DNSSERVERS];
     };
 
+#ifdef XNET_FEATURE_IPCFG
+
+    // 5849 QoS (ipqos.obj).  Layouts follow the 5849 stack (CQosSrvInfo 0x38, CQosCliInfo 0xac,
+    // CQosProbe 0x28, CQosBucket 0x10); the packet hangs off CKeyReg::_pQosSrv / CXnIp::_pQosCliHead.
+
+    struct CKeyReg;
+
+    struct CQosPkt : public CPacket
+    {
+        BOOL            _fInXmit;           // TRUE while the packet is owned by the transmit path
+        void *          _pvQos;             // CQosSrv / CQosCli owning this packet
+    };
+
+    #define QSI_STATE_IDLE          0       // Slot is free
+    #define QSI_STATE_WAIT          1       // First packet of a pair received; waiting for the second
+    #define QSI_STATE_XMIT_PAIR     2       // Probe pair complete; response pair queued
+    #define QSI_STATE_XMIT_DATA     3       // Data request; response queued
+
+    struct CQosSrvInfo
+    {
+        LIST_ENTRY      _le;                // Link into CQosSrv::_leXmit
+        DWORD           _dwTickRecv;        // Tick when the first packet was received
+        LARGE_INTEGER   _liTsc1;            // TSC when first packet arrived
+        LARGE_INTEGER   _liTsc2;            // TSC when second packet arrived
+        BYTE            _abNonce[8];        // Nonce of the request
+        WORD            _wId;               // Index of the request at the client
+        BYTE            _bSeq;              // Sequence number of the probe
+        BYTE            _bState;            // QSI_STATE_*
+        CIpAddr         _ipaSrc;            // Where to send the response
+        CIpPort         _ipportSrc;
+        BYTE            _abEnet[6];         // Ethernet address of requester (system link)
+    };
+
+    struct CQosSrv
+    {
+        CKeyReg *       _pKeyReg;           // Owning key registration
+        BOOL            _fPair;             // TRUE to answer probes with a packet pair
+        CQosPkt *       _pQosPkt1;          // First response packet
+        CQosPkt *       _pQosPkt2;          // Second response packet
+        LIST_ENTRY      _leXmit;            // CQosSrvInfo awaiting transmit
+        CTimer          _timer;             // Pacing timer
+        DWORD           _dwKbps;            // Bandwidth limit in Kbps
+        DWORD           _dwTickNext;        // Next tick a response may be sent
+        UINT            _cbQos;             // Size of data
+        BYTE *          _pbQos;             // Data to send back
+        UINT            _cQosSrvInfo;       // Count of slots
+        CQosSrvInfo     _aQosSrvInfo[1];
+    };
+
+    struct CQosProbe
+    {
+        LARGE_INTEGER   _liXmit;            // TSC when probe sent
+        LARGE_INTEGER   _liRecv1;           // TSC when first response arrived
+        LARGE_INTEGER   _liRecv2;           // TSC when second response arrived
+        DWORD           _dwRtt1;            // Round trip time (usec) from pkt 1
+        DWORD           _dwRtt2;            // Round trip time (usec) from pkt 2
+        DWORD           _dwGapR;            // Gap measured at the responder (usec)
+        DWORD           _dwGapL;            // Gap measured at the local end (usec)
+    };
+
+    struct CQosBucket
+    {
+        DWORD           _dwAvg;             // Sum, then average, of samples in the bucket
+        DWORD           _cSamples;          // Sample count
+        DWORD           _dwScoreLo;         // 64-bit distance score
+        DWORD           _dwScoreHi;
+    };
+
+    #define QCI_STATE_IDLE          0
+    #define QCI_STATE_CONNECT       1
+    #define QCI_STATE_NATOPEN       2
+    #define QCI_STATE_SGKEYEX       3
+    #define QCI_STATE_PROBING       4
+    #define QCI_STATE_GETDATA       5
+    #define QCI_STATE_DONE          6
+
+    struct CQosCliInfo
+    {
+        LIST_ENTRY      _le;                // Link into CQosCli::_leXmit / _leWait
+        DWORD           _dwTickNext;        // Tick when this entry times out
+        BYTE            _bState;            // QCI_STATE_*
+        BYTE            _bRetry;            // Retries done in the current state
+        CIpPort         _ipportDst;
+        CIpAddr         _ipaDst;
+        CSecReg *       _pSecReg;           // Non-NULL for an online (security gateway) target
+        XNKID           _xnkid;
+        BYTE            _abKeySha[16];
+        BYTE            _abKeyDes[24];
+        XNADDR          _xnaddr;            // Target address (+0x48; _xnaddr.abEnet is the link address)
+        BYTE            _abXnaddrEnc[0x28]; // Pre-encrypted XNADDR (+4 zero bytes)
+        DWORD           _adwRsvd[2];
+        BYTE *          _pbQos;             // Receive buffer for QoS data
+        UINT            _cQosProbeXmit;     // Probes sent (also the next sequence number)
+        UINT            _cQosProbeRecv;     // Probes answered
+        CQosProbe *     _pQosProbe;         // Array of probes
+    };
+
+    struct CQosCli
+    {
+        CQosCli *       _pQosCliNext;       // Next request in CXnIp's list
+        BYTE            _abNonce[8];        // Nonce of this request
+        PRKEVENT        _pEvent;            // Event to signal when progress is made
+        DWORD           _dwFlags;
+        LIST_ENTRY      _leXmit;            // CQosCliInfo ready to transmit
+        LIST_ENTRY      _leWait;            // CQosCliInfo waiting for a response (sorted by tick)
+        CTimer          _timer;
+        DWORD           _dwKbps;            // Bandwidth limit in Kbps
+        DWORD           _dwTickNext;        // Next tick a probe may be sent
+        CQosPkt *       _pQosPktOnline;     // Packet for online-server requests (may be NULL)
+        CQosPkt *       _pQosPkt1;
+        CQosPkt *       _pQosPkt2;
+        UINT            _cQosCliInfo;
+        CQosCliInfo *   _pQosCliInfo;
+        UINT            _cProbeRecvReq;     // Probe responses required
+        UINT            _cProbes;           // Probes to send (0 = data only)
+        UINT *          _pdwSamples;        // Scratch for median/bandwidth
+        CQosBucket *    _pQosBucket;        // Scratch for bandwidth clustering
+        XNQOS           _xnqos;             // User-visible results
+    };
+
+    #include <pshpack1.h>
+    struct CKeyExQosInit : public CKeyExHdr
+    {
+        WORD            _wReserved;         // +0x04
+        BYTE            _abNonce[8];        // +0x06 (also the DES IV)
+        WORD            _wId;               // +0x0E
+        BYTE            _bSeq;              // +0x10
+        BYTE            _bFlags;            // +0x11 1 = second packet of pair, 2 = data request
+        XNKID           _xnkid;             // +0x12
+        BYTE            _abXnaddrEnc[0x28]; // +0x1A encrypted XNADDR (+4 zero bytes)
+        BYTE            _abHmac[12];        // +0x42
+    };
+
+    struct CKeyExQosResp : public CKeyExHdr
+    {
+        WORD            _wReserved;         // +0x04
+        BYTE            _abNonce[8];        // +0x06 (also the DES IV)
+        WORD            _wId;               // +0x0E
+        BYTE            _bSeq;              // +0x10
+        BYTE            _bFlags;            // +0x11 1 = second, 4 = has data, 8 = no data, 0x10 = not a pair
+        DWORD           _dwUsec1;           // +0x12
+        DWORD           _dwUsec2;           // +0x16
+        BYTE            _bPadLen;           // +0x1A
+        BYTE            _abHmac[12];        // +0x1B
+    };
+    #include <poppack.h>
+
+    #define KEYEX5_CB_QOSINIT   0x4e
+    #define KEYEX5_CB_QOSRESP   0x27
+
+#else   // !XNET_FEATURE_IPCFG
+
     struct CQosPkt : public CPacket
     {
         void *          _pvQos;             // Pointer to CQosReq or CQosListen owning this packet
@@ -1456,6 +1872,8 @@ class NOVTABLE CXnIp : public CXnEnet
         BYTE            _abQos[1];          // Qos data buffer
     };
 
+#endif  // XNET_FEATURE_IPCFG
+
     struct CKeyReg
     {
         // External ----------------------------------------------------------------------
@@ -1466,16 +1884,27 @@ class NOVTABLE CXnIp : public CXnEnet
 
         XNKID           _xnkid;             // key identifier
         BYTE            _abKeySha[16];      // key exchange SHA auth key
+#ifdef XNET_FEATURE_IPCFG
+        BYTE            _abKeyDes[24];      // key exchange 3DES key (5849: 244-byte CKeyReg)
+#else
         BYTE            _abKeyDes[8];       // key exchange DES key
+#endif
         BYTE            _abDhX[CBDHG1];     // diffie-hellman X value
         BYTE            _abDhGX[CBDHG1];    // diffie-hellman g^X value
+#ifdef XNET_FEATURE_IPCFG
+        CQosSrv *       _pQosSrv;           // Pointer to CQosSrv if listening (5849 offset 0xF0)
+#else
         CQosReg *       _pQosReg;           // Pointer to CQosReg if listening
+#endif
     };
 
     #include <pshpack1.h>
 
     struct CKeyExXbToXb : public CKeyExHdr
     {
+#ifdef XNET_FEATURE_IPCFG
+        DWORD           _dwReserved;        // 5849: zero; keeps the entry at 0x80 bytes
+#endif
         XNKID           _xnkid;             // key identifier of key-exchange-key
         DWORD           _dwSpiInit;         // SPI of the initiator
         DWORD           _dwSpiResp;         // SPI of the responder
@@ -1511,6 +1940,110 @@ class NOVTABLE CXnIp : public CXnEnet
     };
 
     #include <poppack.h>
+
+#ifdef XNET_FEATURE_IPCFG
+
+    // 5849 XSP / KeyEx helpers (ipxsp.cpp)
+    static void  WINAPI XnHmac(const BYTE * pbKey, UINT cbKey, const BYTE * pbData1, UINT cbData1, const BYTE * pbData2, UINT cbData2, BYTE * pbHash, UINT cbHash);
+    static BOOL  WINAPI XnHmacVerify(const BYTE * pbKey, UINT cbKey, const BYTE * pbData1, UINT cbData1, const BYTE * pbData2, UINT cbData2, const BYTE * pbHash, UINT cbHash);
+    static BOOL  WINAPI XnKeyExVerify(CKeyExHdr * pKeyExHdr, UINT cbKeyEx);
+    static CKeyExHdr * WINAPI XnKeyExLookup(CKeyExHdr * pKeyExHdr, UINT cbKeyEx, WORD wType);
+    static BOOL  WINAPI XnKeyExDhGXIsInvalid(const BYTE * pbDhGX);
+
+    // 5849 KeyEx entry types (the 4400 KEYEX_TYPE_* values are not used on the wire)
+    #define KEYEX5_TYPE_XBTOXB_INIT 0x5800
+    #define KEYEX5_TYPE_XBTOXB_RESP 0x5801
+    #define KEYEX5_TYPE_QOS_INIT    0x5806
+    #define KEYEX5_TYPE_QOS_RESP    0x5807
+    #define KEYEX5_TYPE_DH_GX       0x5880
+    #define KEYEX5_TYPE_HMAC_SHA    0x5881
+
+    // 5849 CSecReg (240 bytes).  State numbering and flags follow the 5849 stack.
+    struct CSecReg
+    {
+        // Definitions -------------------------------------------------------------------
+
+        #define SR_STATE_FREE       0       // not in use
+        #define SR_STATE_TERM       1       // terminated (kept so the address can be revived)
+        #define SR_STATE_IDLE       2       // key exchange not started by either side
+        #define SR_STATE_INITSENT   3       // initiator packet has been sent
+        #define SR_STATE_RESPSENT   4       // response packet has been sent
+        #define SR_STATE_CHALLENGE  5       // challenge outstanding
+        #define SR_STATE_INITWAIT   6       // initiator waiting for responder to synchronize
+        #define SR_STATE_READY      7       // key exchange is complete
+        #define SR_STATE_CUSER      8       // client user authentication
+
+        #define SRF_SYSTEMLINK      0x0001  // Other side is an XB via system link
+        #define SRF_ONLINEPEER      0x0002  // Other side is an XB that is online
+        #define SRF_ONLINESERVER    0x0004  // Other side is an SG
+        #define SRF_SECMSG_DELETE   0x0008  // SECMSG_TYPE_DELETE has been sent
+        #define SRF_OWNED           0x0010  // This side owns this CSecReg
+        #define SRF_TS              0x0020  // QoS test server
+        #define SRF_TC              0x0040  // QoS test client
+
+        // External ----------------------------------------------------------------------
+
+        INLINE      CSecReg() {}
+        INLINE BOOL IsFree()      { return(_bState == SR_STATE_FREE); }
+        INLINE BOOL IsTerm()      { return(_bState == SR_STATE_TERM); }
+        INLINE BOOL IsIdle()      { return(_bState == SR_STATE_IDLE); }
+        INLINE BOOL IsPending()   { return(_bState >= SR_STATE_INITSENT && _bState <= SR_STATE_CHALLENGE); }
+        INLINE BOOL IsXmitReady() { return(_bState > SR_STATE_CHALLENGE); }
+        INLINE BOOL IsRecvReady() { return(_bState >= SR_STATE_RESPSENT); }
+        INLINE BOOL IsReady()     { return(_bState >= SR_STATE_READY); }
+        char *      CSecReg::Str();
+
+        INLINE BOOL TestFlags(WORD wFlags)  { return(!!(_wFlags & wFlags)); }
+        INLINE void SetFlags(WORD wFlags)   { _wFlags |= wFlags; }
+        INLINE void ClearFlags(WORD wFlags) { _wFlags &= ~wFlags; }
+
+        // Data --------------------------------------------------------------------------
+
+        WORD            _wFlags;                // 0x00 See SRF_* above
+        BYTE            _bState;                // 0x02 See SR_STATE_* above
+        BYTE            _bRetry;                // 0x03 Number of retries remaining
+        DWORD           _dwSpiRecv;             // 0x04 SPI assigned by this side
+        DWORD           _dwSpiXmit;             // 0x08 SPI assigned by other side
+        DWORD           _dwSeqRecv;             // 0x0C Base sequence of receive window
+        DWORD           _dwSeqMask;             // 0x10 Bit mask of sequence numbers received
+        DWORD           _dwSeqXmit;             // 0x14 Highest sequence number transmitted
+        DWORD           _dwTickRecv;            // 0x18 TimerTick when last packet recv
+        DWORD           _dwTickXmit;            // 0x1C TimerTick when last packet xmit
+        DWORD           _dwTickPulse;           // 0x20 TimerTick when last pulse xmit
+        DWORD           _dwTickPulseTimeout;    // 0x24 Outbound inactivity before sending pulse
+        DWORD           _dwTickTimeout;         // 0x28 Inbound inactivity before timing out connection
+        CPacketQueue    _pqWait;                // 0x2C Queue of packets waiting
+        CTimer          _timer;                 // 0x34 Timer for scheduling timeouts
+        BYTE            _abNonceInit[8];        // 0x44 Nonce generated by the initiator
+        BYTE            _abNonceResp[8];        // 0x4C Nonce generated by the responder
+        BYTE            _abKeyShaRecv[16];      // 0x54 Negotiated incoming SHA auth key
+        BYTE            _abKeyDesRecv[24];      // 0x64 Negotiated incoming DES crypt key
+        BYTE            _abIvRecv[8];           // 0x7C Incoming initialization vector
+        WORD            _cbKeyDesRecv;          // 0x84 Size of incoming DES crypt key
+        BYTE            _abKeyShaXmit[16];      // 0x86 Negotiated outgoing SHA auth key
+        BYTE            _abKeyDesXmit[24];      // 0x96 Negotiated outgoing DES crypt key
+        BYTE            _abIvXmit[8];           // 0xAE Next IV to use for encrypted packets
+        WORD            _cbKeyDesXmit;          // 0xB6 Size of outgoing DES crypt key
+        CIpAddr         _ipaDst;                // 0xB8 Destination IP address
+        CIpPort         _ipportDst;             // 0xBC Destination port
+        union {
+            struct {
+                CKeyReg *       _pKeyReg;       // 0xC0 [XB] Pointer to corresponding CKeyReg
+                XNADDR          _xnaddr;        // 0xC4 [XB] XNADDR of the destination
+            };
+#ifdef XNET_FEATURE_SG
+            struct {
+                DWORD           _dwServiceId;   // [SG] Service Identifier
+                SGADDR          _sgaddr;        // [SG] SGADDR assigned by SG
+                CIpAddr         _ipaNat;        // [SG] NAT'd source IP address as seen by SG
+                CIpPort         _ipportNat;     // [SG] NAT'd source port as seen by SG
+            };
+#endif
+        };
+        LARGE_INTEGER   _liTime;                // 0xE8 Highest time value
+    };
+
+#else   // !XNET_FEATURE_IPCFG
 
     struct CSecReg
     {
@@ -1582,6 +2115,8 @@ class NOVTABLE CXnIp : public CXnEnet
         };
     };
 
+#endif  // XNET_FEATURE_IPCFG
+
     // External --------------------------------------------------------------------------
 
 public:
@@ -1594,6 +2129,9 @@ public:
     void            IpSetAddress(CIpAddr ipa, CIpAddr ipaMask);
 
     BOOL            IpDecrypt(CPacket * ppkt, CIpAddr ipaDst);
+#ifdef XNET_FEATURE_IPCFG
+    BOOL            IpSecureAddrUnreachable(CIpAddr ipa);
+#endif
 
     INT             IpCreateKey(XNKID * pxnkid, XNKEY * pxnkey);
     INT             IpRegisterKey(const XNKID * pxnkid, const XNKEY * pxnkey);
@@ -1647,6 +2185,37 @@ protected:
     NTSTATUS        IpInit(XNetInitParams * pxnip);
     INT             IpConfig(const XNetConfigParams * pxncp, DWORD dwFlags);
     INT             IpGetConfigStatus(XNetConfigStatus * pxncs);
+    // 5849 ipcfg (declarations only until the corresponding ipcfg port lands)
+    INT             IpConfigStatus(XNetConfigStatus * pxncs);
+    LONG            IpConfigInit();
+    DWORD           IpConfigXnAddrFlags();
+    void            IpConfigTerm();
+    void            SecRegSetTerm(CSecReg * pSecReg, DWORD dwReason);
+    void            IpConfigReset();
+    void            IpConfigSetState(BYTE bState, BOOL fRetry);
+    void            IpConfigSetPppoePhase(BYTE bPhase);
+    void            IpConfigTimer(CTimer * pt);
+    void            IpConfigFailed(DWORD dwStatus);
+    void            IpConfigComplete();
+    INT             IpConfigCopyString(char * pchDst, UINT cchDst, const char * pchSrc, UINT cchSrc);
+    INT             IpConfigEqualString(const char * pchA, UINT cchA, const char * pchB, UINT cchB);
+    void            IpRecvDhcp(CPacket * ppkt, CUdpHdr * pUdpHdr, UINT cbLen);
+    void            IpXmitDhcp();
+    void            IpRecvPppoe(CPacket * ppkt, UINT uiType);
+    void            IpXmitPppoe();
+    void            IpXmitPppoePadt(CEnetAddr * pea, WORD wEtype, WORD wSessionId);
+    void            IpRecvLcp(CPacket * ppkt, WORD wProt);
+    UINT            IpRecvLcpOpt(const BYTE * pbOpt, WORD wProt, BYTE bCode, BYTE ** ppbOut, BOOL fApply);
+    void            IpXmitLcp();
+    void            IpXmitLcp(WORD wProt, BYTE bCode, BYTE bIdent, const BYTE * pb1, UINT cb1, const BYTE * pb2, UINT cb2, const BYTE * pb3, UINT cb3, const BYTE * pb4, UINT cb4, CEnetAddr * pea, WORD wSessionType, WORD wSessionId);
+    void            IpRecvAuth(CPacket * ppkt, WORD wProt);
+    void            IpXmitAuth();
+public:
+    INT             IpConfigParamsUpdate(XNetConfigParams * pxncp);
+    INT             IpConfigUPnPUpdate(XNetConfigParams * pxncp, WORD wPort);
+    void            IpConfigProbe();
+    void            IpConfigResetPppoe(CEnetAddr * pea, WORD wSessionType, WORD wSessionId);
+protected:
     INLINE void     IpStart()       { EnetStart(); }
     void            IpStop();
     void            IpTerm();
@@ -1654,8 +2223,13 @@ protected:
     VIRTUAL void    IpRecv(CPacket * ppkt);
     VIRTUAL void    IpRecvArp(CEnetAddr * pea);
 
+#ifdef XNET_FEATURE_IPCFG
+    VIRTUAL void    UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi) VPURE;
+    VIRTUAL void    TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbTcp, BYTE * pbDat, UINT cbDat) VPURE;
+#else
     VIRTUAL void    UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbLen) VPURE;
     VIRTUAL void    TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbHdrLen, UINT cbLen) VPURE;
+#endif
     VIRTUAL void    SockReset(CIpAddr ipa) VPURE;
 
 #ifdef XNET_FEATURE_WINDOWS
@@ -1671,6 +2245,9 @@ protected:
 private:
     
     void            IpXmitEsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte);
+#ifdef XNET_FEATURE_IPCFG
+    void            IpXmitXsp(CPacket * ppkt, CSecReg * pSecReg, CRouteEntry ** pprte);
+#endif
     void            IpXmitIp(CPacket * ppkt, CRouteEntry ** pprte);
 
     NTSTATUS        RouteInit();
@@ -1737,14 +2314,41 @@ private:
     void            IpRecvUdp(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbLen);
     void            IpRecvTcp(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbLen);
     void            IpRecvEsp(CPacket * ppkt, CIpHdr * pIpHdr, CEspHdr * pEspHdr, UINT cbLen);
+#ifdef XNET_FEATURE_IPCFG
+    void            IpRecvXsp(CPacket * ppkt, CIpHdr * pIpHdr, CXspHdr * pXspHdr, UINT cbLen);
+#endif
     void            IpRecvKeyEx(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExHdr * pKeyExHdr, UINT cbKeyEx);
+#ifdef XNET_FEATURE_IPCFG
+    void            IpQosSrvRecvKeyExQosInit(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExHdr * pKeyExHdr, UINT cbKeyEx);
+    void            IpQosCliRecvKeyExQosResp(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExHdr * pKeyExHdr, UINT cbKeyEx);
+    const char *    IpQosQciStateStr(BYTE bState);
+    void            IpQosCliSignal(CQosCli * pQosCli);
+    void            IpQosPktFree(CQosPkt * pQosPkt);
+    void            IpQosQueryTsc(LARGE_INTEGER * pli);
+    DWORD           IpQosTscToUsec(LARGE_INTEGER * pliNow, LARGE_INTEGER * pliThen);
+    UINT            IpQosMedian(UINT * pdw, UINT cdw);
+    void            IpQosShellSort(UINT * pdw, UINT cdw);
+    DWORD           IpQosBandwidth(CQosCli * pQosCli, CQosCliInfo * pQosCliInfo, BOOL fDown);
+    void            IpQosSrvXmitKeyExQosResp(CQosSrv * pQosSrv, CQosSrvInfo * pQosSrvInfo);
+    void            IpQosSrvContinue(CQosSrv * pQosSrv);
+    void            IpQosSrvFree(CQosSrv * pQosSrv);
+    void            IpQosCliXmitKeyExQosInit(CQosCli * pQosCli, CQosCliInfo * pQosCliInfo);
+    void            IpQosCliInfoCompute(CQosCli * pQosCli, CQosCliInfo * pQosCliInfo);
+    void            IpQosCliInfoSetDone(CQosCli * pQosCli, CQosCliInfo * pQosCliInfo);
+    void            IpQosCliInfoSetState(CQosCli * pQosCli, CQosCliInfo * pQosCliInfo, BYTE bState);
+    void            IpQosCliContinue(CQosCli * pQosCli);
+#endif
     void            IpRecvKeyExXbToXb(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExXbToXb * pKeyExXbToXb, UINT cbKeyEx);
     void            IpRecvKeyExSgToXb(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExSgToXbResp * pKeyExSgToXbResp, UINT cbKeyEx);
     void            IpRecvKeyExNatOpen(CPacket * ppkt, CIpAddr ipaSrc, CIpPort ipportSrc, CKeyExNatOpen * pKeyExNatOpen, UINT cbKeyEx);
     void            IpRecvSecMsg(CPacket * ppkt, CSecReg * pSecReg, DWORD dwSeq, CSecMsgHdr * pSecMsgHdr, UINT cb);
 
     void            IpXmitKeyEx(CSecReg * pSecReg);
+#ifdef XNET_FEATURE_IPCFG
+    void            IpXmitKeyExXbToXb(CSecReg * pSecReg);
+#else
     void            IpXmitKeyExXbToXb(CSecReg * pSecReg, BOOL fInhibitNatOpen = FALSE);
+#endif
     void            IpFillKeyExXbToXb(CSecReg * pSecReg, CKeyExXbToXb * pKeyExXbToXb);
     void            IpXmitKeyExXbToSg(CSecReg * pSecReg);
     void            IpXmitSecMsg(CSecReg * pSecReg, WORD wType, void * pv1 = NULL, UINT cb1 = 0, void * pv2 = 0, UINT cb2 = 0);
@@ -1754,6 +2358,9 @@ private:
     CKeyReg *       KeyRegLookup(const XNKID * pxnkid);
 
     void            CryptDes(DWORD dwOp, BYTE * pbKey, UINT cbKey, BYTE * pbIv, BYTE * pb, UINT cb);
+#ifdef XNET_FEATURE_IPCFG
+    void            IpCalcIvAtSeq(const BYTE * pbIv, DWORD dwSeq, BYTE * pbIvOut);
+#endif
 
     CSecReg *       SecRegLookup(const XNADDR * pxna, const XNKID * pxnkid);
     CSecReg *       SecRegLookup(const CIpAddr ipa, DWORD dwServiceId, const XOKERBINFO * pxokerbinfo);
@@ -1761,11 +2368,19 @@ private:
     CSecReg *       SecRegAlloc();
     CSecReg *       SecRegAlloc(const XNADDR * pxna, CKeyReg * pKeyReg);
     CSecReg *       SecRegAlloc(const CIpAddr ipa, DWORD dwServiceId);
+#ifdef XNET_FEATURE_IPCFG
+    void            SecRegSetFree(CSecReg * pSecReg, DWORD dwReason);
+    void            SecRegSetInitWait(CSecReg * pSecReg, BOOL fPulse);
+    void            SecRegSetKey(CSecReg * pSecReg, XNADDR * pxna, BYTE * pbKeyHmac, UINT cbKeyHmac, BYTE * pbDhX, BYTE * pbDhGX, BYTE * pbDhGY, BOOL fInitiator);
+#else
     void            SecRegFree(CSecReg * ppSecReg);
+#endif
 
     void            SecRegEnqueue(CSecReg * pSecReg, CPacket * ppkt);
     void            SecRegXmitQueue(CSecReg * pSecReg);
+#ifndef XNET_FEATURE_IPCFG
     void            SecRegSetIdle(CSecReg * pSecReg);
+#endif
     void            SecRegSetTicks(CSecReg * pSecReg);
     void            SecRegSetKey(CSecReg * pSecReg, BYTE * pbKeyHmac, UINT cbKeyHmac, BYTE * pbDhX, UINT cbDhX, BYTE * pbDhGY, UINT cbDhGY, BOOL fInitiator);
     void            SecRegTimer(CTimer * pt);
@@ -1810,6 +2425,57 @@ private:
     DWORD           _dwXidNext;
 #endif
 
+    // 5849 ipcfg state (layout/names recovered from the 5849 xnet.lib CodeView types) -----
+    BYTE            _bConfigState;      // IPCS_* state of IpConfigSetState
+    BYTE            _cConfigRetry;      // Retries in the current state
+    BYTE            _cConfigDiscover;   // Discover loops done
+    BYTE            _bConfigReserved;
+    WORD            _wConfigFlags;      // CFGF_* flags
+    CIpPort         _ipportXsp;
+#ifdef XNET_FEATURE_IPCFG
+    CQosCli *       _pQosCliHead;       // List of outstanding QoS client requests (5849 CXnIp+0xB9C)
+#endif
+    CIpAddr         _aipaGateways[4];
+    CIpAddr         _aipaDnsServers[4];
+    CIpAddr         _ipaConfig;
+    CIpAddr         _ipaConfigMask;
+    CIpAddr         _aipaConfigDnsServers[4];
+    CIpAddr         _aipaConfigGateways[4];
+    CEnetAddr       _eaConfigUPnP;
+    CIpPort         _ipportConfigUPnP;
+    DWORD           _dwDhcpLeaseAcqTick;
+    DWORD           _dwDhcpLeaseT1;
+    DWORD           _dwDhcpLeaseT2;
+    DWORD           _dwDhcpLeaseExp;
+    CIpAddr         _ipaDhcpServer;
+    CEnetAddr       _eaDhcpServer;
+    char            _achDhcpHostName[40];
+    char            _achPppoeUserName[64];
+    char            _achPppoePassword[64];
+    char            _achPppoeServer[40];
+    char            _achPppoeService[40];
+    BYTE *          _pbPppoe;           // XNetConfigPppoe array while troubleshooting
+    BYTE            _bPppoeLcpState;
+    BYTE            _bPppoeLcpFlags;
+    BYTE            _bPppoeLcpIdentReq;
+    BYTE            _bPppoeLcpIdentNxt;
+    BYTE            _bPppoeAuthState;
+    BYTE            _bPppoeIpcpState;
+    WORD            _wPppoeLcpMruThis;
+    WORD            _wPppoeLcpMruPeer;
+    DWORD           _dwPppoeLcpMagicNumberThis;
+    DWORD           _dwPppoeLcpMagicNumberPeer;
+    CEnetAddr       _eaPppoeServerConfig;
+    WORD            _wPppoeSessionIdConfig;
+    CEnetAddr       _eaPppoeServer;
+    WORD            _wPppoeSessionId;
+    WORD            _wPppoeSessionType;
+    DWORD           _dwTickPppoeRecv;
+    DWORD           _dwTickPppoePulse;
+    CTimer          _timerConfig;
+    DWORD           _dwConfigStatus;    // XNET_STATUS_* accumulated while configuring
+    DWORD           _dwConfigXid;
+
 #ifdef XNET_FEATURE_DNS
     CDnsReg *       _pdnsreg;           // Active DNS lookups
 #endif
@@ -1822,6 +2488,9 @@ private:
 
     BYTE            _abKeyShaLan[16];   // LAN broadcast SHA auth key
     BYTE            _abKeyDesLan[24];   // LAN broadcast DES crypt key (3des)
+#ifdef XNET_FEATURE_IPCFG
+    BYTE            _abIvLan[8];        // LAN broadcast DES initialization vector
+#endif
     CKeyReg *       _pKeyReg;           // Vector of CKeyReg structures
     CSecReg *       _pSecReg;           // Vector of CSecReg structures
     CSecReg *       _pSecRegProbe;      // Next CSecReg to process in SecRegProbeTimer
@@ -1830,6 +2499,9 @@ private:
     UINT            _cSecRegProbeNumer; // Probe timer numer (cfgSecRegMax per tick)
     UINT            _cSecRegProbeDenom; // Probe timer denom (ticks per CSecReg visit)
     LARGE_INTEGER   _liTime;            // Highest system time sent during key exchange
+#ifdef XNET_FEATURE_IPCFG
+    DWORD           _dwBroadcastVersionStatus; // 1 = older title broadcasting, 2 = newer title broadcasting
+#endif
 
 #ifdef XNET_FEATURE_ONLINE
     CXoBase *       _pXoBase;           // Pointer to CXoBase implemented by the Online code
@@ -1884,31 +2556,39 @@ class CSocket
 {
     // Definitions -----------------------------------------------------------------------
 
+#ifdef XNET_FEATURE_IPCFG
+    #define SOCKF_BIT(_v)               ((_v) << 1)     // 5849 inserts SOCKF_VDP at 0x4 and shifts the rest up
+#else
+    #define SOCKF_BIT(_v)               (_v)
+#endif
     #define SOCKF_POOLALLOC             0x00000001      // [ANY] Socket allocated with pool allocator
-    #define SOCKF_TCP                   0x00000002      // [ANY] Socket is CTcpSocket
-    #define SOCKF_NOMORE_XMIT           0x00000004      // [ANY] No more transmission of data allowed
-    #define SOCKF_NOMORE_RECV           0x00000008      // [ANY] No more receiving of data allowed
-    #define SOCKF_BOUND                 0x00000010      // [ANY] Socket is bound to a local address
-    #define SOCKF_CONNECTED             0x00000020      // [ANY] Socket is connected
-    #define SOCKF_REVIVABLE             0x00000040      // [TCP] Socket is revivable
-    #define SOCKF_CONNECT_SELECTED      0x00000080      // [TCP] Select has been called for connect event
-    #define SOCKF_PERSIST               0x00000100      // [TCP] Socket is persisting
-    #define SOCKF_FAST_RETRANSMIT       0x00000200      // [TCP] Socket is in fast retransmit mode
-    #define SOCKF_EVENT_READ            0x00000400      // [ANY] FD_READ event
-    #define SOCKF_EVENT_WRITE           0x00000800      // [ANY] FD_WRITE event
-    #define SOCKF_EVENT_ACCEPT          0x00001000      // [ANY] FD_ACCEPT event
-    #define SOCKF_EVENT_CONNECT         0x00002000      // [ANY] FD_CONNECT event
-    #define SOCKF_EVENT_CLOSE           0x00004000      // [ANY] FD_CLOSE event
-    #define SOCKF_EVENT_RESET           0x00008000      // [ANY] Socket has been reset
-    #define SOCKF_OPT_BROADCAST         0x00010000      // [UDP] Broadcast is allowed
-    #define SOCKF_OPT_NONBLOCKING       0x00020000      // [ANY] Nonblocking socket
-    #define SOCKF_OPT_REUSEADDR         0x00040000      // [ANY] Address reuse is allowed
-    #define SOCKF_OPT_EXCLUSIVEADDR     0x00080000      // [ANY] Address reuse prohibited
-    #define SOCKF_OPT_NONAGLE           0x00100000      // [TCP] Don't buffer data
-    #define SOCKF_OWNED                 0x00200000      // [ANY] Socket belongs to user (socket() & accept())
-    #define SOCKF_CLOSED                0x00400000      // [ANY] Socket is closed but not freed yet
-    #define SOCKF_LINGERING             0x00800000      // [ANY] Socket is lingering
-    #define SOCKF_INSECURE              0x01000000      // [ANY] Socket is insecure
+    #define SOCKF_TCP                   0x00000002      // [ANY] Socket is CTcpSocket
+#ifdef XNET_FEATURE_IPCFG
+    #define SOCKF_VDP                   0x00000004      // [UDP] Voice/data (VDP) socket
+#endif
+    #define SOCKF_NOMORE_XMIT           SOCKF_BIT(0x00000004)      // [ANY] No more transmission of data allowed
+    #define SOCKF_NOMORE_RECV           SOCKF_BIT(0x00000008)      // [ANY] No more receiving of data allowed
+    #define SOCKF_BOUND                 SOCKF_BIT(0x00000010)      // [ANY] Socket is bound to a local address
+    #define SOCKF_CONNECTED             SOCKF_BIT(0x00000020)      // [ANY] Socket is connected
+    #define SOCKF_REVIVABLE             SOCKF_BIT(0x00000040)      // [TCP] Socket is revivable
+    #define SOCKF_CONNECT_SELECTED      SOCKF_BIT(0x00000080)      // [TCP] Select has been called for connect event
+    #define SOCKF_PERSIST               SOCKF_BIT(0x00000100)      // [TCP] Socket is persisting
+    #define SOCKF_FAST_RETRANSMIT       SOCKF_BIT(0x00000200)      // [TCP] Socket is in fast retransmit mode
+    #define SOCKF_EVENT_READ            SOCKF_BIT(0x00000400)      // [ANY] FD_READ event
+    #define SOCKF_EVENT_WRITE           SOCKF_BIT(0x00000800)      // [ANY] FD_WRITE event
+    #define SOCKF_EVENT_ACCEPT          SOCKF_BIT(0x00001000)      // [ANY] FD_ACCEPT event
+    #define SOCKF_EVENT_CONNECT         SOCKF_BIT(0x00002000)      // [ANY] FD_CONNECT event
+    #define SOCKF_EVENT_CLOSE           SOCKF_BIT(0x00004000)      // [ANY] FD_CLOSE event
+    #define SOCKF_EVENT_RESET           SOCKF_BIT(0x00008000)      // [ANY] Socket has been reset
+    #define SOCKF_OPT_BROADCAST         SOCKF_BIT(0x00010000)      // [UDP] Broadcast is allowed
+    #define SOCKF_OPT_NONBLOCKING       SOCKF_BIT(0x00020000)      // [ANY] Nonblocking socket
+    #define SOCKF_OPT_REUSEADDR         SOCKF_BIT(0x00040000)      // [ANY] Address reuse is allowed
+    #define SOCKF_OPT_EXCLUSIVEADDR     SOCKF_BIT(0x00080000)      // [ANY] Address reuse prohibited
+    #define SOCKF_OPT_NONAGLE           SOCKF_BIT(0x00100000)      // [TCP] Don't buffer data
+    #define SOCKF_OWNED                 SOCKF_BIT(0x00200000)      // [ANY] Socket belongs to user (socket() & accept())
+    #define SOCKF_CLOSED                SOCKF_BIT(0x00400000)      // [ANY] Socket is closed but not freed yet
+    #define SOCKF_LINGERING             SOCKF_BIT(0x00800000)      // [ANY] Socket is lingering
+    #define SOCKF_INSECURE              SOCKF_BIT(0x01000000)      // [ANY] Socket is insecure
 
     #define SOCKF_EVENT_MASK            (SOCKF_EVENT_READ|SOCKF_EVENT_WRITE|SOCKF_EVENT_ACCEPT|SOCKF_EVENT_CONNECT|SOCKF_EVENT_CLOSE|SOCKF_EVENT_RESET)
     #define SOCKF_OPT_MASK              (SOCKF_OPT_NONBLOCKING|SOCKF_OPT_BROADCAST|SOCKF_OPT_REUSEADDR|SOCKF_OPT_EXCLUSIVEADDR|SOCKF_OPT_NONAGLE)
@@ -3184,8 +3864,13 @@ public:
 
 private:
 
+#ifdef XNET_FEATURE_IPCFG
+    VIRTUAL void        UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi);
+    VIRTUAL void        TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbTcp, BYTE * pbDat, UINT cbDat);
+#else
     VIRTUAL void        UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbLen);
     VIRTUAL void        TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbHdrLen, UINT cbLen);
+#endif
     VIRTUAL void        SockReset(CIpAddr ipa);
 
     INLINE CSocket *    GetFirstSocket();
@@ -3194,7 +3879,11 @@ private:
     NTSTATUS            SockClose(CSocket * pSocket, BOOL fForce);
     void                SockCleanup(CSocket * pSocket);
     void                SockFree(CSocket * pSocket);
+#ifdef XNET_FEATURE_IPCFG
+    CSocket *           SockFindMatch(CIpPort toport, CIpAddr fromaddr, CIpPort fromport, BYTE type, BOOL fSyn = FALSE);
+#else
     CSocket *           SockFindMatch(CIpPort toport, CIpAddr fromaddr, CIpPort fromport, BYTE type);
+#endif
     NTSTATUS            SockUpdateBufferSize(CSocket* pSocket, INT sendBufsize, INT recvBufsize);
     NTSTATUS            SockBind(CSocket* pSocket, CIpPort ipportBind);
     NTSTATUS            SockWaitForEvent(CSocket* pSocket, INT eventMask, UINT timeout);
@@ -3228,12 +3917,21 @@ private:
     UINT                TcpCorrectMisorderedSegments(CTcpSocket* pTcpSocket, TCPSEQ seq, CTcpRecvBuf * recvbuf);
     void                TcpBufferMisorderedSegment(CTcpSocket* pTcpSocket, UINT seq, CTcpRecvBuf * recvbuf);
     UINT                TcpCompletePendingRecvReqFast(CTcpSocket* pTcpSocket, BYTE tcpflags, BYTE * pbData, UINT cbData);
+#ifdef XNET_FEATURE_IPCFG
+    CTcpSocket *        TcpRecvData(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo, BYTE * pbData, UINT cbData);
+    void                TcpProcessFIN(CTcpSocket* pTcpSocket, TCPSEQ seqfin);
+    BOOL                TcpParseOptions(const BYTE * pbOpt, UINT cbOpt, UINT * pcbMss);
+    BOOL                TcpAcceptConnReqPassive(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo, CIpAddr ipaSrc, CIpPort ipportSrc, const BYTE * pbOpt, UINT cbOpt);
+    void                TcpConnectionEstablished(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo);
+    BOOL                TcpAcceptConnReqActive(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo, const BYTE * pbOpt, UINT cbOpt);
+#else
     CTcpSocket *        TcpRecvData(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr, BYTE * pbData, UINT cbData);
     void                TcpProcessFIN(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr, TCPSEQ seqfin);
     BOOL                TcpParseOptions(CTcpSocket * pTcpSocket, CTcpHdr * tcphdr, struct _TcpOptions * opts);
     BOOL                TcpAcceptConnReqPassive(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr, CIpAddr ipaSrc);
     void                TcpConnectionEstablished(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr);
     BOOL                TcpAcceptConnReqActive(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr);
+#endif
     void                TcpSendSegment(CTcpSocket* pTcpSocket, CTcpSendBuf* sendbuf, BOOL fRetransmit);
     BOOL                TcpStartOutput(CTcpSocket* pTcpSocket);
     CTcpSocket *        TcpXmitTimeout(CTcpSocket* pTcpSocket);
@@ -3248,10 +3946,18 @@ private:
     NTSTATUS            TcpEmitFIN(CTcpSocket * pTcpSocket);
     void                NeedSendACKNow(CTcpSocket * pTcpSocket);
     void                TcpTimer(CTimer * pt);
+#ifdef XNET_FEATURE_IPCFG
+    CPacket *           TcpPacketAlloc(CTcpSocket * pTcpSocket, CIpAddr ipaDst, CIpPort ipportSrc, CIpPort ipportDst, UINT uiFlags, UINT cbDat = 0, UINT cbPkt = 0, PFNPKTFREE pfn = NULL);
+#else
     CPacket *           TcpPacketAlloc(CTcpSocket * pTcpSocket, CIpAddr ipaDst, UINT uiFlags, UINT cbDat = 0, UINT cbPkt = 0, PFNPKTFREE pfn = NULL);
+#endif
     void                TcpPacketFree(CPacket * ppkt);
     NTSTATUS            UdpConnect(CSocket* pSocket, CIpAddr dstaddr, CIpPort dstport);
+#ifdef XNET_FEATURE_IPCFG
+    void                UdpRecvData(CSocket* pSocket, CIpAddr fromaddr, CIpPort fromport, BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi, BOOL fVdp);
+#else
     void                UdpRecvData(CSocket* pSocket, CIpAddr fromaddr, CIpPort fromport, BYTE * pbData, UINT cbData);
+#endif
     NTSTATUS            UdpRead(CSocket* pSocket, CRecvReq* recvreq);
     NTSTATUS            UdpSend(CSocket* pSocket, CSendReq* sendreq, UINT uiFlags);
     void                UdpPacketFree(CPacket * ppkt);
@@ -3349,8 +4055,16 @@ INLINE void CXnNic::EnetRecv(CPacket * ppkt, UINT uiType) { ((CXnEnet *)this)->E
 INLINE void CXnNic::EnetPush() { ((CXnEnet *)this)->EnetPush(); }
 INLINE void CXnEnet::IpRecv(CPacket * ppkt) { ((CXnIp *)this)->IpRecv(ppkt); }
 INLINE void CXnEnet::IpRecvArp(CEnetAddr * pea) { ((CXnIp *)this)->IpRecvArp(pea); }
+#ifdef XNET_FEATURE_IPCFG
+INLINE void CXnEnet::IpRecvPppoe(CPacket * ppkt, UINT uiType) { ((CXnIp *)this)->IpRecvPppoe(ppkt, uiType); }
+#endif
+#ifdef XNET_FEATURE_IPCFG
+INLINE void CXnIp::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbDat, UINT cbDat, BYTE * pbVoi, UINT cbVoi) { ((CXnSock *)this)->UdpRecv(ppkt, pIpHdr, ipportSrc, ipportDst, pbDat, cbDat, pbVoi, cbVoi); }
+INLINE void CXnIp::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst, BYTE * pbTcp, BYTE * pbDat, UINT cbDat) { ((CXnSock *)this)->TcpRecv(ppkt, pIpHdr, ipportSrc, ipportDst, pbTcp, pbDat, cbDat); }
+#else
 INLINE void CXnIp::UdpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CUdpHdr * pUdpHdr, UINT cbLen) { ((CXnSock *)this)->UdpRecv(ppkt, pIpHdr, pUdpHdr, cbLen); }
 INLINE void CXnIp::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbHdrLen, UINT cbLen) { ((CXnSock *)this)->TcpRecv(ppkt, pIpHdr, pTcpHdr, cbHdrLen, cbLen); }
+#endif
 INLINE void CXnIp::SockReset(CIpAddr ipa) { ((CXnSock *)this)->SockReset(ipa); }
 
 #endif

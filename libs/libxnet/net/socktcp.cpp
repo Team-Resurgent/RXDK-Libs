@@ -257,6 +257,20 @@ Return Value:
 void CXnSock::TcpEmitRST(CTcpSocket * pTcpSocket, CIpAddr ipaDst, CIpPort ipportDst,
                          CIpPort ipportSrc, TCPSEQ seq, TCPSEQ ack, BYTE flags)
 {
+#ifdef XNET_FEATURE_IPCFG
+    CPacket * pkt = TcpPacketAlloc(pTcpSocket, ipaDst, ipportSrc, ipportDst, PKTF_POOLALLOC);
+    if (!pkt) return;
+
+    CTcpInfo * pTcpInfo = pkt->GetTcpInfo();
+    pTcpInfo->_dwSeqNum  = HTONL(seq);
+    pTcpInfo->_dwAckNum  = HTONL(ack);
+    pTcpInfo->_bFlags    = (BYTE)(TCP_RST | flags);
+    pTcpInfo->SetHdrLen(sizeof(CTcpHdr));
+    pTcpInfo->_wWindow   = 0;
+
+    IpFillAndXmit(pkt, ipaDst, IPPROTOCOL_TCP);
+    return;
+#else
     CPacket * pkt = TcpPacketAlloc(pTcpSocket, ipaDst, PKTF_POOLALLOC);
     if (!pkt) return;
 
@@ -273,6 +287,7 @@ void CXnSock::TcpEmitRST(CTcpSocket * pTcpSocket, CIpAddr ipaDst, CIpPort ipport
 
     TraceTcpHdr(pktXmit, pTcpSocket, pTcpHdr, 0, 0);
     IpFillAndXmit(pkt, ipaDst, IPPROTOCOL_TCP);
+#endif
 }
 
 
@@ -331,8 +346,14 @@ Return Value:
     pTcpSocket->snd_una = pTcpSocket->snd_nxt = pTcpSocket->snd_end = pTcpSocket->snd_isn;
 
     // Allocate a TCP send buffer for possible retransmission
+#ifdef XNET_FEATURE_IPCFG
+    pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
+                         synAck ? PKTF_POOLALLOC : 0, SYNTCPOPTLEN,
+                         sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#else
     pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, synAck ? PKTF_POOLALLOC : 0, SYNTCPOPTLEN,
                          sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#endif
     if (!pkt)
     {
         // This is very bad - we failed to allocate memory
@@ -344,7 +365,11 @@ Return Value:
 
     pTcpSocket->dwTickSyn = TimerSetRelative(pTcpSocket->GetTimer(), cfgSockConnectTimeoutInSeconds * TICKS_PER_SECOND);
 
+#ifdef XNET_FEATURE_IPCFG
+    opt = pkt->GetPbDat();      // 5849: TCP options are the first bytes of the data area
+#else
     opt = (BYTE *)pkt->GetTcpHdr() + sizeof(CTcpHdr);
+#endif
     opt[0] = TCPOPT_MAX_SEGSIZE;
     opt[1] = SYNTCPOPTLEN;
     opt[2] = (BYTE) (pTcpSocket->rcv_mss >> 8);
@@ -374,6 +399,25 @@ Return Value:
 --*/
 
 {
+#ifdef XNET_FEATURE_IPCFG
+    CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc,
+                                    pTcpSocket->_ipportDst, PKTF_POOLALLOC);
+    if (!ppkt)
+        return;
+
+    TCPSEQ seq = TcpSndNxt(pTcpSocket);
+    pTcpSocket->delayedAcks = 0;
+
+    CTcpInfo * pTcpInfo = ppkt->GetTcpInfo();
+    pTcpInfo->_dwSeqNum = HTONL(seq);
+    pTcpInfo->_dwAckNum = HTONL(pTcpSocket->rcv_nxt);
+    pTcpInfo->_bFlags   = TCP_ACK;
+    pTcpInfo->SetHdrLen(sizeof(CTcpHdr));
+    pTcpInfo->_wWindow  = HTONS((WORD)pTcpSocket->rcv_wnd);
+
+    IpFillAndXmit(ppkt, pTcpSocket->_ipaDst, IPPROTOCOL_TCP, &pTcpSocket->_prte);
+    return;
+#else
     CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, PKTF_POOLALLOC);
     if (!ppkt)
         return;
@@ -394,6 +438,7 @@ Return Value:
 
     TraceTcpHdr(pktXmit, pTcpSocket, pTcpHdr, 0, 0);
     IpFillAndXmit(ppkt, pTcpSocket->_ipaDst, IPPROTOCOL_TCP, &pTcpSocket->_prte);
+#endif
 }
 
 
@@ -417,7 +462,12 @@ Return Value:
 
 {
     ICHECK(SOCK, UDPC);
+#ifdef XNET_FEATURE_IPCFG
+    CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
+                                    0, 0, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#else
     CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, 0, 0, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#endif
     if (!ppkt) return NETERR_MEMORY;
     TcpQueueSegment(pTcpSocket, ppkt, TCP_ACK|TCP_FIN, 0);
     return(NETERR_OK);
@@ -1051,7 +1101,11 @@ Return Value:
 }
 
 
+#ifdef XNET_FEATURE_IPCFG
+CTcpSocket * CXnSock::TcpRecvData(CTcpSocket* pTcpSocket, CTcpInfo* tcphdr, BYTE * pbData, UINT cbData)
+#else
 CTcpSocket * CXnSock::TcpRecvData(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr, BYTE * pbData, UINT cbData)
+#endif
 
 /*++
 
@@ -1253,7 +1307,11 @@ Return Value:
 }
 
 
+#ifdef XNET_FEATURE_IPCFG
+void CXnSock::TcpProcessFIN(CTcpSocket* pTcpSocket, TCPSEQ seqfin)
+#else
 void CXnSock::TcpProcessFIN(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr, TCPSEQ seqfin)
+#endif
 
 /*++
 
@@ -1325,6 +1383,85 @@ typedef struct _TcpOptions {
     UINT mss;
     // other TCP option parameters ...
 } TcpOptions;
+
+#ifdef XNET_FEATURE_IPCFG
+
+// RXDK: 5849 option parsing works on the option bytes that precede the data area.
+
+BOOL CXnSock::TcpParseOptions(const BYTE * pbOpt, UINT cbOpt, UINT * pcbMss)
+{
+    *pcbMss = TCP_DEFAULT_MSS;
+
+    while (TRUE)
+    {
+        BYTE opt, optlen;
+
+        if (cbOpt == 0 || (opt = *pbOpt) == TCPOPT_EOL)
+            return TRUE;
+
+        if (opt == TCPOPT_NOP)
+        {
+            pbOpt++; cbOpt--;
+            continue;
+        }
+
+        // Verify option length field
+        if (cbOpt < 2 || (optlen = pbOpt[1]) < 2 || optlen > cbOpt)
+            return FALSE;
+
+        if (opt == TCPOPT_MAX_SEGSIZE)
+        {
+            if (optlen != 4) return FALSE;
+            *pcbMss = ((UINT)pbOpt[2] << 8) | pbOpt[3];
+            if (*pcbMss < TCP_MINIMUM_MSS)
+                *pcbMss = TCP_DEFAULT_MSS;
+        }
+        else
+        {
+            TraceSz1(tcpStat, "TCP option ignored: %d", opt);
+        }
+
+        pbOpt += optlen;
+        cbOpt -= optlen;
+    }
+}
+
+BOOL CXnSock::TcpAcceptConnReqPassive(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo, CIpAddr ipaSrc,
+                                      CIpPort ipportSrc, const BYTE * pbOpt, UINT cbOpt)
+{
+    NTSTATUS status;
+    CTcpSocket* pTcpSocketChild;
+    UINT cbMss;
+
+    // Parse TCP options
+    if (!TcpParseOptions(pbOpt, cbOpt, &cbMss)) return FALSE;
+
+    pTcpSocketChild = TcpCloneChild(pTcpSocket);
+    if (!pTcpSocketChild) return TRUE;
+
+    TcpSetState(pTcpSocketChild, TCPST_SYN_RECEIVED, "Connection request");
+    pTcpSocketChild->rcv_isn = SEG_SEQ(pTcpInfo);
+    pTcpSocketChild->rcv_nxt = pTcpSocketChild->rcv_isn + 1;
+    pTcpSocketChild->snd_mss = cbMss;
+
+    pTcpSocketChild->SetFlags(SOCKF_OWNED);
+    status = TcpConnect(pTcpSocketChild, ipaSrc, ipportSrc, TRUE);
+    pTcpSocketChild->ClearFlags(SOCKF_OWNED);
+
+    if (!NT_SUCCESS(status)) {
+        if (!pTcpSocketChild->TestFlags(SOCKF_CLOSED))
+            SockClose(pTcpSocketChild, TRUE);
+        else
+            SockFree(pTcpSocketChild);
+        return TRUE;
+    }
+
+    pTcpSocketChild->Enqueue(&_leSockets);
+
+    return(TRUE);
+}
+
+#else
 
 BOOL CXnSock::TcpParseOptions(CTcpSocket * pTcpSocket, CTcpHdr * tcphdr, struct _TcpOptions * opts)
 
@@ -1453,7 +1590,13 @@ Return Value:
 }
 
 
+#endif // XNET_FEATURE_IPCFG
+
+#ifdef XNET_FEATURE_IPCFG
+void CXnSock::TcpConnectionEstablished(CTcpSocket* pTcpSocket, CTcpInfo* tcphdr)
+#else
 void CXnSock::TcpConnectionEstablished(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr)
+#endif
 
 /*++
 
@@ -1526,6 +1669,34 @@ Return Value:
 }
 
 
+#ifdef XNET_FEATURE_IPCFG
+
+BOOL CXnSock::TcpAcceptConnReqActive(CTcpSocket* pTcpSocket, CTcpInfo* pTcpInfo, const BYTE * pbOpt, UINT cbOpt)
+{
+    NTSTATUS status;
+    UINT cbMss;
+
+    // Parse TCP options and save connection request information
+    if (!TcpParseOptions(pbOpt, cbOpt, &cbMss)) return FALSE;
+
+    pTcpSocket->rcv_isn = SEG_SEQ(pTcpInfo);
+    pTcpSocket->rcv_nxt = pTcpSocket->rcv_isn + 1;
+    pTcpSocket->snd_mss = cbMss;
+
+    if (ISTCPSEG(pTcpInfo, ACK)) {
+        TcpConnectionEstablished(pTcpSocket, pTcpInfo);
+        NeedSendACKNow(pTcpSocket);
+        status = NETERR_OK;
+    } else {
+        TcpSetState(pTcpSocket, TCPST_SYN_RECEIVED, "Simultaneous open");
+        status = TcpEmitSYN(pTcpSocket, TRUE);
+    }
+
+    return NT_SUCCESS(status);
+}
+
+#else
+
 BOOL CXnSock::TcpAcceptConnReqActive(CTcpSocket* pTcpSocket, CTcpHdr* tcphdr)
 
 /*++
@@ -1568,6 +1739,254 @@ Return Value:
 }
 
 
+#endif // XNET_FEATURE_IPCFG
+
+#ifdef XNET_FEATURE_IPCFG
+
+// RXDK: receive entry point ported from the 5849 image.  pbTcp points at the 12 bytes from the
+// sequence number to the window (CTcpInfo); the TCP options (if any) immediately precede pbDat.
+
+void CXnSock::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CIpPort ipportSrc, CIpPort ipportDst,
+                      BYTE * pbTcp, BYTE * pbDat, UINT cbDat)
+{
+    CTcpInfo *      pTcpInfo = (CTcpInfo *)pbTcp;
+    UINT            cbOpt    = pTcpInfo->GetHdrLen() - sizeof(CTcpHdr);
+    CTcpSocket *    pTcpSocket;
+    BOOL            isAck;
+    TCPSEQ          ack;
+
+    pTcpSocket = (CTcpSocket *)SockFindMatch(ipportDst, pIpHdr->_ipaSrc, ipportSrc, SOCK_STREAM,
+                                             ISTCPSEG(pTcpInfo, SYN));
+
+    if (!pTcpSocket)
+    {
+        TraceSz4(pktRecv, "[DISCARD] No TCP socket found for packet from %s:%d to %s:%d",
+                 pIpHdr->_ipaSrc.Str(), NTOHS(ipportSrc), pIpHdr->_ipaDst.Str(), NTOHS(ipportDst));
+        goto sendrst;
+    }
+
+    if (pTcpSocket->IsSyncState() && (pTcpInfo->_bFlags & TCP_CONTROLS) == 0)
+    {
+        // Common case of receiving data in a synchronized state
+
+        pTcpSocket = TcpRecvData(pTcpSocket, pTcpInfo, pbDat, cbDat);
+
+        if (!pTcpSocket)
+            return;
+
+        if (pTcpInfo->_bFlags & TCP_PSH)
+            NeedSendACKNow(pTcpSocket);
+
+        goto rcvdone;
+    }
+
+    if (pTcpSocket->GetState() == TCPST_CLOSED)
+    {
+        TraceSz1(tcpWarn, "[%X.t] Received packet on closed socket.  Sending RST.", pTcpSocket);
+        goto sendrst;
+    }
+
+    Assert(!pIpHdr->_ipaDst.IsBroadcast());
+    Assert(!pIpHdr->_ipaSrc.IsBroadcast());
+
+    isAck = ISTCPSEG(pTcpInfo, ACK);
+
+    switch (pTcpSocket->GetState())
+    {
+        case TCPST_LISTEN:
+
+            if (ISTCPSEG(pTcpInfo, RST))
+            {
+                TraceSz1(pktRecv, "[%X.t] Received RST while in LISTEN state.  Packet discarded.",
+                         pTcpSocket);
+                return;
+            }
+
+            if (isAck)
+            {
+                TraceSz1(tcpWarn, "[%X.t] Received ACK while in LISTEN state.  Sending RST.",
+                         pTcpSocket);
+                goto sendrst;
+            }
+
+            if (!ISTCPSEG(pTcpInfo, SYN))
+            {
+                TraceSz1(tcpWarn, "[%X.t] Received non-SYN while in LISTEN state.  Packet discarded.",
+                         pTcpSocket);
+                return;
+            }
+
+            // Process an incoming connection request on a listening socket
+            if (!TcpAcceptConnReqPassive(pTcpSocket, pTcpInfo, pIpHdr->_ipaSrc, ipportSrc,
+                                         pbDat - cbOpt, cbOpt))
+            {
+                TraceSz1(tcpWarn, "[%X.t] Failed to accept connection on listening socket", pTcpSocket);
+                goto sendrst;
+            }
+            break;
+
+        case TCPST_SYN_SENT:
+
+            if (isAck)
+            {
+                ack = SEG_ACK(pTcpInfo);
+
+                if (!IsValidACK(pTcpSocket, ack))
+                {
+                    TraceSz1(tcpWarn, "[%X.t] Received bad ACK seq while in SYN_SENT state.  Sending RST.",
+                             pTcpSocket);
+                    goto sendrst;
+                }
+            }
+
+            if (ISTCPSEG(pTcpInfo, RST))
+            {
+                if (isAck)
+                {
+                    TraceSz1(tcpWarn, "[%X.t] Received RST while in SYN_SENT state.  Resetting connection.",
+                             pTcpSocket);
+                    TcpReset(pTcpSocket, NETERR_CONNRESET);
+                }
+                else
+                {
+                    TraceSz1(tcpWarn, "[%X.t] Ignoring RST without ACK in SYN_SENT state.",
+                             pTcpSocket);
+                }
+                return;
+            }
+
+            if (!ISTCPSEG(pTcpInfo, SYN))
+            {
+                TraceSz1(tcpWarn, "[%X.t] Ignoring non-SYN while in SYN_SENT state.",
+                         pTcpSocket);
+                return;
+            }
+
+            // Simultaneous active open
+            if (!TcpAcceptConnReqActive(pTcpSocket, pTcpInfo, pbDat - cbOpt, cbOpt))
+            {
+                TraceSz1(tcpWarn, "[%X.t] Failed to accept simultaneous connection", pTcpSocket);
+                goto sendrst;
+            }
+            break;
+
+        default:
+        {
+            TCPSEQ oldseq0 = SEG_SEQ(pTcpInfo);
+            TCPSEQ oldseq1 = oldseq0 + SEG_LEN(pTcpInfo, cbDat);
+            TCPSEQ seq0, seq1;
+
+            // Make sure the sequence number is correct.
+            // If not and the incoming segment is not RST, we'll emit an ACK.
+            if (!TcpValidateSeqs(pTcpSocket, oldseq0, oldseq1, &seq0, &seq1))
+            {
+                if (!ISTCPSEG(pTcpInfo, RST))
+                {
+                    NeedSendACKNow(pTcpSocket);
+                }
+                break;
+            }
+
+            // If RST is on, then we'll reset the connection
+            if (ISTCPSEG(pTcpInfo, RST))
+            {
+                TcpReset(pTcpSocket, NETERR_CONNRESET);
+                return;
+            }
+
+            // If SYN is set, there is an error.
+            // We send out a RST as well as reset the connection.
+            if (ISTCPSEG(pTcpInfo, SYN))
+            {
+                if (oldseq0 != seq0)
+                    return;
+
+                TcpReset(pTcpSocket, NETERR_CONNRESET);
+                goto sendrst;
+            }
+
+            if (!ISTCPSEG(pTcpInfo, ACK))
+                return;
+
+            if (pTcpSocket->GetState() == TCPST_SYN_RECEIVED)
+            {
+                ack = SEG_ACK(pTcpInfo);
+
+                if (!IsValidACK(pTcpSocket, ack))
+                {
+                    // The acknowledgement number is bad, emit an RST
+                    goto sendrst;
+                }
+
+                // NOTE: The ACK for our SYN will be processed
+                // inside the TcpRecvData call below.
+                TcpConnectionEstablished(pTcpSocket, pTcpInfo);
+            }
+
+            // Process the data and acknowledgement information
+            // and continue to process the FIN flag if necessary
+            pTcpSocket = TcpRecvData(pTcpSocket, pTcpInfo, pbDat, cbDat);
+
+            if (!pTcpSocket)
+                return;
+
+            if (ISTCPSEG(pTcpInfo, FIN))
+            {
+                TcpProcessFIN(pTcpSocket, seq1-1);
+            }
+        }
+        break;
+    }
+
+rcvdone:
+
+    if (pTcpSocket->delayedAcks == 0)
+        return;
+
+    if (pTcpSocket->delayedAcks >= (pTcpSocket->rcv_mss << 1) || pTcpSocket->rcv_wnd == 0)
+    {
+        // If we've delayed more than two maximum packets worth of data,
+        // of if the receive window just closed, send an ACK now.
+
+        TcpEmitACK(pTcpSocket);
+    }
+    else
+    {
+        // Otherwise wait for the very next tick.
+
+        TimerSet(pTcpSocket->GetTimer(), TimerTick());
+    }
+    return;
+
+sendrst:
+
+    // If the received segment is a RST, do nothing
+    if ((pTcpInfo->_bFlags & TCP_RST) == 0)
+    {
+        TCPSEQ seq;
+        BYTE flags;
+
+        if (ISTCPSEG(pTcpInfo, ACK))
+        {
+            ack = 0;
+            seq = SEG_ACK(pTcpInfo);
+            flags = 0;
+        }
+        else
+        {
+            ack = SEG_SEQ(pTcpInfo) + SEG_LEN(pTcpInfo, cbDat);
+            seq = 0;
+            flags = TCP_ACK;
+        }
+
+        TcpEmitRST(pTcpSocket, pIpHdr->_ipaSrc, ipportSrc, ipportDst, seq, ack, flags);
+    }
+}
+
+#else
+
+#define PktIsSecure(p)  ((p)->IsEsp())
+
 void CXnSock::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT cbHdrLen, UINT cbData)
 {
     CTcpSocket *    pTcpSocket;
@@ -1579,7 +1998,7 @@ void CXnSock::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT c
                                              pTcpHdr->_ipportSrc, SOCK_STREAM);
 
 #if defined(XNET_FEATURE_ONLINE) && !defined(XNET_FEATURE_INSECURE)
-    if (!ppkt->IsEsp() && !ppkt->TestFlags(PKTF_RECV_LOOPBACK) && !pTcpSocket->TestFlags(SOCKF_INSECURE))
+    if (!PktIsSecure(ppkt) && !ppkt->TestFlags(PKTF_RECV_LOOPBACK) && !pTcpSocket->TestFlags(SOCKF_INSECURE))
     {
         // An insecure, non-loopback TCP packet will only be sent to a socket in the
         // secure online stack if the socket has explicitly allowed insecure packets.
@@ -1591,7 +2010,7 @@ void CXnSock::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT c
     if (!pTcpSocket)
     {
 #ifdef XNET_FEATURE_TRACE
-        if (ppkt->IsEsp())
+        if (PktIsSecure(ppkt))
             TraceSz3(pktWarn, "[DISCARD] No TCP socket listening on port %d from %s:%d",
                      NTOHS(pTcpHdr->_ipportDst), pIpHdr->_ipaSrc.Str(), NTOHS(pTcpHdr->_ipportSrc));
         else
@@ -1600,7 +2019,7 @@ void CXnSock::TcpRecv(CPacket * ppkt, CIpHdr * pIpHdr, CTcpHdr * pTcpHdr, UINT c
 #endif
 
 #if defined(XNET_FEATURE_ONLINE) && !defined(XNET_FEATURE_INSECURE)
-        if (!ppkt->IsEsp())
+        if (!PktIsSecure(ppkt))
         {
             // An insecure TCP packet will not be sent a RST because we want to be "stealthy" and
             // not let a PC get any sort of response from us by sending random TCP packets.
@@ -1831,6 +2250,8 @@ sendrst:
 discard:
     return;
 }
+
+#endif // XNET_FEATURE_IPCFG
 
 #ifdef XNET_FEATURE_TRACE
 
@@ -2091,6 +2512,33 @@ Return Value:
         return(NETERR(WSAEALREADY));
     }
 
+    // Look for another TCP socket with the same connection tuple.  A lingering one
+    // is closed to make room; otherwise the address is in use.
+
+    {
+        CSocket * psNext;
+
+        for (CSocket * ps = GetFirstSocket(); ps != NULL; ps = psNext)
+        {
+            psNext = GetNextSocket(ps);
+
+            if (    ps->IsTcp()
+                &&  ps->_ipportSrc == pTcpSocket->_ipportSrc
+                &&  ps->_ipaDst == dstaddr
+                &&  ps->_ipportDst == dstport)
+            {
+                if (!ps->IsLingering())
+                {
+                    TraceSz5(tcpStat, "[%X.t] TcpConnect %d - %s:%d already in use by [%X.t]",
+                             pTcpSocket, NTOHS(pTcpSocket->_ipportSrc), dstaddr.Str(), NTOHS(dstport), ps);
+                    return(NETERR_ADDRINUSE);
+                }
+
+                SockClose(ps, TRUE);
+            }
+        }
+    }
+
     // If this is an active open, go to SYN-SENT state.
     // Otherwise, we should already be in SYN-RECEIVED state.
     if (!synAck)
@@ -2327,7 +2775,12 @@ Note:
         UINT segsize = min(mss, bytesToSend);
         BYTE* p;
 
+#ifdef XNET_FEATURE_IPCFG
+        pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
+                             uiFlags, segsize, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#else
         pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, uiFlags, segsize, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+#endif
 
         if (!pkt)
         {
@@ -2342,7 +2795,11 @@ Note:
         }
 
         bytesToSend -= segsize;
+#ifdef XNET_FEATURE_IPCFG
+        p = pkt->GetPbDat();
+#else
         p = (BYTE *)pkt->GetTcpHdr() + sizeof(CTcpHdr);
+#endif
         if (segsize <= datalen)
         {
             // Fast case: all the data for this segment
@@ -2402,17 +2859,51 @@ Note:
     return(status);
 }
 
+#ifdef XNET_FEATURE_IPCFG
+CPacket * CXnSock::TcpPacketAlloc(CTcpSocket * pTcpSocket, CIpAddr ipaDst, CIpPort ipportSrc, CIpPort ipportDst,
+                                  UINT uiFlags, UINT cbDat, UINT cbPkt, PFNPKTFREE pfn)
+{
+    Assert((uiFlags & ~PKTF_POOLALLOC) == 0);
+
+    if (ipaDst.IsSecure())
+    {
+        uiFlags |= PKTF_TYPE_XSP_5 | (CPacket::GetCbBpp(ipportSrc, ipportDst) << PKTF_TVO_SHIFT);
+    }
+    else
+    {
+        uiFlags |= PKTF_TYPE_TCP;
+    }
+
+    CPacket * ppkt = PacketAlloc(PTAG_CTcpPacket, uiFlags, cbDat, 0, cbPkt, pfn);
+
+    if (ppkt)
+    {
+        ppkt->SetPorts(ipportSrc, ipportDst);
+    }
+
+    return(ppkt);
+}
+#else
 CPacket * CXnSock::TcpPacketAlloc(CTcpSocket * pTcpSocket, CIpAddr ipaDst, UINT uiFlags, UINT cbDat, UINT cbPkt, PFNPKTFREE pfn)
 {
     Assert((uiFlags & ~PKTF_POOLALLOC) == 0);
 
     uiFlags |= PKTF_TYPE_TCP;
 
+#ifdef XNET_FEATURE_IPCFG
+    // RXDK: secure (XSP) TCP send is not ported yet; the packet is built as plain TCP and
+    // IpXmit will discard it unless the socket is insecure.
+    if (ipaDst.IsSecure())
+    {
+    }
+    else
+#else
     if (ipaDst.IsSecure())
     {
         uiFlags |= PKTF_TYPE_ESP|PKTF_CRYPT;
     }
     else
+#endif
     {
     #ifdef XNET_FEATURE_ONLINE
         if (pTcpSocket && pTcpSocket->TestFlags(SOCKF_INSECURE))
@@ -2422,8 +2913,13 @@ CPacket * CXnSock::TcpPacketAlloc(CTcpSocket * pTcpSocket, CIpAddr ipaDst, UINT 
     #endif
     }
 
+#ifdef XNET_FEATURE_IPCFG
+    return(PacketAlloc(PTAG_CTcpPacket, uiFlags, cbDat, 0, cbPkt, pfn));
+#else
     return(PacketAlloc(PTAG_CTcpPacket, uiFlags, cbDat, cbPkt, pfn));
+#endif
 }
+#endif // XNET_FEATURE_IPCFG
 
 void CXnSock::TcpPacketFree(CPacket * ppkt)
 {
@@ -2585,10 +3081,27 @@ void CXnSock::TcpSendSegment(CTcpSocket* pTcpSocket, CTcpSendBuf* pTcpSendBuf, B
         // retransmitting and allow the timeouts to reset the socket.
 
         if (    !fRetransmit
+#ifdef XNET_FEATURE_IPCFG
+            ||  !ppkt->IsXsp()
+#else
             ||  !ppkt->IsEsp()
             ||  !ppkt->IsCrypt()
+#endif
             ||  IpDecrypt(ppkt, pTcpSocket->_ipaDst))
         {
+#ifdef XNET_FEATURE_IPCFG
+            CTcpInfo * pTcpInfo = ppkt->GetTcpInfo();
+            pTcpInfo->SetHdrLen(pTcpSendBuf->tcphdrlen);
+            ppkt->SetPorts(pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst);
+            pTcpInfo->_dwSeqNum = HTONL(pTcpSendBuf->seq);
+            pTcpInfo->_dwAckNum = HTONL(pTcpSocket->rcv_nxt);
+            pTcpInfo->_bFlags   = (BYTE)pTcpSendBuf->tcpflags;
+            pTcpInfo->_wWindow  = HTONS((WORD)pTcpSocket->rcv_wnd);
+
+            pTcpSendBuf->AddRef();
+
+            IpFillAndXmit(ppkt, pTcpSocket->_ipaDst, IPPROTOCOL_TCP, &pTcpSocket->_prte);
+#else
             CTcpHdr * pTcphdr   = ppkt->GetTcpHdr();
             pTcphdr->SetHdrLen(pTcpSendBuf->tcphdrlen);
             pTcphdr->_ipportSrc = pTcpSocket->_ipportSrc;
@@ -2604,6 +3117,7 @@ void CXnSock::TcpSendSegment(CTcpSocket* pTcpSocket, CTcpSendBuf* pTcpSendBuf, B
 
             TraceTcpHdr(pktXmit, pTcpSocket, pTcphdr, pTcpSendBuf->tcphdrlen - sizeof(CTcpHdr), pTcpSendBuf->GetCbBuf());
             IpFillAndXmit(ppkt, pTcpSocket->_ipaDst, IPPROTOCOL_TCP, &pTcpSocket->_prte);
+#endif
         }
     }
 

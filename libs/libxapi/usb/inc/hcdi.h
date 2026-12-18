@@ -494,6 +494,39 @@ typedef union _URB
     URB_ISOCH_CLOSE_ENDPOINT        IsochCloseEndpoint;
 } URB;
 
+//
+//  RXDK: a mirrored bulk or interrupt transfer, marked by Padding ==
+//  URB_TRANSFER_MIRRORED in a whole URB. The hardware reads or writes
+//  HardwareBuffer (TransferBufferLength bytes, one packet at most).
+//  TransferBuffer is what anything looking at the request sees instead:
+//  MirrorLength bytes the class driver keeps up to date. XID uses it for a
+//  foreign pad: the pad's own report lands in HardwareBuffer, and
+//  TransferBuffer is the Xbox report it was last translated into, so whatever
+//  reads the transfer off the done list (a BIOS's in-game reset) sees an Xbox
+//  pad's report there.
+//
+//  The transfer descriptor's byte count includes MirrorLength, so whoever
+//  works the received length out from the descriptor gets at least
+//  MirrorLength, as for an Xbox pad's report. OHCD takes it back off: the
+//  completed URB's TransferBufferLength is the bytes received into
+//  HardwareBuffer, as for any transfer. OHCD never locks, maps or touches
+//  TransferBuffer.
+//
+#define URB_TRANSFER_MIRRORED   0x4D
+
+typedef struct _URB_MIRRORED_TRANSFER
+{
+    URB_BULK_OR_INTERRUPT_TRANSFER  Transfer;
+    PVOID                           HardwareBuffer;
+    ULONG                           MirrorLength;
+} URB_MIRRORED_TRANSFER, *PURB_MIRRORED_TRANSFER;
+
+typedef char URB_MIRRORED_TRANSFER_FITS_URB[sizeof(URB_MIRRORED_TRANSFER) <= sizeof(URB) ? 1 : -1];
+
+#define URB_IS_MIRRORED(_Urb_) (URB_FUNCTION_BULK_OR_INTERRUPT_TRANSFER == (_Urb_)->Header.Function &&\
+                                URB_TRANSFER_MIRRORED == (_Urb_)->CommonTransfer.Padding)
+#define URB_MIRRORED(_Urb_)    ((PURB_MIRRORED_TRANSFER)(_Urb_))
+
 //------------------------------------------------------------------------------------
 // Macros to build USB Request Blocks
 //------------------------------------------------------------------------------------
@@ -552,6 +585,7 @@ typedef union _URB
         (_UrbBulkOrInterruptTransfer_)->TransferDirection   =   (_TransferDirection_);\
         (_UrbBulkOrInterruptTransfer_)->ShortTransferOK     =   (_ShortTransferOK_);\
         (_UrbBulkOrInterruptTransfer_)->InterruptDelay      =   USBD_DELAY_INTERRUPT_0_MS;\
+        (_UrbBulkOrInterruptTransfer_)->Padding             =   0;\
     }
 
 //

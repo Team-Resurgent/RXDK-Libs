@@ -9,7 +9,9 @@ param(
     [ValidateSet('Debug', 'ReleaseSmall')]
     [string]$Optimize = 'Debug',
     [switch]$SkipSubmoduleCheck,
-    [switch]$NoHeaders
+    [switch]$NoHeaders,
+    # Leave the objects as clang wrote them (skip split-sections.ps1).
+    [switch]$NoSectionSplit
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,5 +68,11 @@ else {
     & dotnet run --project $cli.Path -- @sdkArgs
 }
 if ($LASTEXITCODE -ne 0) { throw "engine build-sdk failed (exit $LASTEXITCODE)" }
+
+# Per-function COMDATs for code_seg/data_seg code and data, so titles can drop unused
+# library functions (see split-sections.ps1); re-archives the libs.
+if (-not $NoSectionSplit) {
+    & (Join-Path $PSScriptRoot 'split-sections.ps1') -Root $Root
+}
 
 Write-Host "Done ($Target, $Optimize)." -ForegroundColor Green

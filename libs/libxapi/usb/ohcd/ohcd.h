@@ -512,6 +512,40 @@ OHCD_PoolGetPhysicalAddress(PVOID VirtualAddress)
     return ((ULONG)VirtualAddress) - OHCD_GlobalPool.VirtualToPhysical;
 }
 
+//
+//  RXDK: receive slots for mirrored transfers (URB_MIRRORED_TRANSFER).
+//
+//  A slot is a window of the pool around one of its page boundaries; a
+//  transfer's data is laid in it so that its last byte is the first byte of
+//  the next page. Whoever works the received length out of the finished TD
+//  then finds its CurrentBufferPointer and BufferEnd on different pages for
+//  every short packet, as it does for an Xbox pad's (which fills its buffer:
+//  CurrentBufferPointer is zero). Some BIOS in-game resets only get the
+//  length right that way. OHCD_fPoolReleaseMirrorSlot copies what came into
+//  the transfer's HardwareBuffer when it completes.
+//
+PVOID
+OHCD_fPoolTakeMirrorSlot(
+    IN PURB     Urb,
+    IN ULONG    Length
+    );
+
+BOOLEAN
+OHCD_fPoolReleaseMirrorSlot(
+    IN PURB     Urb
+    );
+
+//
+//  The pool's TDs are an array from FirstTD to LastTD, with receive slots
+//  among them: a TD holds its own physical address, a slot never does.
+//
+__inline
+BOOLEAN
+OHCD_PoolIsTD(POHCD_TRANSFER_DESCRIPTOR Td)
+{
+    return Td->PhysicalAddress == OHCD_PoolGetPhysicalAddress(Td);
+}
+
 __inline
 USHORT
 OHCD_PoolGetControlQuota()

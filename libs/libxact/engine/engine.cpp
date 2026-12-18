@@ -23,6 +23,11 @@
 #include "xboxdbg.h"
 #include "wmabridge.h"   // WMA bank transcode-on-load
 
+// libdsound (RXDK, library-internal): picks full HRTF unless the title chose a 3D
+// algorithm. libdsound itself falls back to panning, so the HRTF tables are
+// linked only into titles that ask for them; XACT keeps full HRTF for its 3D voices.
+EXTERN_C void WINAPI RxdkDirectSoundDefault3DAlgorithm(void);
+
 
 #undef DPF_FNAME
 #define DPF_FNAME "XACTEngineCreateI"
@@ -381,6 +386,12 @@ HRESULT CEngine::Initialize(PXACT_RUNTIME_PARAMETERS pParams)
     //
     // create all 3d submix voices
     //
+
+    if (SUCCEEDED(hr) && pParams->dwMax3DHwVoices) {
+
+        RxdkDirectSoundDefault3DAlgorithm();
+
+    }
 
     if (SUCCEEDED(hr)) {
 

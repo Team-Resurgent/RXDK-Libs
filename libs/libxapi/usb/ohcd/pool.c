@@ -58,6 +58,88 @@ OHCD_POOL OHCD_GlobalPool;
 
 
 //------------------------------------------
+//  RXDK: receive slots for mirrored transfers (OHCD_fPoolTakeMirrorSlot).
+//  The window around each page boundary inside the pool, from 64 bytes
+//  before it to 32 after, is kept out of the carve; a slot holds up to 64
+//  bytes ending on the boundary's first byte.
+//------------------------------------------
+#define OHCD_MIRROR_SLOTS_MAX       8
+#define OHCD_MIRROR_WINDOW_BEFORE   64
+#define OHCD_MIRROR_WINDOW_AFTER    32
+
+static ULONG_PTR    OHCD_MirrorBoundary[OHCD_MIRROR_SLOTS_MAX];
+static PURB         OHCD_MirrorOwner[OHCD_MIRROR_SLOTS_MAX];
+static ULONG        OHCD_MirrorSlotCount;
+
+//
+//  Where an item of Size bytes may go at or after Memory, keeping out of the
+//  windows around the page boundaries strictly inside the pool. The windows
+//  end 32-byte aligned, as every item needs at most.
+//
+static ULONG_PTR
+OHCD_fPoolSkipMirrorWindows(
+    ULONG_PTR   Memory,
+    ULONG       Size,
+    ULONG_PTR   PoolStart,
+    ULONG_PTR   PoolEnd
+    )
+{
+    ULONG_PTR boundary = Memory & ~((ULONG_PTR)PAGE_SIZE-1);
+    if(boundary > PoolStart && Memory < boundary + OHCD_MIRROR_WINDOW_AFTER)
+    {
+        Memory = boundary + OHCD_MIRROR_WINDOW_AFTER;
+    }
+    boundary += PAGE_SIZE;
+    if(boundary < PoolEnd && Memory + Size > boundary - OHCD_MIRROR_WINDOW_BEFORE)
+    {
+        Memory = boundary + OHCD_MIRROR_WINDOW_AFTER;
+    }
+    return Memory;
+}
+
+PVOID
+OHCD_fPoolTakeMirrorSlot(
+    IN PURB     Urb,
+    IN ULONG    Length
+    )
+{
+    ULONG index;
+    if(0 == Length || Length > OHCD_MIRROR_WINDOW_BEFORE) return NULL;
+    for(index = 0; index < OHCD_MirrorSlotCount; index++)
+    {
+        if(!OHCD_MirrorOwner[index])
+        {
+            OHCD_MirrorOwner[index] = Urb;
+            return (PVOID)(OHCD_MirrorBoundary[index] - (Length - 1));
+        }
+    }
+    return NULL;
+}
+
+BOOLEAN
+OHCD_fPoolReleaseMirrorSlot(
+    IN PURB     Urb
+    )
+{
+    ULONG index;
+    for(index = 0; index < OHCD_MirrorSlotCount; index++)
+    {
+        if(OHCD_MirrorOwner[index] == Urb)
+        {
+            ULONG length = Urb->CommonTransfer.Hca.HcdOriginalLength - URB_MIRRORED(Urb)->MirrorLength;
+            ULONG received = Urb->CommonTransfer.TransferBufferLength;
+            PUCHAR from = (PUCHAR)(OHCD_MirrorBoundary[index] - (length - 1));
+            PUCHAR to = (PUCHAR)URB_MIRRORED(Urb)->HardwareBuffer;
+            if(received > length) received = length;
+            while(received--) *to++ = *from++;
+            OHCD_MirrorOwner[index] = NULL;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+//------------------------------------------
 //  Initialize Pool
 //------------------------------------------
 VOID
@@ -108,7 +190,9 @@ OHCD_fPoolInit(
     //
     //  Alignment issues may require 16 bytes of dead space
     //  at the end of each page. Make sure we have it just in case.
-    if(pageCount*PAGE_SIZE < (pageCount*16+poolSize))
+    //  RXDK: and the receive-slot window at each page boundary
+    //  (OHCD_fPoolSkipMirrorWindows).
+    if(pageCount*PAGE_SIZE < (pageCount*(16+OHCD_MIRROR_WINDOW_BEFORE+OHCD_MIRROR_WINDOW_AFTER)+poolSize))
     {
         pageCount++;
     }
@@ -150,6 +234,19 @@ OHCD_fPoolInit(
     //**  Carve up the pool into HCCA's, isoch endpoints, endpoints, and TDs.
     //**  
     poolEnd = poolMemory + poolSize;
+    ULONG_PTR poolStart = poolMemory;
+
+    //
+    //  RXDK: a receive slot at each page boundary inside the pool.
+    //
+    OHCD_MirrorSlotCount = 0;
+    for(ULONG_PTR boundary = poolStart + PAGE_SIZE;
+        boundary < poolEnd && OHCD_MirrorSlotCount < OHCD_MIRROR_SLOTS_MAX;
+        boundary += PAGE_SIZE)
+    {
+        OHCD_MirrorOwner[OHCD_MirrorSlotCount] = NULL;
+        OHCD_MirrorBoundary[OHCD_MirrorSlotCount++] = boundary;
+    }
     
     //
     // HCCA
@@ -181,6 +278,7 @@ OHCD_fPoolInit(
     
             
         // allocate an isoch endpoint            
+        poolMemory = OHCD_fPoolSkipMirrorWindows(poolMemory, combinedEndpointSize, poolStart, poolEnd);
         *((PULONG_PTR)(poolMemory)) = OHCD_GlobalPool.IsochFreeEndpoints;
         OHCD_GlobalPool.IsochFreeEndpoints = (ULONG_PTR)(poolMemory);
         poolMemory += isochEndpointSize;
@@ -200,6 +298,7 @@ OHCD_fPoolInit(
     for(; index < pResourceRequirements->EndpointCount; index++)
     {
         // allocate an endpoint
+        poolMemory = OHCD_fPoolSkipMirrorWindows(poolMemory, sizeof(OHCD_ENDPOINT), poolStart, poolEnd);
         ((POHCD_ENDPOINT)(poolMemory))->Next = OHCD_GlobalPool.FreeEndpoints;
         OHCD_GlobalPool.FreeEndpoints = (POHCD_ENDPOINT)(poolMemory);
         poolMemory += sizeof(OHCD_ENDPOINT);
@@ -212,9 +311,12 @@ OHCD_fPoolInit(
     //
     transferDescriptorsCount = 0;
     OHCD_GlobalPool.FreeTDs = NULL;
+    poolMemory = OHCD_fPoolSkipMirrorWindows(poolMemory, sizeof(OHCD_TRANSFER_DESCRIPTOR), poolStart, poolEnd);
     OHCD_GlobalPool.FirstTD = (POHCD_TRANSFER_DESCRIPTOR)poolMemory;
     while((poolMemory + sizeof(OHCD_TRANSFER_DESCRIPTOR)) <= poolEnd)
     {
+        poolMemory = OHCD_fPoolSkipMirrorWindows(poolMemory, sizeof(OHCD_TRANSFER_DESCRIPTOR), poolStart, poolEnd);
+        if((poolMemory + sizeof(OHCD_TRANSFER_DESCRIPTOR)) > poolEnd) break;
         transferDescriptor = (POHCD_TRANSFER_DESCRIPTOR)poolMemory;
         transferDescriptor->PhysicalAddress = OHCD_PoolGetPhysicalAddress(transferDescriptor);
         OHCD_PoolFreeTD(transferDescriptor);
@@ -350,7 +452,7 @@ OHCD_fPoolFindLostDoneHead(
 
     for (Td = OHCD_GlobalPool.FirstTD; Td <= OHCD_GlobalPool.LastTD; Td++)
     {
-        if (Td->HostControllerNumber == HostControllerNumber)
+        if (OHCD_PoolIsTD(Td) && Td->HostControllerNumber == HostControllerNumber)
         {
             if (0 == Td->HcTransferDescriptor.NextTD)
             {
@@ -436,6 +538,7 @@ OHCD_fPoolFindLostDoneHead(
         for (Td = OHCD_GlobalPool.FirstTD; Td <= OHCD_GlobalPool.LastTD; Td++)
         {
             if(
+                OHCD_PoolIsTD(Td) &&
                 (Td->HostControllerNumber == HostControllerNumber) &&
                 (Td->HcTransferDescriptor.NextTD != 0)
             )

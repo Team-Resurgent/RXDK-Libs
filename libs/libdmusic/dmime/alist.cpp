@@ -25,8 +25,6 @@ AListItem* AListItem::Cat(AListItem *pItem)
 {
     AListItem *li;
 
-    if(this==NULL)
-        return pItem;
     for(li=this ; li->m_pNext!=NULL ; li=li->m_pNext);
     li->m_pNext=pItem;
     return this;

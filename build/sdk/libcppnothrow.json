@@ -1,0 +1,44 @@
+{
+  "name": "libcppnothrow",
+  "triple": "gnu",
+  "batches": [
+    {
+      "cpp": false,
+      "outSubdir": "libcppnothrow",
+      "flags": [
+        "-std=c++23",
+        "-ffreestanding",
+        "-fno-stack-protector",
+        "-fdata-sections",
+        "-ffunction-sections",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-nostdinc++",
+        "-fno-sanitize=undefined",
+        "-fno-builtin",
+        "-U_DEBUG",
+        "-g0",
+        "-fsized-deallocation",
+        "-Wno-everything",
+        "-U_WIN32",
+        "-U__MINGW32__",
+        "-include",
+        "picolibc_prereq.h",
+        "-include",
+        "__config_site",
+        "-D_LIBCPP_LIBC_NEWLIB"
+      ],
+      "includeDirs": [
+        "build/generated/libcxx",
+        "vendor/llvm-project/libcxx/include",
+        "build/generated",
+        "shared/include",
+        "vendor/picolibc/libc/include",
+        "vendor/picolibc/libc/machine/x86"
+      ],
+      "sources": [
+        "libs/libcpp/operator_new_nothrow.cpp"
+      ]
+    }
+  ]
+}

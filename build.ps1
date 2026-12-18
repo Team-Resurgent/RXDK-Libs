@@ -75,6 +75,9 @@ function Invoke-DistBuild {
     $shipLibs = @(
         'libkernel.lib', 'libxbdm.lib',
         'libc.lib', 'libcpp.lib', 'libxapi.lib',
+        # XDK-style NULL-returning operator new/delete, linked by the RXDK toolset
+        # ahead of libcpp only for titles built without C++ exceptions.
+        'libcppnothrow.lib',
         'libd3d8.lib', 'libd3dx8.lib', 'libxgraphics.lib',
         # The instrumented D3D (the XDK's d3d8i.lib): same driver with the
         # D3DPERF counters compiled in. A profiling title links it INSTEAD of libd3d8.

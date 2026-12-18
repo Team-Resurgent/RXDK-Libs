@@ -55,6 +55,17 @@ it the debug output only shows in xemu's own debug view.
   xemu. The title compile also confirms `-march=pentium3` (no SSE2) and
   `-fno-builtin`.
 
+## NothrowNewTest (operator new without exceptions)
+
+`NothrowNewTest` is built with `"exceptions": false`, so RXDK links it with the
+XDK's operator new (`libcppnothrow`) and compiles it `-fcheck-new`. It checks
+that ordinary allocations (`new`, `new[]`, aligned `new`, `std::vector`) still
+work, that a failed `new`, `new[]`, `new (std::nothrow)`, aligned `new` and
+`operator new()` return NULL without running a constructor, and that a failed
+`new` runs the handler set with `std::set_new_handler` until the handler removes
+itself. It prints `PASS`/`FAIL` lines and a total like `RxdkTests`; run both
+configurations, since Debug links `libcppnothrowd`.
+
 ## MouseTest (hands-on, real hardware)
 
 `MouseTest` checks XAPI's USB mouse support (`XDEVICE_TYPE_DEBUG_MOUSE`), which

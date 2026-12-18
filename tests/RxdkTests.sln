@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "RxdkTests", "RxdkTests\RxdkTests.vcxproj", "{7A5D2E10-11C4-4B8A-9F31-000000000100}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "NothrowNewTest", "NothrowNewTest\NothrowNewTest.vcxproj", "{7A5D2E10-11C4-4B8A-9F31-000000000102}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Xbox = Debug|Xbox
@@ -15,6 +17,10 @@ Global
 		{7A5D2E10-11C4-4B8A-9F31-000000000100}.Debug|Xbox.Build.0 = Debug|Xbox
 		{7A5D2E10-11C4-4B8A-9F31-000000000100}.Release|Xbox.ActiveCfg = Release|Xbox
 		{7A5D2E10-11C4-4B8A-9F31-000000000100}.Release|Xbox.Build.0 = Release|Xbox
+		{7A5D2E10-11C4-4B8A-9F31-000000000102}.Debug|Xbox.ActiveCfg = Debug|Xbox
+		{7A5D2E10-11C4-4B8A-9F31-000000000102}.Debug|Xbox.Build.0 = Debug|Xbox
+		{7A5D2E10-11C4-4B8A-9F31-000000000102}.Release|Xbox.ActiveCfg = Release|Xbox
+		{7A5D2E10-11C4-4B8A-9F31-000000000102}.Release|Xbox.Build.0 = Release|Xbox
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

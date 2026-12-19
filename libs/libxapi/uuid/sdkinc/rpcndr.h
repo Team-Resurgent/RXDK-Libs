@@ -1181,23 +1181,19 @@ typedef void __RPC_FAR * PMIDL_XMIT_TYPE;
 /*
  * MIDL Stub Format String.  This is a const in the stub.
  */
-#if !defined( RC_INVOKED )
 #if _MSC_VER >= 1200
 #pragma warning(push)
 #endif
 #pragma warning( disable:4200 )
-#endif
 typedef struct _MIDL_FORMAT_STRING
     {
     short               Pad;
     unsigned char       Format[];
     } MIDL_FORMAT_STRING;
-#if !defined( RC_INVOKED )
 #if _MSC_VER >= 1200
 #pragma warning(pop)
 #else
 #pragma warning( default:4200 )
-#endif
 #endif
 
 /*
@@ -3170,12 +3166,10 @@ typedef struct _NDR_USER_MARSHAL_INFO_LEVEL1
     ULONG_PTR Reserved[5];
 } NDR_USER_MARSHAL_INFO_LEVEL1;
 
-#if !defined( RC_INVOKED )
 #if _MSC_VER >= 1200
 #pragma warning(push)
 #endif
 #pragma warning(disable:4201)
-#endif
 
 typedef struct _NDR_USER_MARSHAL_INFO 
 {
@@ -3185,12 +3179,10 @@ typedef struct _NDR_USER_MARSHAL_INFO
     };
 } NDR_USER_MARSHAL_INFO;       
 
-#if !defined( RC_INVOKED )
 #if _MSC_VER >= 1200
 #pragma warning(pop)
 #else
 #pragma warning(default:4201)
-#endif
 #endif
 
 RPC_STATUS

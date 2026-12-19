@@ -83,7 +83,7 @@ typedef void (CALLBACK *LPFNDPFCALLBACK)(DWORD dwLevel, LPCSTR pszString);
 #ifndef DPF_FLAGS_DEFAULT
 #ifdef _XBOX
 #define DPF_FLAGS_DEFAULT           (DPF_FLAGS_LIBRARY | DPF_FLAGS_FUNCTIONNAME)
-#else // _XBOX
+#else
 #define DPF_FLAGS_DEFAULT           (DPF_FLAGS_LIBRARY | DPF_FLAGS_FUNCTIONNAME)
 #endif // _XBOX
 #endif // DPF_FLAGS_DEFAULT
@@ -113,7 +113,7 @@ typedef void (CALLBACK *LPFNDPFCALLBACK)(DWORD dwLevel, LPCSTR pszString);
 
 #ifdef _XBOX
 #define DEBUG_CONTEXT_COUNT     (HIGH_LEVEL + 1)
-#else // _XBOX
+#else
 #define DEBUG_CONTEXT_COUNT     1
 #endif // _XBOX
 
@@ -140,7 +140,7 @@ namespace DirectSound
         static DWORD &          m_dwDpfBreakLevel;
         static BOOL &           m_fDebugBreak;
 
-#else // BUILDING_DSOUND
+#else
 
         static DWORD            m_dwDpfLevel;
         static DWORD            m_dwDpfBreakLevel;
@@ -223,7 +223,7 @@ namespace DirectSound
     DirectSound::CDebug::SetContext(DPF_FLAGS_DEFAULT, DPFLVL_ENTERLEAVE, __FILE__, __LINE__, DPF_FNAME, DPF_LIBRARY), \
     DirectSound::CDebug::Print
 
-#else // DPF_ENTERLEAVE
+#else
                                 
 #define DPF_ENTERLEAVE(...)
 
@@ -238,7 +238,7 @@ namespace DirectSound
 #define BREAK() \
     DirectSound::CDebug::Break()
 
-#else // USEDPF
+#else
 
 /* RXDK: variadic no-ops -- these retail macros are called with multiple args
    (e.g. DPF_LEAVE -> DPF_ENTERLEAVE("Leave, returning %#x", x)); MSVC tolerated
@@ -272,7 +272,7 @@ namespace DirectSound
 
 #define DEBUGLOG DirectSound::CDebug::Log
 
-#else // USEDEBUGLOG
+#else
 
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DEBUGLOG(...)

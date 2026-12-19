@@ -67,10 +67,6 @@ XFactory::CreateInstance(LPUNKNOWN pUnkOuter, REFIID riid, LPVOID *ppvObj)
     if (pUnkOuter)
         return CLASS_E_NOAGGREGATION;
 
-#if 0
-    if (!VALID_OUT_PTR(ppvObj))
-        return E_INVALIDARG;
-#endif 0
 
     HRESULT hr;
     LPDIRECTXFILE pDXFile;

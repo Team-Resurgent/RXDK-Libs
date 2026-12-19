@@ -61,7 +61,7 @@ namespace D3DX
 typedef unsigned char JSAMPLE;
 #define GETJSAMPLE(value)  ((int) (value))
 
-#else /* not HAVE_UNSIGNED_CHAR */
+#else
 
 typedef char JSAMPLE;
 #ifdef CHAR_IS_UNSIGNED
@@ -112,7 +112,7 @@ typedef short JCOEF;
 typedef unsigned char JOCTET;
 #define GETJOCTET(value)  (value)
 
-#else /* not HAVE_UNSIGNED_CHAR */
+#else
 
 typedef char JOCTET;
 #ifdef CHAR_IS_UNSIGNED
@@ -135,10 +135,10 @@ typedef char JOCTET;
 
 #ifdef HAVE_UNSIGNED_CHAR
 typedef unsigned char UINT8;
-#else /* not HAVE_UNSIGNED_CHAR */
+#else
 #ifdef CHAR_IS_UNSIGNED
 typedef char UINT8;
-#else /* not CHAR_IS_UNSIGNED */
+#else
 typedef short UINT8;
 #endif /* CHAR_IS_UNSIGNED */
 #endif /* HAVE_UNSIGNED_CHAR */
@@ -147,7 +147,7 @@ typedef short UINT8;
 
 #ifdef HAVE_UNSIGNED_SHORT
 typedef unsigned short UINT16;
-#else /* not HAVE_UNSIGNED_SHORT */
+#else
 typedef unsigned int UINT16;
 #endif /* HAVE_UNSIGNED_SHORT */
 

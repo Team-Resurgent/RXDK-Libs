@@ -206,10 +206,6 @@ static HRESULT
         case D3DFMT_DXT1:
         case D3DFMT_DXT2:
         case D3DFMT_DXT4:
-#if 0
-        case D3DFMT_DXT3:
-        case D3DFMT_DXT5:
-#endif
             cpWidth  = (cpWidth  + 3) & ~3;
             cpHeight = (cpHeight + 3) & ~3;
             break;
@@ -296,77 +292,6 @@ HRESULT WINAPI
         pSrcInfo);
 }
 
-#if 0
-HRESULT WINAPI
-    D3DXLoadSurfaceFromFileW(
-        LPDIRECT3DSURFACE8    pDestSurface,
-        CONST PALETTEENTRY*   pDestPalette,
-        CONST RECT*           pDestRect,
-        LPCWSTR               pSrcFile,
-        CONST RECT*           pSrcRect,
-        DWORD                 dwFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo)
-{
-    HRESULT hr;
-    CD3DXFile fm;
-
-    if(FAILED(hr = fm.Open(pSrcFile, TRUE)))
-        return hr;
-
-    return D3DXLoadSurfaceFromFileInMemory(pDestSurface, pDestPalette,
-        pDestRect, fm.m_pvData, fm.m_cbData, pSrcRect, dwFilter, ColorKey,
-        pSrcInfo);
-}
-#endif
-#if 0
-HRESULT WINAPI
-    D3DXLoadSurfaceFromResourceA(
-        LPDIRECT3DSURFACE8    pDestSurface,
-        CONST PALETTEENTRY*   pDestPalette,
-        CONST RECT*           pDestRect,
-        HMODULE               hSrcModule,
-        LPCSTR                pSrcResource,
-        CONST RECT*           pSrcRect,
-        DWORD                 dwFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo)
-{
-    HRESULT hr;
-    CD3DXResource res;
-
-    if(FAILED(hr = res.Open(hSrcModule, pSrcResource, FALSE)))
-        return hr;
-
-    return D3DXLoadSurfaceFromFileInMemory(pDestSurface, pDestPalette,
-        pDestRect, res.m_pvData, res.m_cbData, pSrcRect, dwFilter, ColorKey,
-        pSrcInfo);
-}
-
-
-HRESULT WINAPI
-    D3DXLoadSurfaceFromResourceW(
-        LPDIRECT3DSURFACE8    pDestSurface,
-        CONST PALETTEENTRY*   pDestPalette,
-        CONST RECT*           pDestRect,
-        HMODULE               hSrcModule,
-        LPCWSTR               pSrcResource,
-        CONST RECT*           pSrcRect,
-        DWORD                 dwFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo)
-{
-    HRESULT hr;
-    CD3DXResource res;
-
-    if(FAILED(hr = res.Open(hSrcModule, pSrcResource, TRUE)))
-        return hr;
-
-    return D3DXLoadSurfaceFromFileInMemory(pDestSurface, pDestPalette,
-        pDestRect, res.m_pvData, res.m_cbData, pSrcRect, dwFilter, ColorKey,
-        pSrcInfo);
-}
-#endif
 
 HRESULT WINAPI
     D3DXLoadSurfaceFromFileInMemory(
@@ -1084,44 +1009,6 @@ HRESULT WINAPI
         D3DX_DEFAULT, D3DX_DEFAULT, 0, NULL, NULL, ppTexture);
 }
 
-#if 0
-HRESULT WINAPI
-    D3DXCreateTextureFromFileW(
-        LPDIRECT3DDEVICE8     pDevice,
-        LPCWSTR               pSrcFile,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    return D3DXCreateTextureFromFileExW(pDevice, pSrcFile, D3DX_DEFAULT,
-        D3DX_DEFAULT, D3DX_DEFAULT, 0, D3DFMT_UNKNOWN, D3DPOOL_MANAGED,
-        D3DX_DEFAULT, D3DX_DEFAULT, 0, NULL, NULL, ppTexture);
-}
-#endif
-#if 0
-HRESULT WINAPI
-    D3DXCreateTextureFromResourceA(
-        LPDIRECT3DDEVICE8     pDevice,
-        HMODULE               hSrcModule,
-        LPCSTR                pSrcResource,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    return D3DXCreateTextureFromResourceExA(pDevice, hSrcModule, pSrcResource,
-        D3DX_DEFAULT, D3DX_DEFAULT, D3DX_DEFAULT, 0, D3DFMT_UNKNOWN,
-        D3DPOOL_MANAGED, D3DX_DEFAULT, D3DX_DEFAULT, 0, NULL, NULL, ppTexture);
-}
-
-
-HRESULT WINAPI
-    D3DXCreateTextureFromResourceW(
-        LPDIRECT3DDEVICE8     pDevice,
-        HMODULE               hSrcModule,
-        LPCWSTR               pSrcResource,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    return D3DXCreateTextureFromResourceExW(pDevice, hSrcModule, pSrcResource,
-        D3DX_DEFAULT, D3DX_DEFAULT, D3DX_DEFAULT, 0, D3DFMT_UNKNOWN,
-        D3DPOOL_MANAGED, D3DX_DEFAULT, D3DX_DEFAULT, 0, NULL, NULL, ppTexture);
-}
-#endif
 
 HRESULT WINAPI
     D3DXCreateTextureFromFileExA(
@@ -1152,98 +1039,6 @@ HRESULT WINAPI
         ppTexture);
 }
 
-#if 0
-HRESULT WINAPI
-    D3DXCreateTextureFromFileExW(
-        LPDIRECT3DDEVICE8     pDevice,
-        LPCWSTR               pSrcFile,
-        UINT                  cpWidth,
-        UINT                  cpHeight,
-        UINT                  cMipLevels,
-        DWORD                 Usage,
-        D3DFORMAT             Format,
-        D3DPOOL               Pool,
-        DWORD                 dwFilter,
-        DWORD                 dwMipFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo,
-        PALETTEENTRY*         pPalette,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    HRESULT hr;
-    CD3DXFile fm;
-
-    if(FAILED(hr = fm.Open(pSrcFile, TRUE)))
-        return hr;
-
-    return D3DXCreateTextureFromFileInMemoryEx(pDevice, fm.m_pvData,
-        fm.m_cbData, cpWidth, cpHeight, cMipLevels, Usage, Format,
-        Pool, dwFilter, dwMipFilter, ColorKey, pSrcInfo, pPalette, 
-        ppTexture);
-}
-#endif
-#if 0
-HRESULT WINAPI
-    D3DXCreateTextureFromResourceExA(
-        LPDIRECT3DDEVICE8     pDevice,
-        HMODULE               hSrcModule,
-        LPCSTR                pSrcResource,
-        UINT                  cpWidth,
-        UINT                  cpHeight,
-        UINT                  cMipLevels,
-        DWORD                 Usage,
-        D3DFORMAT             Format,
-        D3DPOOL               Pool,
-        DWORD                 dwFilter,
-        DWORD                 dwMipFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo,
-        PALETTEENTRY*         pPalette,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    HRESULT hr;
-    CD3DXResource res;
-
-    if(FAILED(hr = res.Open(hSrcModule, pSrcResource, FALSE)))
-        return hr;
-
-    return D3DXCreateTextureFromFileInMemoryEx(pDevice, res.m_pvData,
-        res.m_cbData, cpWidth, cpHeight, cMipLevels, Usage, Format,
-        Pool, dwFilter, dwMipFilter, ColorKey, pSrcInfo, pPalette, 
-        ppTexture);
-}
-
-
-HRESULT WINAPI
-    D3DXCreateTextureFromResourceExW(
-        LPDIRECT3DDEVICE8     pDevice,
-        HMODULE               hSrcModule,
-        LPCWSTR               pSrcResource,
-        UINT                  cpWidth,
-        UINT                  cpHeight,
-        UINT                  cMipLevels,
-        DWORD                 Usage,
-        D3DFORMAT             Format,
-        D3DPOOL               Pool,
-        DWORD                 dwFilter,
-        DWORD                 dwMipFilter,
-        D3DCOLOR              ColorKey,
-        D3DXIMAGE_INFO*       pSrcInfo,
-        PALETTEENTRY*         pPalette,
-        LPDIRECT3DTEXTURE8*   ppTexture)
-{
-    HRESULT hr;
-    CD3DXResource res;
-
-    if(FAILED(hr = res.Open(hSrcModule, pSrcResource, TRUE)))
-        return hr;
-
-    return D3DXCreateTextureFromFileInMemoryEx(pDevice, res.m_pvData,
-        res.m_cbData, cpWidth, cpHeight, cMipLevels, Usage, Format,
-        Pool, dwFilter, dwMipFilter, ColorKey, pSrcInfo, pPalette, 
-        ppTexture);
-}
-#endif
 
 HRESULT WINAPI
     D3DXCreateTextureFromFileInMemory(
@@ -1352,10 +1147,6 @@ HRESULT WINAPI
                 break;
 
             case D3DFMT_X1R5G5B5:
-#if 0
-            case D3DFMT_R3G3B2:
-            case D3DFMT_X4R4G4B4:
-#endif
                 Format = D3DFMT_A1R5G5B5;
                 break;
 
@@ -1431,13 +1222,6 @@ HRESULT WINAPI
         // Since user did not provice us any memory to return a palette, we
         // need to depalattize the image.. but to what format?  Will try for
         // A8R8G8B8 if image contains alpha.  X8R8G8B8 if not.
-#if 0
-        if(D3DFMT_A8P8 == Format)
-        {
-            Format = D3DFMT_A8R8G8B8;
-        }
-        else 
-#endif            
         if(D3DFMT_P8 == Format)
         {
             Format = D3DFMT_X8R8G8B8;
@@ -1471,24 +1255,7 @@ HRESULT WINAPI
 
     pTexture = pTextureVid;
 
-#if 0
-    // Create dummy system texture, if needed.
-    bUpdate = (D3DPOOL_DEFAULT == Pool);
-
-    if(bUpdate)
-    {
-        if(FAILED(hr = pDevice->CreateTexture(cpWidth, cpHeight, cMipLevels,
-            0, Format, D3DPOOL_SYSTEMMEM, &pTextureSys)))
-        {
-            DPF(0, "CreateTexture failed");
-            goto LDone;
-        }
-
-        pTexture = pTextureSys;
-    }
-#else
     bUpdate = FALSE;
-#endif
 
     // Load image data
     iLevel = 0;
@@ -1546,13 +1313,6 @@ HRESULT WINAPI
 
 
     // Update or Copy result to texture, if needed
-#if 0
-    if(bUpdate)
-    {
-        if(FAILED(hr = pDevice->UpdateTexture(pTextureSys, pTextureVid)))
-            goto LDone;
-    }
-#endif
 
     *ppTexture = pTextureVid;
     pTextureVid = NULL;
@@ -1731,18 +1491,6 @@ HRESULT WINAPI
         D3DX_DEFAULT, 0, NULL, NULL, ppCubeTexture);
 }
 
-#if 0
-HRESULT WINAPI
-    D3DXCreateCubeTextureFromFileW(
-        LPDIRECT3DDEVICE8       pDevice,
-        LPCWSTR                 pSrcFile,
-        LPDIRECT3DCUBETEXTURE8* ppCubeTexture)
-{
-    return D3DXCreateCubeTextureFromFileExW(pDevice, pSrcFile, D3DX_DEFAULT,
-        D3DX_DEFAULT, 0, D3DFMT_UNKNOWN, D3DPOOL_MANAGED, D3DX_DEFAULT,
-        D3DX_DEFAULT, 0, NULL, NULL, ppCubeTexture);
-}
-#endif
 
 HRESULT WINAPI
     D3DXCreateCubeTextureFromFileExA(
@@ -1771,35 +1519,6 @@ HRESULT WINAPI
         dwMipFilter, ColorKey, pSrcInfo, pPalette, ppCubeTexture);
 }
 
-#if 0
-HRESULT WINAPI
-    D3DXCreateCubeTextureFromFileExW(
-        LPDIRECT3DDEVICE8       pDevice,
-        LPCWSTR                 pSrcFile,
-        UINT                    cpSize,
-        UINT                    cMipLevels,
-        DWORD                   Usage,
-        D3DFORMAT               Format,
-        D3DPOOL                 Pool,
-        DWORD                   dwFilter,
-        DWORD                   dwMipFilter,
-        D3DCOLOR                ColorKey,
-        D3DXIMAGE_INFO*         pSrcInfo,
-        PALETTEENTRY*           pPalette,
-        LPDIRECT3DCUBETEXTURE8* ppCubeTexture)
-{
-    HRESULT hr;
-    CD3DXFile fm;
-
-    if(FAILED(hr = fm.Open(pSrcFile, TRUE)))
-        return hr;
-
-    return D3DXCreateCubeTextureFromFileInMemoryEx(pDevice, fm.m_pvData,
-        fm.m_cbData, cpSize, cMipLevels, Usage, Format,
-        Pool, dwFilter, dwMipFilter, ColorKey, pSrcInfo, pPalette, 
-        ppCubeTexture);
-}
-#endif
 
 HRESULT WINAPI
     D3DXCreateCubeTextureFromFileInMemory(
@@ -1940,19 +1659,12 @@ HRESULT WINAPI
             // If we are using colorkey, try to pick a format with alpha.
             switch(Image.m_Format)
             {
-#if 0
-            case D3DFMT_R8G8B8:
-#endif
             case D3DFMT_X8R8G8B8:
             case D3DFMT_R5G6B5:
                 Format = D3DFMT_A8R8G8B8;
                 break;
 
             case D3DFMT_X1R5G5B5:
-#if 0
-            case D3DFMT_R3G3B2:
-            case D3DFMT_X4R4G4B4:
-#endif
                 Format = D3DFMT_A1R5G5B5;
                 break;
 
@@ -1968,11 +1680,7 @@ HRESULT WINAPI
         else
         {
             // Avoid strange things, like 24 bit formats
-#if 0
-            Format = (D3DFMT_R8G8B8 == Image.m_Format) ? D3DFMT_X8R8G8B8 : Image.m_Format;
-#else
             Format = Image.m_Format;
-#endif
         }
     }
 
@@ -2011,13 +1719,6 @@ HRESULT WINAPI
         // Since user did not provice us any memory to return a palette, we
         // need to depalattize the image.. but to what format?  Will try for
         // A8R8G8B8 if image contains alpha.  X8R8G8B8 if not.
-#if 0
-        if(D3DFMT_A8P8 == Format)
-        {
-            Format = D3DFMT_A8R8G8B8;
-        }
-        else
-#endif            
         if(D3DFMT_P8 == Format)
         {
             Format = D3DFMT_X8R8G8B8;
@@ -2051,24 +1752,7 @@ HRESULT WINAPI
 
     pCubeTexture = pCubeTextureVid;
 
-#if 0
-    // Create dummy system texture, if needed.
-    bUpdate = (D3DPOOL_DEFAULT == Pool);
-
-    if(bUpdate)
-    {
-        if(FAILED(hr = pDevice->CreateCubeTexture(cpSize, cMipLevels,
-            0, Format, D3DPOOL_SYSTEMMEM, &pCubeTextureSys)))
-        {
-            DPF(0, "CreateCubeTexture failed");
-            goto LDone;
-        }
-
-        pCubeTexture = pCubeTextureSys;
-    }
-#else
     bUpdate = FALSE;
-#endif
 
     // Load image data
     pImageFace = &Image;
@@ -2131,13 +1815,6 @@ HRESULT WINAPI
 
 
     // Update or Copy result to texture, if needed
-#if 0
-    if(bUpdate)
-    {
-        if(FAILED(hr = pDevice->UpdateTexture(pCubeTextureSys, pCubeTextureVid)))
-            goto LDone;
-    }
-#endif
 
     *ppCubeTexture = pCubeTextureVid;
     pCubeTextureVid = NULL;

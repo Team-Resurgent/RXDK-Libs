@@ -189,7 +189,6 @@ HRESULT XStreamRead::CreateFromFile(LPCSTR szFilename, XStreamRead **ppStream)
     }
 
 
-#if 1
 
     BYTE *pbMemory;
     
@@ -222,43 +221,6 @@ HRESULT XStreamRead::CreateFromFile(LPCSTR szFilename, XStreamRead **ppStream)
         return DXFILEERR_BADALLOC;
     }
 
-#else 0
-
-    HANDLE hMapFile;
-
-    hMapFile = CreateFileMapping(hFile, 0, PAGE_READONLY, 0, 0, NULL);
-
-    if (hMapFile == INVALID_HANDLE_VALUE) {
-        CloseHandle(hFile);
-        DPF_ERR("Failed to create file mapping.");
-        return DXFILEERR_BADFILE;
-    }
-
-    LPVOID pvFile;
-
-    pvFile = MapViewOfFile(hMapFile, FILE_MAP_READ, 0, 0, 0);
-
-    if (!pvFile) {
-        CloseHandle(hMapFile);
-        CloseHandle(hFile);
-        DPF_ERR("Failed to map view of file on.");
-        return DXFILEERR_BADFILE;
-    }
-
-    XSrcFile *pSrc;
-
-    pSrc = new XSrcFile(hFile, hMapFile, pvFile, cbFile);
-
-    if (!pSrc) {
-
-        UnmapViewOfFile(pvFile);
-        CloseHandle(hMapFile);
-
-        CloseHandle(hFile);
-        return DXFILEERR_BADALLOC;
-    }
-
-#endif 0
 
     *ppStream = new XStreamRead(pSrc);
 
@@ -516,27 +478,3 @@ HRESULT XSrcMemory::GetFile(LPVOID *ppvFile, LPDWORD pcbFile)
     return DXFILE_OK;
 }
 
-#if 0
-
-///////////////////////////////////////////////////////////////////////////////
-//
-//  XSrcFile class
-//
-///////////////////////////////////////////////////////////////////////////////
-
-XSrcFile::XSrcFile(HANDLE hFile, HANDLE hMapFile, LPVOID pvFile, DWORD cbFile)
-  : XSrcMemory(pvFile, cbFile),
-    m_hFile(hFile),
-    m_hMapFile(hMapFile),
-    m_pMapFile(pvFile)
-{
-}
-
-XSrcFile::~XSrcFile()
-{
-    UnmapViewOfFile(m_pMapFile);
-    CloseHandle(m_hMapFile);
-    CloseHandle(m_hFile);
-}
-
-#endif 0

@@ -1337,7 +1337,7 @@ HRESULT CDirectSoundSequencer::Enqueue(void* pvOwner, const EventArgs* pEventArg
             }
 #endif
 
-#else // ! ALWAYS_QUEUE
+#else
 
     if(eventTime == 0){
         bExecuteNow = true; // Avoid getting time if you want the call done "now".
@@ -1529,33 +1529,6 @@ HRESULT CDirectSoundSequencer::DispatchEventsUntil(const REFERENCE_TIME* pTime, 
     return hr;
 }
 
-#if 0
-
-void CDirectSoundSequencer::PrintStats(){
-    if(true){
-        DWORD minLat = (DWORD) (m_minLatency / 10);
-        DWORD maxLat = (DWORD) (m_maxLatency / 10);
-        DWORD avgLat = 0;
-        if(m_dispatchCount) {
-            avgLat = (DWORD) ((m_totalLatency / 10) / m_dispatchCount);
-        }
-        DEBUGF(("\ndss: notes: %d events total: %d immediate: %d queued: %d\n",
-            m_notesPlayed,
-            m_dwTotalEvents,
-            m_dwImmediateEvents, m_dwTotalEvents - m_dwImmediateEvents));
-        DEBUGF(("     latency avg: %dus min: %dus max: %dus. queue size: current %d max %d queue time: min %dms max %dms\n",
-            avgLat, minLat, maxLat,
-            m_queue.Size(),
-            m_maxQueued,
-            (int) (m_minFutureQueue / 10000),
-            (int) (m_maxFutureQueue / 10000)
-            ));
-        m_queue.Print2(false);
-        m_bPrintStatsNow = false;
-    }
-}
-
-#endif
 
 #ifdef DBG
 const char* gEventTypeToText[] = {
@@ -2609,7 +2582,7 @@ Buffer::DispatchEvent(EventArgs* pEventArgs){
             DEBUGF(("...ignoring Play because Buffer[%03d] has already been stopped.\n", m_dwid));
 #endif
         }
-#else // TRACK_PLAYING
+#else
         hr = m_pObject->Play(
             0,
             0,

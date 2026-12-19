@@ -116,7 +116,7 @@ CActiveScriptManager::CActiveScriptManager(
 	}
 	if (FAILED(*phr))
 		goto Fail;
-#else  // XBOX
+#else
 
 	CLSID clsid;
 	*phr = CLSIDFromProgID(pwszLanguage, &clsid);
@@ -518,7 +518,7 @@ CActiveScriptManager::ScriptTrackCallRoutine(
 				    dwIntendedStartTimeFlags);
 }
 
-#else // ASYNCH_SCRIPTTRACK
+#else
 
 HRESULT
 CActiveScriptManager::ScriptTrackCallRoutine(

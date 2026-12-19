@@ -1914,16 +1914,6 @@ HRESULT WINAPI ValidateVertexShader(    const DWORD* pCode,
                                         XD3DXErrorLog* pLog)
 {
     CVShaderValidator Validator(pCode,pDecl,pCaps,Flags, pLog);
-#if 0
-    if( ppBuf )
-    {
-        *ppBuf = (char*)HeapAlloc(GetProcessHeap(), 0, Validator.GetRequiredLogBufferSize());
-        if( NULL == *ppBuf )
-            OutputDebugString("Out of memory.\n");
-        else
-            Validator.WriteLogToBuffer(*ppBuf);
-    }
-#endif
     return Validator.GetStatus();
 }
 

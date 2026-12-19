@@ -980,28 +980,6 @@ CD3DXTechnique::Validate()
     // don't generally tend to do a very good job of ValidateDevice.
     m_pDevice->GetDeviceCaps(&caps);
 
-#if 0
-    if(m_pEffect->m_Desc.Usage & D3DUSAGE_SOFTWAREPROCESSING)
-    {
-        caps.VertexProcessingCaps = D3DVTXPCAPS_TEXGEN | D3DVTXPCAPS_MATERIALSOURCE7 |
-            D3DVTXPCAPS_DIRECTIONALLIGHTS | D3DVTXPCAPS_POSITIONALLIGHTS | D3DVTXPCAPS_LOCALVIEWER;
-
-        caps.MaxActiveLights           = 0xffffffff;
-        caps.MaxUserClipPlanes         = 6;
-        caps.MaxVertexBlendMatrices    = 4;
-        caps.MaxVertexBlendMatrixIndex = 255;
-
-        if(0.0f == caps.MaxPointSize)
-            caps.MaxPointSize = 64.0f;
-
-        caps.MaxPrimitiveCount         = 0xffffffff;
-        caps.MaxVertexIndex            = 0xffffffff;
-        caps.MaxStreams                = 16;
-        caps.MaxStreamStride           = 0xffffffff;
-        caps.VertexShaderVersion       = D3DVS_VERSION(1, 0);
-        caps.MaxVertexShaderConst      = D3DVS_CONSTREG_MAX_V1_0;
-    }
-#endif 0
 
     for(iPass = 0; iPass < m_Desc.Passes; iPass++)
     {

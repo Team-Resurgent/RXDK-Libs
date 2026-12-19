@@ -105,7 +105,7 @@ F2IEnd() {
     }
 }
 
-#else // !_X86_
+#else
 
 static VOID
 F2IBegin()

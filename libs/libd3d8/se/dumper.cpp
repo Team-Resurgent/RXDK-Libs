@@ -1705,19 +1705,6 @@ VOID PRIMITIVE_LAUNCH_STATE_TEST2()
 
     for (i = 0; i < 7; i++)
     {
-#if 0
-        DWORD OCW = pDevice->m_ColorOCW[i];
-
-        if (((((HW_VAL(SET_COMBINER_COLOR_OCW, BLUETOALPHA_AB, OCW))) == NV097_SET_COMBINER_COLOR_OCW_BLUETOALPHA_AB_AB_DST_ENABLE) &&
-             (((HW_VAL(SET_COMBINER_ALPHA_OCW, AB_DST, OCW))) > NV097_SET_COMBINER_ALPHA_OCW_AB_DST_REG_0) &&
-             (((HW_VAL(SET_COMBINER_ALPHA_OCW, AB_DST, OCW))) == ((HWx(0, SET_COMBINER_COLOR_OCW, AB_DST))))) ||
-            ((((HW_VAL(SET_COMBINER_COLOR_OCW, BLUETOALPHA_CD, OCW))) == NV097_SET_COMBINER_COLOR_OCW_BLUETOALPHA_CD_CD_DST_ENABLE) &&
-             (((HW_VAL(SET_COMBINER_ALPHA_OCW, CD_DST, OCW))) > NV097_SET_COMBINER_ALPHA_OCW_CD_DST_REG_0) &&
-             (((HW_VAL(SET_COMBINER_ALPHA_OCW, CD_DST, OCW))) == ((HWx(0, SET_COMBINER_COLOR_OCW, CD_DST))))))
-        {
-            DXGRIP("Can't have Color OCW combiner and Alpha OCW combiner going to same destination");
-        }
-#endif
     }
 
     if (pDevice->m_pPixelShader == NULL)

@@ -87,7 +87,7 @@ __inline void __AssertValidEntryList(PLIST_ENTRY Entry, ASSERT_VALID_ENTRY_LIST 
 #define AssertValidEntryList(Entry, nFlags) \
     __AssertValidEntryList(Entry, nFlags, __FILE__, __LINE__)
 
-#else // DEBUG
+#else
 
 #define AssertValidEntryList(Entry, nFlags)
 

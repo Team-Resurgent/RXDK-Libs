@@ -95,16 +95,13 @@ namespace D3DX
 #endif
 
 /* Old Borland C incorrectly complains about missing returns: */
-#if defined(__BORLANDC__) && (__BORLANDC__ < 0x500)
-#  define NEED_DUMMY_RETURN
-#endif
 
 
 /* Maximum value for memLevel in deflateInit2 */
 #ifndef MAX_MEM_LEVEL
 #  ifdef MAXSEG_64K
 #    define MAX_MEM_LEVEL 8
-#  else
+#else
 #    define MAX_MEM_LEVEL 9
 #  endif
 #endif
@@ -136,7 +133,7 @@ namespace D3DX
 #ifndef OF /* function prototypes */
 #  ifdef STDC
 #    define OF(args)  args
-#  else
+#else
 #    define OF(args)  ()
 #  endif
 #endif
@@ -152,14 +149,8 @@ namespace D3DX
 #  define SMALL_MEDIUM
 #  ifdef _MSC_VER
 #    define FAR _far
-#  else
+#else
 #    define FAR far
-#  endif
-#endif
-#if defined(__BORLANDC__) && (defined(__SMALL__) || defined(__MEDIUM__))
-#  ifndef __32BIT__
-#    define SMALL_MEDIUM
-#    define FAR _far
 #  endif
 #endif
 
@@ -173,20 +164,8 @@ namespace D3DX
 #    define ZEXPORT  WINAPI
 #    ifdef WIN32
 #      define ZEXPORTVA  WINAPIV
-#    else
+#else
 #      define ZEXPORTVA  FAR _cdecl _export
-#    endif
-#  endif
-#  if defined (__BORLANDC__)
-#    if (__BORLANDC__ >= 0x0500) && defined (WIN32)
-#      include <windows.h>
-#      define ZEXPORT __declspec(dllexport) WINAPI
-#      define ZEXPORTRVA __declspec(dllexport) WINAPIV
-#    else
-#      if defined (_Windows) && defined (__DLL__)
-#        define ZEXPORT _export
-#        define ZEXPORTVA _export
-#      endif
 #    endif
 #  endif
 #endif
@@ -194,7 +173,7 @@ namespace D3DX
 #if defined (__BEOS__)
 #  if defined (ZLIB_DLL)
 #    define ZEXTERN extern __declspec(dllexport)
-#  else
+#else
 #    define ZEXTERN extern __declspec(dllimport)
 #  endif
 #endif

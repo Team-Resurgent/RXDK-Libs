@@ -138,17 +138,6 @@ typedef unsigned __int64    UINT64, *PUINT64;
 #endif
 
 // @@BEGIN_MSINTERNAL
-#if 0
-#ifndef GXDELETE
-    #define GXDELETE(__ptr) MACSTART delete (__ptr); (__ptr) = NULL; MACEND
-#endif
-#ifndef GXULTRADELETE
-    #define GXULTRADELETE(__ptr) MACSTART if (ISVW(__ptr)) { delete (__ptr);} (__ptr) = NULL; MACEND
-#endif
-#ifndef GXDELETERG
-    #define GXDELETERG(__ptr) MACSTART delete [] (__ptr); (__ptr) = NULL; MACEND
-#endif
-#endif // #if 0
 // @@END_MSINTERNAL
 
 #ifndef GXCOPYI
@@ -191,7 +180,7 @@ typedef unsigned __int64    UINT64, *PUINT64;
     #define GXVERIFY(exp)       GXASSERT(exp)
     #define GXDEBUG_ONLY(exp)   (exp)
     #define GXTRACE             ::_GXTrace
-#else // #ifdef _DEBUG
+#else
     inline void __cdecl _GXTrace(const char *szFmt, ...) {}
     #define GXASSERT(exp)       ((void) 0)
     #define GXVERIFY(exp)       ((void) (exp))

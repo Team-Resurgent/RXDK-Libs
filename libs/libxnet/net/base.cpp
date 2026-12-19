@@ -969,7 +969,7 @@ BYTE * CPacket::GetPbVoi()
     return(GetIpHdrNext() + (cbTvo - cbTov) + sizeof(CXspHdr) + ((_dwFlags >> PKTF_DAT_SHIFT) & 0x7F8));
 }
 
-#else   // !XNET_FEATURE_IPCFG
+#else
 
 CPacket * CXnBase::PacketAlloc(ULONG tag, UINT uiFlags, UINT cbPayload, UINT cbPkt, PFNPKTFREE pfn)
 {

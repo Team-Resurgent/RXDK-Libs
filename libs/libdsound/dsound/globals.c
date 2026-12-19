@@ -15,7 +15,7 @@
 
 #ifdef MCPX_BOOT_LIB
 #define DSGLOBAL const
-#else // MCPX_BOOT_LIB
+#else
 #define DSGLOBAL const __declspec(selectany)
 #endif // MCPX_BOOT_LIB
 

@@ -159,11 +159,11 @@ typedef struct _RPC_PROTSEQ_VECTORW
 
 #ifdef UNICODE
 #define RPC_PROTSEQ_VECTOR RPC_PROTSEQ_VECTORW
-#else /* UNICODE */
+#else
 #define RPC_PROTSEQ_VECTOR RPC_PROTSEQ_VECTORA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 typedef struct _RPC_PROTSEQ_VECTOR
 {
@@ -270,11 +270,11 @@ RpcBindingFromStringBindingW (
 
 #ifdef UNICODE
 #define RpcBindingFromStringBinding RpcBindingFromStringBindingW
-#else /* UNICODE */
+#else
 #define RpcBindingFromStringBinding RpcBindingFromStringBindingA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -355,11 +355,11 @@ RpcBindingToStringBindingW (
 
 #ifdef UNICODE
 #define RpcBindingToStringBinding RpcBindingToStringBindingW
-#else /* UNICODE */
+#else
 #define RpcBindingToStringBinding RpcBindingToStringBindingA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -409,11 +409,11 @@ RpcStringBindingComposeW (
 
 #ifdef UNICODE
 #define RpcStringBindingCompose RpcStringBindingComposeW
-#else /* UNICODE */
+#else
 #define RpcStringBindingCompose RpcStringBindingComposeA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -459,11 +459,11 @@ RpcStringBindingParseW (
 
 #ifdef UNICODE
 #define RpcStringBindingParse RpcStringBindingParseW
-#else /* UNICODE */
+#else
 #define RpcStringBindingParse RpcStringBindingParseA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -499,11 +499,11 @@ RpcStringFreeW (
 
 #ifdef UNICODE
 #define RpcStringFree RpcStringFreeW
-#else /* UNICODE */
+#else
 #define RpcStringFree RpcStringFreeA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -543,11 +543,11 @@ RpcNetworkIsProtseqValidW (
 
 #ifdef UNICODE
 #define RpcNetworkIsProtseqValid RpcNetworkIsProtseqValidW
-#else /* UNICODE */
+#else
 #define RpcNetworkIsProtseqValid RpcNetworkIsProtseqValidA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -605,11 +605,11 @@ RpcNetworkInqProtseqsW (
 
 #ifdef UNICODE
 #define RpcNetworkInqProtseqs RpcNetworkInqProtseqsW
-#else /* UNICODE */
+#else
 #define RpcNetworkInqProtseqs RpcNetworkInqProtseqsA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -666,11 +666,11 @@ RpcProtseqVectorFreeW (
 
 #ifdef UNICODE
 #define RpcProtseqVectorFree RpcProtseqVectorFreeW
-#else /* UNICODE */
+#else
 #define RpcProtseqVectorFree RpcProtseqVectorFreeA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -843,12 +843,12 @@ RpcServerUseProtseqExW (
 #ifdef UNICODE
 #define RpcServerUseProtseq RpcServerUseProtseqW
 #define RpcServerUseProtseqEx RpcServerUseProtseqExW
-#else /* UNICODE */
+#else
 #define RpcServerUseProtseq RpcServerUseProtseqA
 #define RpcServerUseProtseqEx RpcServerUseProtseqExA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -920,12 +920,12 @@ RpcServerUseProtseqEpExW (
 #ifdef UNICODE
 #define RpcServerUseProtseqEp RpcServerUseProtseqEpW
 #define RpcServerUseProtseqEpEx RpcServerUseProtseqEpExW
-#else /* UNICODE */
+#else
 #define RpcServerUseProtseqEp RpcServerUseProtseqEpA
 #define RpcServerUseProtseqEpEx RpcServerUseProtseqEpExA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -999,12 +999,12 @@ RpcServerUseProtseqIfExW (
 #ifdef UNICODE
 #define RpcServerUseProtseqIf RpcServerUseProtseqIfW
 #define RpcServerUseProtseqIfEx RpcServerUseProtseqIfExW
-#else /* UNICODE */
+#else
 #define RpcServerUseProtseqIf RpcServerUseProtseqIfA
 #define RpcServerUseProtseqIfEx RpcServerUseProtseqIfExA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1137,11 +1137,11 @@ RpcMgmtInqServerPrincNameW (
 
 #ifdef UNICODE
 #define RpcMgmtInqServerPrincName RpcMgmtInqServerPrincNameW
-#else /* UNICODE */
+#else
 #define RpcMgmtInqServerPrincName RpcMgmtInqServerPrincNameA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1174,11 +1174,11 @@ RpcServerInqDefaultPrincNameW (
 
 #ifdef UNICODE
 #define RpcServerInqDefaultPrincName RpcServerInqDefaultPrincNameW
-#else /* UNICODE */
+#else
 #define RpcServerInqDefaultPrincName RpcServerInqDefaultPrincNameA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1223,11 +1223,11 @@ RpcNsBindingInqEntryNameW (
 
 #ifdef UNICODE
 #define RpcNsBindingInqEntryName RpcNsBindingInqEntryNameW
-#else /* UNICODE */
+#else
 #define RpcNsBindingInqEntryName RpcNsBindingInqEntryNameA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1335,7 +1335,7 @@ typedef struct _SEC_WINNT_AUTH_IDENTITY_A {
 #define SEC_WINNT_AUTH_IDENTITY SEC_WINNT_AUTH_IDENTITY_W
 #define PSEC_WINNT_AUTH_IDENTITY PSEC_WINNT_AUTH_IDENTITY_W
 #define _SEC_WINNT_AUTH_IDENTITY _SEC_WINNT_AUTH_IDENTITY_W
-#else // UNICODE
+#else
 #define SEC_WINNT_AUTH_IDENTITY SEC_WINNT_AUTH_IDENTITY_A
 #define PSEC_WINNT_AUTH_IDENTITY PSEC_WINNT_AUTH_IDENTITY_A
 #define _SEC_WINNT_AUTH_IDENTITY _SEC_WINNT_AUTH_IDENTITY_A
@@ -1558,7 +1558,7 @@ RpcServerRegisterAuthInfoW (
 #define RpcServerRegisterAuthInfo RpcServerRegisterAuthInfoW
 #define RpcBindingInqAuthInfoEx RpcBindingInqAuthInfoExW
 #define RpcBindingSetAuthInfoEx RpcBindingSetAuthInfoExW
-#else /* UNICODE */
+#else
 #define RpcBindingInqAuthClient RpcBindingInqAuthClientA
 #define RpcBindingInqAuthClientEx RpcBindingInqAuthClientExA
 #define RpcBindingInqAuthInfo RpcBindingInqAuthInfoA
@@ -1568,7 +1568,7 @@ RpcServerRegisterAuthInfoW (
 #define RpcBindingSetAuthInfoEx RpcBindingSetAuthInfoExA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1748,12 +1748,12 @@ UuidFromStringW (
 #ifdef UNICODE
 #define UuidFromString UuidFromStringW
 #define UuidToString UuidToStringW
-#else /* UNICODE */
+#else
 #define UuidFromString UuidFromStringA
 #define UuidToString UuidToStringA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 /* client/server */
 RPCRTAPI
@@ -1861,12 +1861,12 @@ RpcEpRegisterW (
 #ifdef UNICODE
 #define RpcEpRegisterNoReplace RpcEpRegisterNoReplaceW
 #define RpcEpRegister RpcEpRegisterW
-#else /* UNICODE */
+#else
 #define RpcEpRegisterNoReplace RpcEpRegisterNoReplaceA
 #define RpcEpRegister RpcEpRegisterA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1920,11 +1920,11 @@ DceErrorInqTextW (
 
 #ifdef UNICODE
 #define DceErrorInqText DceErrorInqTextW
-#else /* UNICODE */
+#else
 #define DceErrorInqText DceErrorInqTextA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS
@@ -1996,11 +1996,11 @@ RpcMgmtEpEltInqNextW (
 
 #ifdef UNICODE
 #define RpcMgmtEpEltInqNext RpcMgmtEpEltInqNextW
-#else /* UNICODE */
+#else
 #define RpcMgmtEpEltInqNext RpcMgmtEpEltInqNextA
 #endif /* UNICODE */
 
-#else /* RPC_UNICODE_SUPPORTED */
+#else
 
 RPCRTAPI
 RPC_STATUS

@@ -18,9 +18,7 @@
 #include "oledll.h"
 
 #ifdef UNICODE
-#ifndef UNDER_CE
 #error DirectMusic Win NT/9x must be compiled without UNICODE
-#endif
 #endif
 
 static const TCHAR g_szCLSID[]           = TEXT("CLSID");
@@ -75,17 +73,6 @@ RegisterServer(HMODULE hModule,
 	lr |= RegSetDefValue(szProgID, NULL, NULL, szFriendlyName);
     lr |= RegSetDefValue(szProgID, g_szCLSID, NULL, szCLSID);
 
-#if 0 
-    if (lr) {
-        UnregisterServer(clsid,
-                         szFriendlyName,
-                         szVerIndProgID,
-                         szProgID);
-        // ???
-        //
-        return S_OK;
-    }
-#endif
 
     return S_OK;
 }
@@ -192,7 +179,7 @@ StrToCLSID(TCHAR *szStr,
 {
 #ifdef UNICODE
     return CLSIDFromString(szStr, &clsid);
-#else    
+#else
 	WCHAR wsz[512];
 
 	mbstowcs(wsz, szStr, cbStr);
@@ -262,7 +249,6 @@ RegRemoveSubtree(HKEY hk,
         return;
     }
 
-#ifndef UNDER_CE    // CE doesn't support RegEnumKey()
     TCHAR szSubkey[256];
 
     // NOTE: Unlike regular enumeration, we always grab the 0th item
@@ -271,7 +257,6 @@ RegRemoveSubtree(HKEY hk,
     while (!RegEnumKey(hkChild, 0, szSubkey, sizeof(szSubkey))) {
         RegRemoveSubtree(hkChild, szSubkey);
     }
-#endif    
 
     RegCloseKey(hkChild);
     RegDeleteKey(hk, pstrChild);

@@ -69,7 +69,7 @@
 #        include <stdio.h>
 #      endif
 #    endif
-#  else
+#else
 #    include <stdio.h>
 #  endif
 
@@ -576,30 +576,6 @@ typedef size_t png_size_t;
 
 /* Separate compiler dependencies (problem here is that zlib.h always
    defines FAR. (SJT) */
-#ifdef __BORLANDC__
-#if defined(__LARGE__) || defined(__HUGE__) || defined(__COMPACT__)
-#define LDATA 1
-#else
-#define LDATA 0
-#endif
-
-#if !defined(__WIN32__) && !defined(__FLAT__)
-#define PNG_MAX_MALLOC_64K
-#if (LDATA != 1)
-#ifndef FAR
-#define FAR __far
-#endif
-#define USE_FAR_KEYWORD
-#endif   /* LDATA != 1 */
-
-/* Possibly useful for moving data out of default segment.
- * Uncomment it if you want. Could also define FARDATA as
- * const if your compiler supports it. (SJT)
-#  define FARDATA FAR
- */
-#endif  /* __WIN32__, __FLAT__ */
-
-#endif   /* __BORLANDC__ */
 
 
 /* Suggest testing for specific compiler first before testing for
@@ -674,9 +650,6 @@ typedef z_stream FAR *  png_zstreamp;
 #  endif
 
    /* allow for compilation as dll with Borland C++ 5.0 */
-#  if defined(__BORLANDC__) && defined(_Windows) && defined(__DLL__)
-#    define PNG_EXPORT(type,symbol) type _export symbol
-#  endif
 
    /* allow for compilation as shared lib under BeOS */
 #  ifdef __BEOSDLL__
@@ -704,7 +677,7 @@ typedef z_stream FAR *  png_zstreamp;
 #   define png_memcmp _fmemcmp      /* SJT: added */
 #   define png_memcpy _fmemcpy
 #   define png_memset _fmemset
-#else /* use the usual functions */
+#else
 #   define CVT_PTR(ptr)         (ptr)
 #   define CVT_PTR_NOCHECK(ptr) (ptr)
 #   define png_strcpy strcpy

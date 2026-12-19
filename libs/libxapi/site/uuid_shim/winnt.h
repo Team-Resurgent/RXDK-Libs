@@ -36,30 +36,13 @@ extern "C" {
 #include <ctype.h>  
 #define ANYSIZE_ARRAY 1       
 
-#if defined(_M_MRX000) && !(defined(MIDL_PASS) || defined(RC_INVOKED)) && defined(ENABLE_RESTRICTED)
-#define RESTRICTED_POINTER __restrict
-#else
 #define RESTRICTED_POINTER
-#endif
 
-#if defined(_M_MRX000) || defined(_M_ALPHA) || defined(_M_PPC) || defined(_M_IA64)
-#define UNALIGNED __unaligned
-#if defined(_WIN64)
-#define UNALIGNED64 __unaligned
-#else
-#define UNALIGNED64
-#endif
-#else
 #define UNALIGNED
 #define UNALIGNED64
-#endif
 
 
-#if defined(_WIN64) || defined(_M_ALPHA)
-#define MAX_NATURAL_ALIGNMENT sizeof(ULONGLONG)
-#else
 #define MAX_NATURAL_ALIGNMENT sizeof(DWORD)
-#endif
 
 //
 // TYPE_ALIGNMENT will return the alignment requirements of a given type for
@@ -71,16 +54,9 @@ extern "C" {
     FIELD_OFFSET( struct { char x; t test; }, test )
 #endif
 
-#if defined(_WIN64)
-
-#define PROBE_ALIGNMENT( _s ) (TYPE_ALIGNMENT( _s ) > TYPE_ALIGNMENT( DWORD ) ? \
-                               TYPE_ALIGNMENT( _s ) : TYPE_ALIGNMENT( DWORD ))
-
-#else
 
 #define PROBE_ALIGNMENT( _s ) TYPE_ALIGNMENT( DWORD )
 
-#endif
 
 //
 // C_ASSERT() can be used to perform many compile-time assertions:
@@ -91,24 +67,9 @@ extern "C" {
 
 #define C_ASSERT(e) typedef char __C_ASSERT__[(e)?1:-1]
 
-#if !defined(_MAC) && (defined(_M_MRX000) || defined(_M_ALPHA) || defined(_M_IA64)) && (_MSC_VER >= 1100) && !(defined(MIDL_PASS) || defined(RC_INVOKED))
-#define POINTER_64 __ptr64
-typedef unsigned __int64 POINTER_64_INT;
-#if defined(_WIN64)
-#define POINTER_32 __ptr32
-#else
-#define POINTER_32
-#endif
-#else
-#if defined(_MAC) && defined(_MAC_INT_64)
-#define POINTER_64 __ptr64
-typedef unsigned __int64 POINTER_64_INT;
-#else
 #define POINTER_64
 typedef unsigned long POINTER_64_INT;
-#endif
 #define POINTER_32
-#endif
 
 #if defined(_IA64_)
 #define FIRMWARE_PTR
@@ -226,12 +187,7 @@ typedef long LONG;
 // UNICODE (Wide Character) types
 //
 
-#ifndef _MAC
 typedef wchar_t WCHAR;    // wc,   16-bit UNICODE character
-#else
-// some Macintosh compilers don't define wchar_t in a convenient location, or define it as a char
-typedef unsigned short WCHAR;    // wc,   16-bit UNICODE character
-#endif
 
 typedef WCHAR *PWCHAR;
 typedef WCHAR *LPWCH, *PWCH;
@@ -269,7 +225,7 @@ typedef LPCWSTR PCTSTR, LPCTSTR;
 typedef LPWSTR LP;
 #define __TEXT(quote) L##quote      // r_winnt
 
-#else   /* UNICODE */               // r_winnt
+#else
 
 #ifndef _TCHAR_DEFINED
 typedef char TCHAR, *PTCHAR;
@@ -383,9 +339,6 @@ typedef WORD   LANGID;
 // align to 128 bits.
 //
 
-#if defined(_M_IA64) && !defined(MIDL_PASS)
-__declspec(align(16))
-#endif
 typedef struct _FLOAT128 {
     __int64 LowPart;
     __int64 HighPart;
@@ -407,15 +360,8 @@ typedef unsigned __int64 ULONGLONG;
 #define MAXLONGLONG                      (0x7fffffffffffffff)
 #else
 
-#if defined(_MAC) && defined(_MAC_INT_64)
-typedef __int64 LONGLONG;
-typedef unsigned __int64 ULONGLONG;
-
-#define MAXLONGLONG                      (0x7fffffffffffffff)
-#else
 typedef double LONGLONG;
 typedef double ULONGLONG;
-#endif //_MAC and int64
 
 #endif
 
@@ -426,9 +372,6 @@ typedef ULONGLONG *PULONGLONG;
 
 typedef LONGLONG USN;
 
-#if defined(MIDL_PASS)
-typedef struct _LARGE_INTEGER {
-#else // MIDL_PASS
 typedef union _LARGE_INTEGER {
     struct {
         DWORD LowPart;
@@ -438,16 +381,12 @@ typedef union _LARGE_INTEGER {
         DWORD LowPart;
         LONG HighPart;
     } u;
-#endif //MIDL_PASS
     LONGLONG QuadPart;
 } LARGE_INTEGER;
 
 typedef LARGE_INTEGER *PLARGE_INTEGER;
 
 
-#if defined(MIDL_PASS)
-typedef struct _ULARGE_INTEGER {
-#else // MIDL_PASS
 typedef union _ULARGE_INTEGER {
     struct {
         DWORD LowPart;
@@ -457,7 +396,6 @@ typedef union _ULARGE_INTEGER {
         DWORD LowPart;
         DWORD HighPart;
     } u;
-#endif //MIDL_PASS
     ULONGLONG QuadPart;
 } ULARGE_INTEGER;
 
@@ -485,89 +423,7 @@ typedef DWORDLONG *PDWORDLONG;
 // 32-bits by 32-bits to form a 64-bit product.
 //
 
-#if defined(MIDL_PASS) || defined(RC_INVOKED)
-
-//
-// Midl does not understand inline assembler. Therefore, the Rtl functions
-// are used for shifts by 0.31 and multiplies of 32-bits times 32-bits to
-// form a 64-bit product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((DWORD)(a)) * (ULONGLONG)((DWORD)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
-#elif defined(_M_MRX000)
-
-//
-// MIPS uses intrinsic functions to perform shifts by 0..31 and multiplies of
-// 32-bits times 32-bits to 64-bits.
-//
-
-#define Int32x32To64 __emul
-#define UInt32x32To64 __emulu
-
-#define Int64ShllMod32 __ll_lshift
-#define Int64ShraMod32 __ll_rshift
-#define Int64ShrlMod32 __ull_rshift
-
-#if defined (__cplusplus)
-extern "C" {
-#endif
-
-LONGLONG
-NTAPI
-Int32x32To64 (
-    LONG Multiplier,
-    LONG Multiplicand
-    );
-
-ULONGLONG
-NTAPI
-UInt32x32To64 (
-    DWORD Multiplier,
-    DWORD Multiplicand
-    );
-
-/* RXDK: static -- see the note at the top of this file. */
-static ULONGLONG
-NTAPI
-Int64ShllMod32 (
-    ULONGLONG Value,
-    DWORD ShiftCount
-    );
-
-/* RXDK: static -- see the note at the top of this file. */
-static LONGLONG
-NTAPI
-Int64ShraMod32 (
-    LONGLONG Value,
-    DWORD ShiftCount
-    );
-
-/* RXDK: static -- see the note at the top of this file. */
-static ULONGLONG
-NTAPI
-Int64ShrlMod32 (
-    ULONGLONG Value,
-    DWORD ShiftCount
-    );
-
-#if defined (__cplusplus)
-};
-#endif
-
-#pragma intrinsic(__emul)
-#pragma intrinsic(__emulu)
-
-#pragma intrinsic(__ll_lshift)
-#pragma intrinsic(__ll_rshift)
-#pragma intrinsic(__ull_rshift)
-
-#elif defined(_M_IX86)
+#if defined(_M_IX86)
 
 //
 // The x86 C compiler understands inline assembler. Therefore, inline functions
@@ -665,32 +521,6 @@ Int64ShrlMod32 (
 #pragma warning(default:4035)
 #endif
 
-#elif defined(_M_ALPHA)
-
-//
-// Alpha has native 64-bit operations that are just as fast as their 32-bit
-// counter parts. Therefore, the int64 data type is used directly to form
-// shifts of 0..31 and multiplies of 32-bits times 32-bits to form a 64-bit
-// product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((DWORD)(a)) * (ULONGLONG)((DWORD)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
-
-#elif defined(_M_PPC)
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((DWORD)(a)) * (ULONGLONG)((DWORD)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
 #elif defined(_68K_) || defined(_MPPC_)
 
 //
@@ -703,22 +533,6 @@ Int64ShrlMod32 (
 #define Int64ShllMod32(a, b) ((DWORDLONG)(a) << (b))
 #define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
 #define Int64ShrlMod32(a, b) ((DWORDLONG)(a) >> (b))
-
-#elif defined(_M_IA64)
-
-//
-// IA64 has native 64-bit operations that are just as fast as their 32-bit
-// counter parts. Therefore, the int64 data type is used directly to form
-// shifts of 0..31 and multiplies of 32-bits times 32-bits to form a 64-bit
-// product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((DWORD)(a)) * (ULONGLONG)((DWORD)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
 
 #else
 
@@ -1130,7 +944,7 @@ typedef struct  _OBJECTID {     // size is 20
 #define DBG_UNREFERENCED_PARAMETER(P)      (P)
 #define DBG_UNREFERENCED_LOCAL_VARIABLE(V) (V)
 
-#else // lint
+#else
 
 // Note: lint -e530 says don't complain about uninitialized variables for
 // this varible.  Error 527 has to do with unreachable code.
@@ -1239,8 +1053,6 @@ typedef KSPIN_LOCK *PKSPIN_LOCK;
 // writers to not leave them inadvertantly in their code.
 //
 
-#if !defined(MIDL_PASS)
-#if !defined(RC_INVOKED)
 
 #if _MSC_VER >= 1200
 #pragma warning(push)
@@ -1258,8 +1070,6 @@ typedef KSPIN_LOCK *PKSPIN_LOCK;
 #pragma warning(default:4164)   // reenable C4164 warning
 #endif
 
-#endif
-#endif
 
 // begin_ntddk begin_wx86
 
@@ -1279,7 +1089,6 @@ typedef KSPIN_LOCK *PKSPIN_LOCK;
 // The following flags control the contents of the CONTEXT structure.
 //
 
-#if !defined(RC_INVOKED)
 
 #define CONTEXT_i386    0x00010000    // this assumes that i386 and
 #define CONTEXT_i486    0x00010000    // i486 have identical context records
@@ -1298,7 +1107,6 @@ typedef KSPIN_LOCK *PKSPIN_LOCK;
 
 // begin_wx86
 
-#endif
 
 #define MAXIMUM_SUPPORTED_EXTENSION     512
 
@@ -1645,11 +1453,7 @@ typedef struct _SID {
    BYTE  Revision;
    BYTE  SubAuthorityCount;
    SID_IDENTIFIER_AUTHORITY IdentifierAuthority;
-#ifdef MIDL_PASS
-   [size_is(SubAuthorityCount)] DWORD SubAuthority[*];
-#else // MIDL_PASS
    DWORD SubAuthority[ANYSIZE_ARRAY];
-#endif // MIDL_PASS
 } SID, *PISID;
 #endif
 
@@ -2918,7 +2722,6 @@ typedef enum {
 //
 
 
-#ifndef _MAC
 
 #include "pshpack4.h"                   // 4 byte packing is the default
 
@@ -2930,15 +2733,6 @@ typedef enum {
 
 #include "pshpack2.h"                   // 16 bit headers are 2 byte packed
 
-#else
-
-#include "pshpack1.h"
-
-#define IMAGE_DOS_SIGNATURE                 0x4D5A      // MZ
-#define IMAGE_OS2_SIGNATURE                 0x4E45      // NE
-#define IMAGE_OS2_SIGNATURE_LE              0x4C45      // LE
-#define IMAGE_NT_SIGNATURE                  0x50450000  // PE00
-#endif
 
 typedef struct _IMAGE_DOS_HEADER {      // DOS .EXE header
     WORD   e_magic;                     // Magic number
@@ -3049,9 +2843,7 @@ typedef struct _IMAGE_VXD_HEADER {      // Windows VXD header
     WORD   e32_ddkver;                  // DDK version for VxD
   } IMAGE_VXD_HEADER, *PIMAGE_VXD_HEADER;
 
-#ifndef _MAC
 #include "poppack.h"                    // Back to 4 byte packing
-#endif
 
 //
 // File header format.
@@ -3222,17 +3014,10 @@ typedef struct _IMAGE_OPTIONAL_HEADER64 {
 #define IMAGE_NT_OPTIONAL_HDR64_MAGIC      0x20b
 #define IMAGE_ROM_OPTIONAL_HDR_MAGIC       0x107
 
-#ifdef _WIN64
-typedef IMAGE_OPTIONAL_HEADER64             IMAGE_OPTIONAL_HEADER;
-typedef PIMAGE_OPTIONAL_HEADER64            PIMAGE_OPTIONAL_HEADER;
-#define IMAGE_SIZEOF_NT_OPTIONAL_HEADER     IMAGE_SIZEOF_NT_OPTIONAL64_HEADER
-#define IMAGE_NT_OPTIONAL_HDR_MAGIC         IMAGE_NT_OPTIONAL_HDR64_MAGIC
-#else
 typedef IMAGE_OPTIONAL_HEADER32             IMAGE_OPTIONAL_HEADER;
 typedef PIMAGE_OPTIONAL_HEADER32            PIMAGE_OPTIONAL_HEADER;
 #define IMAGE_SIZEOF_NT_OPTIONAL_HEADER     IMAGE_SIZEOF_NT_OPTIONAL32_HEADER
 #define IMAGE_NT_OPTIONAL_HDR_MAGIC         IMAGE_NT_OPTIONAL_HDR32_MAGIC
-#endif
 
 typedef struct _IMAGE_NT_HEADERS64 {
     DWORD Signature;
@@ -3251,13 +3036,8 @@ typedef struct _IMAGE_ROM_HEADERS {
     IMAGE_ROM_OPTIONAL_HEADER OptionalHeader;
 } IMAGE_ROM_HEADERS, *PIMAGE_ROM_HEADERS;
 
-#ifdef _WIN64
-typedef IMAGE_NT_HEADERS64                  IMAGE_NT_HEADERS;
-typedef PIMAGE_NT_HEADERS64                 PIMAGE_NT_HEADERS;
-#else
 typedef IMAGE_NT_HEADERS32                  IMAGE_NT_HEADERS;
 typedef PIMAGE_NT_HEADERS32                 PIMAGE_NT_HEADERS;
-#endif
 
 // IMAGE_FIRST_SECTION doesn't need 32/64 versions since the file header is the same either way.
 
@@ -3412,9 +3192,7 @@ typedef struct _IMAGE_SECTION_HEADER {
 //
 #define IMAGE_SCN_SCALE_INDEX                0x00000001  // Tls index is scaled
 
-#ifndef _MAC
 #include "pshpack2.h"                       // Symbols, relocs, and linenumbers are 2 byte packed
-#endif
 
 //
 // Symbol format.
@@ -3866,9 +3644,7 @@ typedef IMAGE_LINENUMBER UNALIGNED *PIMAGE_LINENUMBER;
 
 #define IMAGE_SIZEOF_LINENUMBER              6
 
-#ifndef _MAC
 #include "poppack.h"                        // Back to 4 byte packing
-#endif
 
 //
 // Based relocation format.
@@ -4018,15 +3794,6 @@ typedef struct _IMAGE_TLS_DIRECTORY32 {
 } IMAGE_TLS_DIRECTORY32;
 typedef IMAGE_TLS_DIRECTORY32 * PIMAGE_TLS_DIRECTORY32;
 
-#ifdef _WIN64
-#define IMAGE_ORDINAL_FLAG              IMAGE_ORDINAL_FLAG64
-#define IMAGE_ORDINAL(Ordinal)          IMAGE_ORDINAL64(Ordinal)
-typedef IMAGE_THUNK_DATA64              IMAGE_THUNK_DATA;
-typedef PIMAGE_THUNK_DATA64             PIMAGE_THUNK_DATA;
-#define IMAGE_SNAP_BY_ORDINAL(Ordinal)  IMAGE_SNAP_BY_ORDINAL64(Ordinal)
-typedef IMAGE_TLS_DIRECTORY64           IMAGE_TLS_DIRECTORY;
-typedef PIMAGE_TLS_DIRECTORY64          PIMAGE_TLS_DIRECTORY;
-#else
 #define IMAGE_ORDINAL_FLAG              IMAGE_ORDINAL_FLAG32
 #define IMAGE_ORDINAL(Ordinal)          IMAGE_ORDINAL32(Ordinal)
 typedef IMAGE_THUNK_DATA32              IMAGE_THUNK_DATA;
@@ -4034,7 +3801,6 @@ typedef PIMAGE_THUNK_DATA32             PIMAGE_THUNK_DATA;
 #define IMAGE_SNAP_BY_ORDINAL(Ordinal)  IMAGE_SNAP_BY_ORDINAL32(Ordinal)
 typedef IMAGE_TLS_DIRECTORY32           IMAGE_TLS_DIRECTORY;
 typedef PIMAGE_TLS_DIRECTORY32          PIMAGE_TLS_DIRECTORY;
-#endif
 
 typedef struct _IMAGE_IMPORT_DESCRIPTOR {
     union {
@@ -4215,13 +3981,8 @@ typedef struct {
     DWORD   Reserved[ 1 ];
 } IMAGE_LOAD_CONFIG_DIRECTORY64, *PIMAGE_LOAD_CONFIG_DIRECTORY64;
 
-#ifdef _WIN64
-typedef IMAGE_LOAD_CONFIG_DIRECTORY64   IMAGE_LOAD_CONFIG_DIRECTORY;
-typedef PIMAGE_LOAD_CONFIG_DIRECTORY64  PIMAGE_LOAD_CONFIG_DIRECTORY;
-#else
 typedef IMAGE_LOAD_CONFIG_DIRECTORY32   IMAGE_LOAD_CONFIG_DIRECTORY;
 typedef PIMAGE_LOAD_CONFIG_DIRECTORY32  PIMAGE_LOAD_CONFIG_DIRECTORY;
-#endif
 
 //
 // Function table entry format for IA64 images.  Function table is
@@ -4420,11 +4181,7 @@ typedef struct _IMAGE_SEPARATE_DEBUG_HEADER {
     DWORD       Reserved[2];
 } IMAGE_SEPARATE_DEBUG_HEADER, *PIMAGE_SEPARATE_DEBUG_HEADER;
 
-#ifndef _MAC
 #define IMAGE_SEPARATE_DEBUG_SIGNATURE 0x4944
-#else
-#define IMAGE_SEPARATE_DEBUG_SIGNATURE 0x4449
-#endif
 
 #define IMAGE_SEPARATE_DEBUG_FLAGS_MASK 0x8000
 #define IMAGE_SEPARATE_DEBUG_MISMATCH   0x8000  // when DBG was updated, the
@@ -4502,13 +4259,7 @@ typedef enum IMPORT_OBJECT_NAME_TYPE
 //
 // for move macros
 //
-#ifdef _MAC
-#ifndef _INC_STRING
 #include <string.h>
-#endif /* _INC_STRING */
-#else
-#include <string.h>
-#endif // _MAC
 
 #define COMPRESSION_FORMAT_NONE          (0x0000)   
 #define COMPRESSION_FORMAT_DEFAULT       (0x0001)   

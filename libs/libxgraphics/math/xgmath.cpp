@@ -65,7 +65,7 @@ sincosf(float angle, float *psin, float *pcos)
         fstp DWORD ptr [eax]
     }
 #undef fsincos
-#else //!_X86_
+#else
     *psin = sinf(angle);
     *pcos = cosf(angle);
 #endif //!_X86_
@@ -197,7 +197,7 @@ XGVECTOR4* WINAPI XGVec2Transform
         addps   xmm2, xmm1
         movups  [eax], xmm2             // Output result
     }
-#else // !_X86_
+#else
     XGVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pM->_41;
@@ -248,7 +248,7 @@ XGVECTOR2* WINAPI XGVec2TransformCoord
         movss   [w], xmm2
     }
 
-#else // !_X86_
+#else
     XGVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pM->_41;
@@ -294,7 +294,7 @@ XGVECTOR2* WINAPI XGVec2TransformNormal
         addps   xmm2, xmm1
         movlps  [eax], xmm2             // Output result
     }
-#else // !_X86_
+#else
 
     XGVECTOR2 v;
 
@@ -441,7 +441,7 @@ XGVECTOR4* WINAPI XGVec3Transform
         addps   xmm2, xmm3
         movups  [eax], xmm2             // Output result
     }
-#else // !_X86_
+#else
     XGVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pM->_41;
@@ -498,7 +498,7 @@ XGVECTOR3* WINAPI XGVec3TransformCoord
         shufps  xmm2, xmm2, 0FFh
         movss   [w], xmm2               // Move w
     }
-#else // !_X86_
+#else
     XGVECTOR3 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pM->_41;
@@ -552,7 +552,7 @@ XGVECTOR3* WINAPI XGVec3TransformNormal
         movhlps xmm2, xmm2
         movss   [eax+8], xmm2           // Output z of the result
     }
-#else // !_X86_
+#else
     XGVECTOR3 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31;
@@ -873,7 +873,7 @@ XGVECTOR4* WINAPI XGVec4Transform
         addps   xmm2, xmm4
         movups  [eax], xmm2             // Output result
     }
-#else // !_X86_
+#else
     XGVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pV->w * pM->_41;

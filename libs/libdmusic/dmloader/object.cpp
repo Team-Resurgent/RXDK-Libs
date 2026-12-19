@@ -43,15 +43,10 @@ const GUID GUID_NULL = { 0 };
 #ifdef XBOX
 #define USE_ANSI 
 #define ONLY_ANSI
-#else // !XBOX
-#ifdef UNDER_CE
-#define USE_UNICODE
-#define ONLY_UNICODE
-#else // !CE
+#else
 #define USE_ANSI
 #define USE_UNICODE
 #define USE_BOTH
-#endif // !CE
 #endif // !XBOX
 
 CDescriptor::CDescriptor()
@@ -912,7 +907,7 @@ void CClass::ClearObjects(BOOL fKeepCache, WCHAR *pwzExtension)
 
         if (fKeepCache && (pObject->m_pIDMObject || !pObject->m_ObjectDesc.IsExtension(pwzExtension)))
 
-#else // XBOX
+#else
 
         if (fKeepCache && 
             ((DESC.guidObject == GUID_DefaultGMCollection)

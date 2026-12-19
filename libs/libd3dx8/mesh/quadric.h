@@ -23,18 +23,12 @@
    mangles the definition, and #undef-ing it then clashes with picolibc's
    `int isnanf(float)` decl on return type). Use picolibc's when present. */
 #ifndef isnanf
-#if 0 && defined(__WIN32)
-inline bool isnanf(float f) {
-    return _isnan(f);
-}
-#else
 // On SGI, adapted from <ieeefp.h>
 inline bool isnanf(float f) {
     float f2=f;
     return (((*(unsigned *)&(f2) & 0x7f800000)==0x7f800000)&& \
             ((*(unsigned *)&(f2) & 0x007fffff)!=0x00000000) );
 }
-#endif
 #endif
 
 class CQuadric {

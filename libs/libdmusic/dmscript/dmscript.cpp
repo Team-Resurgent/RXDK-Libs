@@ -404,7 +404,7 @@ CDirectMusicScript::Load(IStream* pStream)
 
 #ifdef XBOX
 	bool fCustomScriptEngine = TRUE;
-#else // XBOX
+#else
 	// See if we're dealing with a custom DirectMusic scripting engine.  Such engines are marked with the key DMScript.  They can be
 	// called on multiple threads and they don't use oleaut32.  Ordinary active scripting engines are marked with the key OLEScript.
 	SmartRef::HKey shkeyLanguage;

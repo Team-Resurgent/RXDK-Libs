@@ -144,7 +144,7 @@
     __szValidateInterfaceName); \
     _RIP_BREAK  }
   
-#else // !XBOX
+#else
 
 #define RIP_E_POINTER(ptr) \
 {   Trace(-1, "%s: Invalid pointer " #ptr "\n", __szValidateInterfaceName); \

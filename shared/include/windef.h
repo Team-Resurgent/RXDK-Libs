@@ -34,11 +34,6 @@
 // but Macintosh doesn't, so if we are using
 // Win32 Functions, we must do it here
 
-#ifdef _MAC
-#ifndef _WIN32
-#define _WIN32
-#endif
-#endif //_MAC
 
 #ifdef __cplusplus
 extern "C" {
@@ -121,17 +116,7 @@ typedef char* PSZ;
 #endif
 #endif
 
-#ifdef _MAC
-#define CALLBACK PASCAL
-#define WINAPIV CDECL
-#define APIENTRY __attribute__((__stdcall__))
-#define APIPRIVATE CDECL
-#ifdef _68K_
-#define PASCAL __pascal
-#else
-#define PASCAL
-#endif
-#elif (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED)
+#if (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED)
 #define CALLBACK __stdcall
 #define WINAPIV __cdecl
 #define APIENTRY __attribute__((__stdcall__))
@@ -242,21 +227,9 @@ typedef HANDLE HGLOBAL;
 typedef HANDLE HLOCAL;
 typedef HANDLE GLOBALHANDLE;
 typedef HANDLE LOCALHANDLE;
-#ifndef _MAC
-#ifdef _WIN64
-typedef INT_PTR(FAR __attribute__((__stdcall__)) * FARPROC)();
-typedef INT_PTR(NEAR __attribute__((__stdcall__)) * NEARPROC)();
-typedef INT_PTR(__attribute__((__stdcall__)) * PROC)();
-#else
 typedef int(FAR __attribute__((__stdcall__)) * FARPROC)();
 typedef int(NEAR __attribute__((__stdcall__)) * NEARPROC)();
 typedef int(__attribute__((__stdcall__)) * PROC)();
-#endif // _WIN64
-#else
-typedef int(CALLBACK* FARPROC)();
-typedef int(CALLBACK* NEARPROC)();
-typedef int(CALLBACK* PROC)();
-#endif
 
 
 typedef struct tagRECT {
@@ -298,13 +271,8 @@ typedef SIZE SIZEL;
 typedef SIZE *PSIZEL, *LPSIZEL;
 
 typedef struct tagPOINTS {
-#ifndef _MAC
     SHORT x;
     SHORT y;
-#else
-    SHORT y;
-    SHORT x;
-#endif
 } POINTS, *PPOINTS, *LPPOINTS;
 
 /* mode selections for the device mode function */

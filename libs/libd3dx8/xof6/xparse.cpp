@@ -1113,12 +1113,6 @@ static int yylex_ascii(XStreamRead *pStream)
 
 int yyerror(char* s)
 {
-#if 0
-    if (*buf)
-        DPF(0, "%d: %s near \"%s\"\n", lineNum, s, buf);
-    else
-        DPF(0, "%d: %s\n", lineNum, s);
-#endif 0
 
     return 0;
 }
@@ -1175,18 +1169,7 @@ yyparse()
 
     register char *yys;
 
-#if 0
-    extern char *getenv();
-
-    if (yys = getenv("YYDEBUG"))
-    {
-        yyn = *yys;
-        if (yyn >= '0' && yyn <= '9')
-            yydebug = yyn - '0';
-    }
-#else
     yydebug = 9;
-#endif
 
 #endif
 

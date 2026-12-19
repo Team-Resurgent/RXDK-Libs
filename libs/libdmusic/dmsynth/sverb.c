@@ -58,7 +58,7 @@ In order to do so the application should :
 
 #ifdef XBOX
 #include <xtl.h>
-#else // XBOX
+#else
 #include <windows.h>
 #endif // XBOX
 

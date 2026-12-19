@@ -35,7 +35,7 @@ extern "C" {
 #define ALPHA_OVERFLOW 2 
 #define ALPHA_NEGATIVE 8
 
-#else // !_ALPHA_
+#else
 //  TODO -- overflow detection for ia64 (+ axp64?)
 #endif // !_ALPHA_
 #ifdef DMSYNTH_MINIPORT
@@ -119,11 +119,11 @@ DWORD CDigitalAudio::Mix8(short * pBuffer,
 			}
 			else  pBuffer[dwI+1] = (short) 0x8000;
 		}
-#else // !_ALPHA_
+#else
     // TODO -- overflow detection on ia64 (+ axp64?)
 #endif // !_ALPHA_
 
-#else // _X86_  (dead code)
+#else
       //  Keep this around so we can use it to generate new assembly code (see below...)
 		pBuffer[dwI] += (short) lLM;
 
@@ -144,7 +144,7 @@ no_oflowr:
 
 		dwI += 2;
     }
-#else // _X86_
+#else
 	int i, a, b, c, total;
 	short * pBuf = pBuffer + dwLength, *pBufX;
 	dwI = - dwLength;
@@ -611,11 +611,11 @@ DWORD CDigitalAudio::MixMono8(short * pBuffer,
 			}
 			else  pBuffer[dwI] = (short) 0x8000;
 		}
-#else // !_ALPHA_
+#else
     //  TODO -- overflow code on ia64 (+ axp64?)
 #endif // !_ALPHA_
 
-#else // _X86_  (dead code)
+#else
       // Keep this around so we can use it to generate new assembly code (see below...)
 		pBuffer[dwI] += (short) lM;
         _asm{jno no_oflow}
@@ -626,7 +626,7 @@ no_oflow:
 #endif  // _X86_  (dead code)
 		dwI++;
     }
-#else // _X86_
+#else
 	int i, a, b, c, total;
 	short * pBuf = pBuffer + dwLength, *pBufX;
 	dwI = - dwLength;
@@ -1057,10 +1057,10 @@ DWORD CDigitalAudio::Mix16(short * pBuffer,
 			}
 			else  pBuffer[dwI+1] = (short) 0x8000;
 		}
-#else // !_ALPHA_
+#else
     //  TODO -- overflow detection on ia64 (+ axp64?)
 #endif // !_ALPHA_
-#else // _X86_  (dead code)
+#else
       //  Keep this around so we can use it to generate new assembly code (see below...)
 		pBuffer[dwI] += (short) lA;
 
@@ -1081,7 +1081,7 @@ no_oflowr:
 #endif // _X86_  (dead code)
 		dwI += 2;
     }
-#else // _X86_
+#else
 	int i, a, b, c, total;
 	short * pBuf = pBuffer + dwLength, *pBufX;
 	dwI = - dwLength;
@@ -1548,10 +1548,10 @@ DWORD CDigitalAudio::MixMono16(short * pBuffer,
 			}
 			else  pBuffer[dwI] = (short) 0x8000;
 		}
-#else // !_ALPHA_
+#else
     // TODO -- overflow detection for ia64 (+ axp64?)
 #endif // !_ALPHA_
-#else // _X86_  (dead code)
+#else
         // Keep this around so we can use it to generate new assembly code (see below...)
         pBuffer[dwI] += (short) lM;
         _asm{jno no_oflow}
@@ -1562,7 +1562,7 @@ no_oflow:
 #endif // _X86  (dead code)
 		dwI++;
     }
-#else // _X86_
+#else
 	int i, a, b, c, total;
 	short * pBuf = pBuffer + dwLength, *pBufX;
 	dwI = - dwLength;

@@ -170,21 +170,6 @@ HLoop:
             psrad       mm3,8
             psrad       mm6,8
 
-#if 0 // Old way of generating (181*(x4 + x5) + 128)>>8. Overflowed in certain cases
-            
-            movq        mm4,mm5
-            pslld       mm4,17
-            psrlw       mm4,1
-            pslld       mm5,1
-            psrld       mm5,16
-            psllw       mm5,8
-            por         mm5,mm4
-            movq        mm4,M8
-            pmaddwd     mm5,mm4
-            movq        mm4,M7
-            paddd       mm5,mm4
-            psrad       mm5,8
-#endif
 
             movq        mm4,mm2
             psubd       mm2,mm5
@@ -207,21 +192,6 @@ HLoop:
             movq        mm4,[edi+4]
             movq        [edi+12],mm2
 
-#if 0 // Old way of generating (181*(x4 + x5) + 128)>>8. Overflowed in certain cases
-
-            movq        mm2,mm4
-            pslld       mm4,17
-            psrlw       mm4,1
-            pslld       mm2,1
-            psrld       mm2,16
-            psllw       mm2,8
-            por         mm2,mm4
-            movq        mm4,M8
-            pmaddwd     mm4,mm2
-            movq        mm2,M7
-            paddd       mm4,mm2
-            psrad       mm4,8
-#endif
             
             movq        mm2,mm0
             psubd       mm0,mm4
@@ -340,33 +310,6 @@ VLoop:
             paddd       mm4,mm1
             psrad       mm4,8
 
-#if 0 // Old way of generating (181*(x4 + x5) + 128)>>8. Overflowed in certain cases
-            
-            pslld       mm1,5  //Generate constant 128
-            movq        mm0,mm5
-            pslld       mm0,17
-            psrlw       mm0,1
-            pslld       mm5,1
-            psrld       mm5,16
-            psllw       mm5,8
-            por         mm5,mm0
-            movq        mm0,M8
-            pmaddwd     mm5,mm0
-            movq        mm0,mm4
-            paddd       mm5,mm1
-            psrad       mm5,8
-
-            pslld       mm0,17
-            psrlw       mm0,1
-            pslld       mm4,1
-            psrld       mm4,16
-            psllw       mm4,8
-            por         mm4,mm0
-            movq        mm0,M8
-            pmaddwd     mm4,mm0
-            paddd       mm4,mm1
-            psrad       mm4,8
-#endif
 
             movq        t64,mm4
 
@@ -1007,14 +950,6 @@ void DecodeBaselineIFrame
             g_TotalBitsRead = 0;
 #endif DBG
 
-#if DBG && 0
-
-if (g_IFrameCount == 4 && x < 8 && y == 18)
-{
-    _asm int 3;
-}
-
-#endif DBG
 
             // Read the decoded iCBPCY.
             DecodedCBPCY = HuffmanDecode(pDecoder, g_Huffman_ICBPCY);
@@ -1107,28 +1042,6 @@ if (g_IFrameCount == 4 && x < 8 && y == 18)
 
                 YDCTopLeft[block >> 1] = YDCTop;
 
-#if DBG && 0
-
-if (g_IFrameCount == 4 && x < 8 && y == 18)
-{
-    DWORD i, j;
-
-    DbgPrint("----- Y block # %d for Macroblock %d-%d\n\n", block, x, y);
-
-    for (j = 0; j < BLOCK_SIZE; j++)
-    {
-        for (i = 0; i < BLOCK_SIZE; i++)
-        {
-            DbgPrint("%02X ", *(pBlock + i + j * YPitch));
-        }
-
-        DbgPrint("\n");
-    }
-
-    DbgPrint("\n");
-}
-
-#endif DBG
 
             }
 
@@ -1163,28 +1076,6 @@ if (g_IFrameCount == 4 && x < 8 && y == 18)
             UDCTopLeft = UDCTop;
             pUACLine  += BLOCK_SIZE;
 
-#if DBG && 0
-
-if (g_IFrameCount == 4 && x < 8 && y == 18)
-{
-    DWORD i, j;
-
-    DbgPrint("----- U block for Macroblock %d-%d\n\n", x, y);
-
-    for (j = 0; j < BLOCK_SIZE; j++)
-    {
-        for (i = 0; i < BLOCK_SIZE; i++)
-        {
-            DbgPrint("%02X ", *(pU + i + j * UVPitch));
-        }
-
-        DbgPrint("\n");
-    }
-
-    DbgPrint("\n");
-}
-
-#endif DBG
 
             pU += BLOCK_SIZE;
 
@@ -1210,28 +1101,6 @@ if (g_IFrameCount == 4 && x < 8 && y == 18)
             VDCTopLeft = VDCTop;
             pVACLine  += BLOCK_SIZE;
 
-#if DBG && 0
-
-if (g_IFrameCount == 4 && x < 8 && y == 18)
-{
-    DWORD i, j;
-
-    DbgPrint("----- V block for Macroblock %d-%d\n\n", x, y);
-
-    for (j = 0; j < BLOCK_SIZE; j++)
-    {
-        for (i = 0; i < BLOCK_SIZE; i++)
-        {
-            DbgPrint("%02X ", *(pV + i + j * UVPitch));
-        }
-
-        DbgPrint("\n");
-    }
-
-    DbgPrint("\n");
-}
-
-#endif DBG
 
 
             pV += BLOCK_SIZE;

@@ -43,30 +43,13 @@
 
 // begin_winnt
 
-#if defined(_M_MRX000) && !(defined(MIDL_PASS) || defined(RC_INVOKED)) && defined(ENABLE_RESTRICTED)
-#define RESTRICTED_POINTER __restrict
-#else
 #define RESTRICTED_POINTER
-#endif
 
-#if defined(_M_MRX000) || defined(_M_ALPHA) || defined(_M_PPC) || defined(_M_IA64)
-#define UNALIGNED __unaligned
-#if defined(_WIN64)
-#define UNALIGNED64 __unaligned
-#else
-#define UNALIGNED64
-#endif
-#else
 #define UNALIGNED
 #define UNALIGNED64
-#endif
 
 
-#if defined(_WIN64) || defined(_M_ALPHA)
-#define MAX_NATURAL_ALIGNMENT sizeof(ULONGLONG)
-#else
 #define MAX_NATURAL_ALIGNMENT sizeof(ULONG)
-#endif
 
 //
 // TYPE_ALIGNMENT will return the alignment requirements of a given type for
@@ -78,16 +61,9 @@
     FIELD_OFFSET( struct { char x; t test; }, test )
 #endif
 
-#if defined(_WIN64)
-
-#define PROBE_ALIGNMENT( _s ) (TYPE_ALIGNMENT( _s ) > TYPE_ALIGNMENT( ULONG ) ? \
-                               TYPE_ALIGNMENT( _s ) : TYPE_ALIGNMENT( ULONG ))
-
-#else
 
 #define PROBE_ALIGNMENT( _s ) TYPE_ALIGNMENT( ULONG )
 
-#endif
 
 //
 // C_ASSERT() can be used to perform many compile-time assertions:
@@ -98,24 +74,9 @@
 
 #define C_ASSERT(e) typedef char __C_ASSERT__[(e)?1:-1]
 
-#if !defined(_MAC) && (defined(_M_MRX000) || defined(_M_ALPHA) || defined(_M_IA64)) && (_MSC_VER >= 1100) && !(defined(MIDL_PASS) || defined(RC_INVOKED))
-#define POINTER_64 __ptr64
-typedef unsigned __int64 POINTER_64_INT;
-#if defined(_WIN64)
-#define POINTER_32 __ptr32
-#else
-#define POINTER_32
-#endif
-#else
-#if defined(_MAC) && defined(_MAC_INT_64)
-#define POINTER_64 __ptr64
-typedef unsigned __int64 POINTER_64_INT;
-#else
 #define POINTER_64
 typedef unsigned long POINTER_64_INT;
-#endif
 #define POINTER_32
-#endif
 
 #if defined(_IA64_)
 #define FIRMWARE_PTR
@@ -276,12 +237,7 @@ typedef long LONG;
 // UNICODE (Wide Character) types
 //
 
-#ifndef _MAC
 typedef wchar_t WCHAR;    // wc,   16-bit UNICODE character
-#else
-// some Macintosh compilers don't define wchar_t in a convenient location, or define it as a char
-typedef unsigned short WCHAR;    // wc,   16-bit UNICODE character
-#endif
 
 typedef WCHAR *PWCHAR;
 typedef WCHAR *LPWCH, *PWCH;
@@ -319,7 +275,7 @@ typedef LPCWSTR PCTSTR, LPCTSTR;
 typedef LPWSTR LP;
 #define __TEXT(quote) L##quote      // r_winnt
 
-#else   /* UNICODE */               // r_winnt
+#else
 
 #ifndef _TCHAR_DEFINED
 typedef char TCHAR, *PTCHAR;
@@ -600,9 +556,6 @@ typedef NTSTATUS *PNTSTATUS;
 // align to 128 bits.
 //
 
-#if defined(_M_IA64) && !defined(MIDL_PASS)
-__declspec(align(16))
-#endif
 typedef struct _FLOAT128 {
     __int64 LowPart;
     __int64 HighPart;
@@ -628,15 +581,8 @@ typedef unsigned __int64 ULONGLONG;
 #define MAXLONGLONG                      (0x7fffffffffffffff)
 #else
 
-#if defined(_MAC) && defined(_MAC_INT_64)
-typedef __int64 LONGLONG;
-typedef unsigned __int64 ULONGLONG;
-
-#define MAXLONGLONG                      (0x7fffffffffffffff)
-#else
 typedef double LONGLONG;
 typedef double ULONGLONG;
-#endif //_MAC and int64
 
 #endif
 
@@ -647,9 +593,6 @@ typedef ULONGLONG *PULONGLONG;
 
 typedef LONGLONG USN;
 
-#if defined(MIDL_PASS)
-typedef struct _LARGE_INTEGER {
-#else // MIDL_PASS
 typedef union _LARGE_INTEGER {
     struct {
         ULONG LowPart;
@@ -659,16 +602,12 @@ typedef union _LARGE_INTEGER {
         ULONG LowPart;
         LONG HighPart;
     } u;
-#endif //MIDL_PASS
     LONGLONG QuadPart;
 } LARGE_INTEGER;
 
 typedef LARGE_INTEGER *PLARGE_INTEGER;
 
 
-#if defined(MIDL_PASS)
-typedef struct _ULARGE_INTEGER {
-#else // MIDL_PASS
 typedef union _ULARGE_INTEGER {
     struct {
         ULONG LowPart;
@@ -678,7 +617,6 @@ typedef union _ULARGE_INTEGER {
         ULONG LowPart;
         ULONG HighPart;
     } u;
-#endif //MIDL_PASS
     ULONGLONG QuadPart;
 } ULARGE_INTEGER;
 
@@ -719,86 +657,7 @@ typedef LARGE_INTEGER PHYSICAL_ADDRESS, *PPHYSICAL_ADDRESS;
 // 32-bits by 32-bits to form a 64-bit product.
 //
 
-#if defined(MIDL_PASS) || defined(RC_INVOKED)
-
-//
-// Midl does not understand inline assembler. Therefore, the Rtl functions
-// are used for shifts by 0.31 and multiplies of 32-bits times 32-bits to
-// form a 64-bit product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((ULONG)(a)) * (ULONGLONG)((ULONG)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
-#elif defined(_M_MRX000)
-
-//
-// MIPS uses intrinsic functions to perform shifts by 0..31 and multiplies of
-// 32-bits times 32-bits to 64-bits.
-//
-
-#define Int32x32To64 __emul
-#define UInt32x32To64 __emulu
-
-#define Int64ShllMod32 __ll_lshift
-#define Int64ShraMod32 __ll_rshift
-#define Int64ShrlMod32 __ull_rshift
-
-#if defined (__cplusplus)
-extern "C" {
-#endif
-
-LONGLONG
-NTAPI
-Int32x32To64 (
-    LONG Multiplier,
-    LONG Multiplicand
-    );
-
-ULONGLONG
-NTAPI
-UInt32x32To64 (
-    ULONG Multiplier,
-    ULONG Multiplicand
-    );
-
-ULONGLONG
-NTAPI
-Int64ShllMod32 (
-    ULONGLONG Value,
-    ULONG ShiftCount
-    );
-
-LONGLONG
-NTAPI
-Int64ShraMod32 (
-    LONGLONG Value,
-    ULONG ShiftCount
-    );
-
-ULONGLONG
-NTAPI
-Int64ShrlMod32 (
-    ULONGLONG Value,
-    ULONG ShiftCount
-    );
-
-#if defined (__cplusplus)
-};
-#endif
-
-#pragma intrinsic(__emul)
-#pragma intrinsic(__emulu)
-
-#pragma intrinsic(__ll_lshift)
-#pragma intrinsic(__ll_rshift)
-#pragma intrinsic(__ull_rshift)
-
-#elif defined(_M_IX86)
+#if defined(_M_IX86)
 
 #if defined(RXDK_LIBXAPI_BUILD)
 
@@ -902,32 +761,6 @@ Int64ShrlMod32 (
 
 #endif /* !RXDK_LIBXAPI_BUILD */
 
-#elif defined(_M_ALPHA)
-
-//
-// Alpha has native 64-bit operations that are just as fast as their 32-bit
-// counter parts. Therefore, the int64 data type is used directly to form
-// shifts of 0..31 and multiplies of 32-bits times 32-bits to form a 64-bit
-// product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((ULONG)(a)) * (ULONGLONG)((ULONG)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
-
-#elif defined(_M_PPC)
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((ULONG)(a)) * (ULONGLONG)((ULONG)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
-
 #elif defined(_68K_) || defined(_MPPC_)
 
 //
@@ -940,22 +773,6 @@ Int64ShrlMod32 (
 #define Int64ShllMod32(a, b) ((DWORDLONG)(a) << (b))
 #define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
 #define Int64ShrlMod32(a, b) ((DWORDLONG)(a) >> (b))
-
-#elif defined(_M_IA64)
-
-//
-// IA64 has native 64-bit operations that are just as fast as their 32-bit
-// counter parts. Therefore, the int64 data type is used directly to form
-// shifts of 0..31 and multiplies of 32-bits times 32-bits to form a 64-bit
-// product.
-//
-
-#define Int32x32To64(a, b) ((LONGLONG)((LONG)(a)) * (LONGLONG)((LONG)(b)))
-#define UInt32x32To64(a, b) ((ULONGLONG)((ULONG)(a)) * (ULONGLONG)((ULONG)(b)))
-
-#define Int64ShllMod32(a, b) ((ULONGLONG)(a) << (b))
-#define Int64ShraMod32(a, b) ((LONGLONG)(a) >> (b))
-#define Int64ShrlMod32(a, b) ((ULONGLONG)(a) >> (b))
 
 #else
 
@@ -1019,9 +836,6 @@ typedef CONST char *PCSZ;
 typedef struct _STRING {
     USHORT Length;
     USHORT MaximumLength;
-#ifdef MIDL_PASS
-    [size_is(MaximumLength), length_is(Length) ]
-#endif // MIDL_PASS
     PCHAR Buffer;
 } STRING;
 typedef STRING *PSTRING;
@@ -1055,11 +869,7 @@ typedef PSTRING PCANSI_STRING;
 typedef struct _UNICODE_STRING {
     USHORT Length;
     USHORT MaximumLength;
-#ifdef MIDL_PASS
-    [size_is(MaximumLength / 2), length_is((Length) / 2) ] USHORT * Buffer;
-#else // MIDL_PASS
     PWSTR  Buffer;
-#endif // MIDL_PASS
 } UNICODE_STRING;
 typedef UNICODE_STRING *PUNICODE_STRING;
 typedef const UNICODE_STRING *PCUNICODE_STRING;
@@ -1150,7 +960,6 @@ typedef LIST_ENTRY64 *PLIST_ENTRY64;
 // end_winnt
 
 
-#if !defined(MIDL_PASS)
 __inline
 void
 ListEntry32To64(
@@ -1172,7 +981,6 @@ ListEntry64To32(
     l32->Flink = (ULONG)l64->Flink;
     l32->Blink = (ULONG)l64->Blink;
 }
-#endif
 //
 // These macros are used to walk lists on a target system
 //
@@ -1724,7 +1532,7 @@ typedef enum _SUITE_TYPE {
 #define DBG_UNREFERENCED_PARAMETER(P)      (P)
 #define DBG_UNREFERENCED_LOCAL_VARIABLE(V) (V)
 
-#else // lint
+#else
 
 // Note: lint -e530 says don't complain about uninitialized variables for
 // this varible.  Error 527 has to do with unreachable code.

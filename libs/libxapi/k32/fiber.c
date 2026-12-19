@@ -128,18 +128,6 @@ CreateFiber(
 
     Fiber->KernelStack = Context;
 
-#if 0
-    // Tell the debugger we've created the fiber
-    if(KeGetCurrentPrcb()->DebugMonitorData) {
-        _asm {
-            mov eax, BREAKPOINT_CREATE_FIBER
-            mov ecx, Fiber
-            mov edx, lpStartAddress
-            int 2dh
-            int 3
-        }
-    }
-#endif
 
     return Fiber;
 }
@@ -178,17 +166,6 @@ DeleteFiber(
         RIP("DeleteFiber() - Cannot delete a fiber from ConvertThreadToFiber.");
     }
 
-#if 0
-    // Tell the debugger this fiber is going away
-    if(KeGetCurrentPrcb()->DebugMonitorData) {
-        _asm {
-            mov eax, BREAKPOINT_DELETE_FIBER
-            mov ecx, Fiber
-            int 2dh
-            int 3
-        }
-    }
-#endif
 
     //
     // Delete the fiber's stack.  The fiber structure is allocated as a part of
@@ -225,22 +202,6 @@ ConvertThreadToFiber(
     Fiber->StackBase = KeGetCurrentThread()->StackBase;
     Fiber->StackLimit = NULL;
 
-#if 0
-    // Tell the debugger how to find a fiber
-    DmTell(DMTELL_FIBERTLS, (PVOID)((ULONG_PTR)&XapiCurrentFiber -
-        (ULONG_PTR)KeGetCurrentThread()->TlsData));
-
-    // Tell the debugger we've created the fiber
-    if(KeGetCurrentPrcb()->DebugMonitorData) {
-        _asm {
-            mov eax, BREAKPOINT_CREATE_FIBER
-            mov ecx, Fiber
-            xor edx, edx
-            int 2dh
-            int 3
-        }
-    }
-#endif
 
     //
     // Make this fiber the current fiber for the thread.

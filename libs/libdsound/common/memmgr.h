@@ -61,7 +61,7 @@ namespace DirectSound
         static DWORD &      m_dwPoolMemoryUsage;            // Pool memory usage, in bytes
         static DWORD &      m_dwPhysicalMemoryUsage;        // Physical memory usage, in bytes
 
-#else // BUILDING_DSOUND
+#else
 
         static DWORD        m_dwPoolMemoryUsage;            // Pool memory usage, in bytes
         static DWORD        m_dwPhysicalMemoryUsage;        // Physical memory usage, in bytes
@@ -325,7 +325,7 @@ inline void __cdecl operator delete[](void *pvBuffer, DSOUND_ZEROED_TAG)
 #define NEW_A(type, count) \
     new(__FILE__, __LINE__, #type) type [count]
 
-#else // TRACK_MEMORY_USAGE
+#else
 
 #define NEW(type) \
     new type

@@ -563,7 +563,7 @@ CI3dl2Listener::Initialize
         m_I3dl2Data.DelayLines[i].dwLength++;
     }
 
-#else // I3DL2_DSP_INIT
+#else
 
 	float	f;
 	DWORD	dw;

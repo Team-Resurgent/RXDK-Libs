@@ -48,14 +48,14 @@ const DWORD CAc97Device::m_dwFunctionNumber = 5;
 const DWORD CAc97Device::m_dwAc97RegisterBase = 0xD800;
 const DWORD CAc97Device::m_dwAciRegisterBase = 0xDC00;
 
-#else // AC97_AMR
+#else
 
 #ifdef AC97_USE_MIO
 
 const DWORD CAc97Device::m_dwAc97RegisterBase = XPCICFG_ACI_MEMORY_REGISTER_BASE_2 + AC97_MIO_BASE;
 const DWORD CAc97Device::m_dwAciRegisterBase = XPCICFG_ACI_MEMORY_REGISTER_BASE_2 + ACI_MIO_BASE;
 
-#else // AC97_USE_MIO
+#else
 
 const DWORD CAc97Device::m_dwAc97RegisterBase = XPCICFG_ACI_IO_REGISTER_BASE_0;
 const DWORD CAc97Device::m_dwAciRegisterBase = XPCICFG_ACI_IO_REGISTER_BASE_1;
@@ -281,7 +281,7 @@ CAc97Device::Initialize
 
         ulInterruptVector = HalGetInterruptVector(PciConfig.u.type0.InterruptLine, &Irql);
 
-#else // AC97_AMR
+#else
 
         ulInterruptVector = HalGetInterruptVector(XPCICFG_ACI_IRQ, &Irql);
 

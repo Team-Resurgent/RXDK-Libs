@@ -37,7 +37,7 @@ EXTERN_C const GUID GUID_NULL;
 extern "C" ULONG _cdecl DbgPrint(PCSTR Format, ...);
 #include "..\shared\DoWork.h" 
 extern CBossMan g_BossMan;
-#else // XBOX
+#else
 #include <windows.h>
 #include <objbase.h> // Need IClassFactory
 #include <mmsystem.h>

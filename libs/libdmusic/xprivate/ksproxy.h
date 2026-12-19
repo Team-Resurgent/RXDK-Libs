@@ -22,7 +22,7 @@ extern "C" {
 #undef KSDDKAPI
 #ifdef _KSDDK_
 #define KSDDKAPI
-#else // !_KSDDK_
+#else
 #define KSDDKAPI DECLSPEC_IMPORT
 #endif // _KSDDK_
 
@@ -691,7 +691,7 @@ DEFINE_GUIDEX(IID_IKsTopology);
 DEFINE_GUIDSTRUCT("17CCA71B-ECD7-11D0-B908-00A0C9223196", CLSID_Proxy);
 #define CLSID_Proxy DEFINE_GUIDNAMED(CLSID_Proxy)
 
-#else // !_KS_
+#else
 
 #ifndef _IKsPropertySet_
 #if !defined(__cplusplus) || _MSC_VER < 1100
@@ -701,7 +701,7 @@ DEFINE_GUID(IID_IKsPropertySet, STATIC_IID_IKsPropertySet);
 
 #if !defined(__cplusplus) || _MSC_VER < 1100
 DEFINE_GUID(CLSID_Proxy, STATIC_CLSID_Proxy);
-#else  // defined(__cplusplus) && _MSC_VER >= 1100
+#else
 DECLSPEC_UUID("17CCA71B-ECD7-11D0-B908-00A0C9223196") CLSID_Proxy;
 #endif  // defined(__cplusplus) && _MSC_VER >= 1100
 

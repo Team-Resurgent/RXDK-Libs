@@ -23,9 +23,6 @@ extern "C" {
 #endif
 
 /* Key structure */
-#if defined(_WIN64) && !defined(MIDL_PASS)
-__declspec(align(8))
-#endif
 typedef struct RC4_KEYSTRUCT
 {
   unsigned char S[256];     /* State table */

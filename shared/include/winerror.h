@@ -14082,11 +14082,7 @@
 // HRESULT definitions
 //
 
-#ifdef RC_INVOKED
-#define _HRESULT_TYPEDEF_(_sc) _sc
-#else // RC_INVOKED
 #define _HRESULT_TYPEDEF_(_sc) ((HRESULT)_sc)
-#endif // RC_INVOKED
 
 #define NOERROR 0
 

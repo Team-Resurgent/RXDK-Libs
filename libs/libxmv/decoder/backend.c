@@ -275,46 +275,6 @@ void RenderBitmap
         break;
     }
 
-#if DBG && 0
-
-    // Draw a grid on top of the rendered frame so that we can figure out what
-    // macroblocks contain the drawing errors.
-    //
-    {
-        WORD *pPixel;
-        DWORD x, y;
-
-        for (y = 0; y < Desc.Height; y++)
-        {
-            pPixel = (WORD *)((BYTE *)Rect.pBits + y * Rect.Pitch);
-
-            // Double the middle line.
-            if (y % 16 == 0 || y == Desc.Height / 2 + 1)
-            {
-                for (x = 0; x < Desc.Width; x++)
-                {
-                    *pPixel = (*pPixel & 0xFF00) | 0x40;
-
-                    pPixel++;
-                }
-            }
-            else
-            {
-                for (x = 0; x < Desc.Width; x++)
-                {
-                    // Double the middle line.
-                    if (x % 16 == 0 || x == Desc.Width / 2 + 1)
-                    {
-                        *pPixel = (*pPixel & 0xFF00) | 0x40;
-                    }
-
-                    pPixel++;
-                }
-            }
-        }
-    }
-
-#endif DBG
 
     D3DSurface_UnlockRect(pSurface);
 }

@@ -75,7 +75,7 @@
     #if DBG
         #pragma message("Building xnetsd.lib")
         #define XNET_FEATURE_XBDM_CLIENT
-    #else
+#else
         #pragma message("Building xnets.lib")
     #endif
 #elif defined(XNET_BUILD_LIBX)
@@ -90,7 +90,7 @@
     #define XNET_FEATURE_XBOX
     #if DBG
         #pragma message("Building xnetd.lib")
-    #else
+#else
         #pragma message("Building xnet.lib")
     #endif
 #elif defined(XNET_BUILD_LIBOS)
@@ -107,7 +107,7 @@
     #if DBG
         #pragma message("Building xnetosd.lib")
         #define XNET_FEATURE_XBDM_CLIENT
-    #else
+#else
         #pragma message("Building xnetos.lib")
     #endif
 #elif defined(XNET_BUILD_LIBO)
@@ -125,7 +125,7 @@
     #define XNET_FEATURE_XBOX
     #if DBG
         #pragma message("Building xnetod.lib")
-    #else
+#else
         #pragma message("Building xneto.lib")
     #endif
 #elif defined(XNET_BUILD_LIBM)
@@ -142,7 +142,7 @@
     #define XNET_FEATURE_XBOX
     #if DBG
         #pragma message("Building xnetmd.lib")
-    #else
+#else
         #pragma message("Building xnetm.lib")
     #endif
 #elif defined(XNET_BUILD_LIBXW)
@@ -161,7 +161,7 @@
     #if DBG
         #pragma message("Building xnetwd.lib")
         #define XNET_FEATURE_VMEM
-    #else
+#else
         #pragma message("Building xnetw.lib")
     #endif
 #elif defined(XNET_BUILD_LIBOW)
@@ -181,7 +181,7 @@
     #if DBG
         #pragma message("Building xnetwd.lib")
         #define XNET_FEATURE_VMEM
-    #else
+#else
         #pragma message("Building xnetw.lib")
     #endif
 #else
@@ -1274,7 +1274,7 @@ public:
 
 };
 
-#else   // !XNET_FEATURE_IPCFG
+#else
 
 // ---------------------------------------------------------------------------------------
 // CPacket
@@ -1841,7 +1841,7 @@ class NOVTABLE CXnIp : public CXnEnet
     #define KEYEX5_CB_QOSINIT   0x4e
     #define KEYEX5_CB_QOSRESP   0x27
 
-#else   // !XNET_FEATURE_IPCFG
+#else
 
     struct CQosPkt : public CPacket
     {
@@ -2063,7 +2063,7 @@ class NOVTABLE CXnIp : public CXnEnet
         LARGE_INTEGER   _liTime;                // 0xE8 Highest time value
     };
 
-#else   // !XNET_FEATURE_IPCFG
+#else
 
     struct CSecReg
     {
@@ -3752,7 +3752,7 @@ ExternTag(sock);
             } \
         }
 
-#else // !DBG
+#else
 
 #define WinsockApiProlog_(_apiname, _result) \
         INT err = (!this || SockGetRefs() <= 0) ? WSANOTINITIALISED : NO_ERROR; \

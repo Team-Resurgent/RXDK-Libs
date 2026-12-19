@@ -21,7 +21,7 @@ DWORD &CDebug::m_dwDpfLevel = g_dwDirectSoundDebugLevel;
 DWORD &CDebug::m_dwDpfBreakLevel = g_dwDirectSoundDebugBreakLevel;
 BOOL &CDebug::m_fDebugBreak = g_fDirectSoundDebugBreak;
 
-#else // BUILDING_DSOUND
+#else
 
 DWORD CDebug::m_dwDpfLevel = DPFLVL_DEFAULT;
 DWORD CDebug::m_dwDpfBreakLevel = DPFLVL_DEFAULT_BREAK;
@@ -309,7 +309,7 @@ CDebug::SetContext
 
     const KIRQL             irql    = KeGetCurrentIrql();
 
-#else // _XBOX
+#else
 
     static const UINT       irql    = 0;
 
@@ -356,7 +356,7 @@ CDebug::Print
 
     const KIRQL             irql    = KeGetCurrentIrql();
 
-#else // _XBOX
+#else
 
     static const UINT       irql    = 0;
 

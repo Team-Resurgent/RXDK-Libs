@@ -25,13 +25,6 @@
 class CUserModeSynth;
 
 // @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.  See ddkreadme.txt for more info.
-#if 0 // The following section will only take affect in the DDK sample.
-// @@END_DDKSPLIT
-// {F5038F82-C052-11D2-872F-00600893B1BD}
-DEFINE_GUID(CLSID_DDKSynth, 
-0xf5038f82, 0xc052, 0x11d2, 0x87, 0x2f, 0x0, 0x60, 0x8, 0x93, 0xb1, 0xbd);
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
 
 typedef HRESULT (CUserModeSynth::*GENPROPHANDLER)(ULONG ulId, BOOL fSet, LPVOID pbBuffer, PULONG cbBuffer);

@@ -630,7 +630,7 @@ typedef struct {
 #if defined(_NTDDK_)
     ULONGLONG        PlayOffset;
     ULONGLONG        WriteOffset;
-#else // !_NTDDK_
+#else
     DWORDLONG        PlayOffset;
     DWORDLONG        WriteOffset;
 #endif // !_NTDDK_
@@ -1683,7 +1683,7 @@ typedef struct {
     KSEVENTDATA KsEventData;
 #if defined(_NTDDK_)
     ULONGLONG   Position;
-#else // !_NTDDK_
+#else
     DWORDLONG   Position;
 #endif // !_NTDDK_
 } LOOPEDSTREAMING_POSITION_EVENT_DATA, *PLOOPEDSTREAMING_POSITION_EVENT_DATA ;
@@ -1797,18 +1797,14 @@ typedef struct {
 typedef struct {
     KSNODEPROPERTY   NodeProperty;
     PVOID            ListenerId;
-#ifndef _WIN64
     ULONG            Reserved;
-#endif // _WIN64
 } KSNODEPROPERTY_AUDIO_3D_LISTENER, *PKSNODEPROPERTY_AUDIO_3D_LISTENER;
 
 typedef struct {
     KSNODEPROPERTY   NodeProperty;
     PVOID            AppContext;
     ULONG            Length;
-#ifndef _WIN64
     ULONG            Reserved;
-#endif // _WIN64
 } KSNODEPROPERTY_AUDIO_PROPERTY, *PKSNODEPROPERTY_AUDIO_PROPERTY;
 
 //===========================================================================
@@ -3995,7 +3991,7 @@ typedef struct {
     DWORD   dwYOrigin;
 } KSVPSURFACEPARAMS, *PKSVPSURFACEPARAMS;
 
-#else  // !defined(__IVPType__)
+#else
 
 #if !defined(__DDRAW_INCLUDED__)
 

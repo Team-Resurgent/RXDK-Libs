@@ -43,7 +43,7 @@
     #define XONLINE_FEATURE_XBOX
     #if DBG
         #pragma message("Building xonlinesd.lib")
-    #else
+#else
         #pragma message("Building xonlines.lib")
     #endif
 #elif defined(XONLINE_BUILD_LIBX)
@@ -51,7 +51,7 @@
     #define XONLINE_FEATURE_INSECURE
     #if DBG
         #pragma message("Building xonlined.lib")
-    #else
+#else
         #pragma message("Building xonline.lib")
     #endif
 #elif defined(XONLINE_BUILD_LIBW)
@@ -61,7 +61,7 @@
     #if DBG
         #pragma message("Building xonlinewd.lib")
         #define XNET_FEATURE_VMEM
-    #else
+#else
         #pragma message("Building xonlinew.lib")
     #endif
 #else
@@ -684,19 +684,6 @@ typedef struct _KERB_MESSAGE_BUFFER {
 //
 #define ONLINE_USER_SIGNATURE_KEY "Mar/2002 SDK"
 
-#if 0
-#define XCHMAC_DIGEST_SIZE 20
-
-void XcHMAC(
-    IN PBYTE pbKeyMaterial,
-    IN ULONG cbKeyMaterial,
-    IN PBYTE pbData,
-    IN ULONG cbData,
-    IN PBYTE pbData2,
-    IN ULONG cbData2,
-    OUT PBYTE pbDigest
-    );
-#endif
 
 //
 // Some time on January/2000, The Xbox time cannot be adjusted to earlier than this
@@ -4431,7 +4418,7 @@ protected:
     DWORD           XGetParentalControlSetting();
     DWORD           XGetLanguage();
     INLINE BYTE *   GetHdKey()          { return(m_abHdKey); }
-    #else
+#else
     INLINE BYTE *   GetHdKey()          { return((BYTE *)XboxHDKey); }
     #endif
 
@@ -4606,7 +4593,7 @@ INLINE void XoSysFree(void * pv)
 
     #ifdef XONLINE_FEATURE_WINDOWS
         LocalFree(pv);
-    #else
+#else
         ExFreePool(pv);
     #endif
     }

@@ -521,7 +521,7 @@ FORCEINLINE VOID PushMatrix(
     *((FLOAT*) pPush + 16) = m44;
 }
 
-#else // This #else handles the debug case
+#else
 
 //------------------------------------------------------------------------------
 // For debug, we have out-of-line routines which do a bunch of work:

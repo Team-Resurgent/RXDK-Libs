@@ -47,7 +47,7 @@
 
 #define RtlpDebugPageHeapValidate( HeapHandle, Flags, Address ) TRUE
 
-#else // DEBUG_PAGE_HEAP
+#else
 
 //
 //  The following definitions and prototypes are the external interface

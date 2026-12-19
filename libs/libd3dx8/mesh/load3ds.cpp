@@ -313,26 +313,6 @@ D3DXLoadMeshFrom3ds(char *szFilename, DWORD options, DWORD fvf,
         iFaceIndex += rgpMesh[iMesh]->nfaces;
    }
 
-#if 0
-    hr = GXCreateAttributeBundleDX7(&pattrEmpty);
-    if (FAILED(hr))
-    {
-        goto e_Exit;
-    }
-
-    // for all faces without a texture, fill in with an attribute bundle that
-    //   unsets the texture stage state
-    for (iFace = 0; iFace < cFaces; iFace++)
-    {
-        plfFace = &rglfFaces[iFace];
-
-        if (plfFace->m_pattr == NULL)
-        {
-            plfFace->m_bAttributeSpecified = true;
-            plfFace->m_pattr = pattrEmpty;
-        }
-    }
-#endif
 
     // now create the mesh
     hr = SetMesh(rglfFaces, cFaces, rglvLoaded, cVertices, NULL, 0, NULL, FALSE,

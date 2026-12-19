@@ -171,9 +171,6 @@ RtlAnalyzeProfile (
 //
 // Structure to hold information about an ACE to be created
 //
-#ifdef _MAC
-#pragma warning( disable : 4121)
-#endif
 
 typedef struct {
     UCHAR AceType;
@@ -183,9 +180,6 @@ typedef struct {
     PSID *Sid;
 } RTL_ACE_DATA, *PRTL_ACE_DATA;
 
-#ifdef _MAC
-#pragma warning( default : 4121 )
-#endif
 
 NTURTLAPI
 NTSTATUS

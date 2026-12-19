@@ -256,7 +256,7 @@ STDMETHODIMP CBuffer::SetChannelVolume(LPCDSCHANNELVOLUME pVolume)
     return E_NOTIMPL;
 }
 
-#else // SILVER
+#else
 
 STDMETHODIMP CBuffer::SetPitch(LONG lPitch)
 {

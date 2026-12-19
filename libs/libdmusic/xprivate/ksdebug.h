@@ -38,20 +38,20 @@ extern "C" {
         #if defined( DEBUG_VARIABLE )
             #if defined( KSDEBUG_INIT )
                 ULONG DEBUG_VARIABLE = DEBUGLVL_TERSE;
-            #else
+#else
                 extern ULONG DEBUG_VARIABLE;
             #endif
-        #else
+#else
             #define DEBUG_VARIABLE DEBUGLVL_TERSE
         #endif
-   #else 
+#else
         #if defined( DEBUG_VARIABLE )
             #if defined( KSDEBUG_INIT )
                 ULONG DEBUG_VARIABLE = DEBUG_LEVEL;
-            #else
+#else
                 extern ULONG DEBUG_VARIABLE;
             #endif
-        #else
+#else
             #define DEBUG_VARIABLE DEBUG_LEVEL
         #endif
    #endif
@@ -67,7 +67,7 @@ extern "C" {
         } \
     } \
 }
-#else // !DBG
+#else
    #define _DbgPrintF(lvl, strings)
 #endif // !DBG
 

@@ -54,7 +54,7 @@ private:
     UINT m_uiLevel;
 };
 
-#else // not MULTITHREAD_ENGINE
+#else
 
 #define WITH_STACK_PROTECTED
 

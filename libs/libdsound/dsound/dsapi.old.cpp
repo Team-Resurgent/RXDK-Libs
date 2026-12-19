@@ -1388,7 +1388,7 @@ CDirectSoundSettings::CDirectSoundSettings
         m_dwSpeakerConfig = XAudioGetSpeakerConfig();
     }
 
-#else // MCPX_BOOT_LIB
+#else
 
     m_dwSpeakerConfig = DSSPEAKER_STEREO;
 

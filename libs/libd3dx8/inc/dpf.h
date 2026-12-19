@@ -54,7 +54,7 @@
 
     #if defined(__cplusplus)
         extern "C" ULONG DebugPrint(const char *Format, ...);
-    #else
+#else
         ULONG DebugPrint(PCHAR Format, ...);
     #endif
 

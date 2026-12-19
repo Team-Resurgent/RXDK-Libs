@@ -414,16 +414,9 @@ jpeg_idct_islow (j_decompress_ptr cinfo, jpeg_component_info * compptr,
   /* Note results are scaled up by sqrt(8) compared to a true IDCT; */
   /* furthermore, we scale the results by 2**PASS1_BITS. */
 
-#ifndef _WIN64
   // ensure that the temporary working space is quad aligned
   wsptr = (short *)((INT32)(workspace) + 0x8) ;
   wsptr = (short *)((INT32)(wsptr) & 0xfffffff8) ;
-#else
-  // The alignment code above is broken for systems w/o 32-bit pointers.
-  // When building for Win64, we'll trust the compiler to provide the proper
-  // pointer alignment.
-  wsptr = workspace;
-#endif // !_WIN64
 
 
   inptr = coef_block;

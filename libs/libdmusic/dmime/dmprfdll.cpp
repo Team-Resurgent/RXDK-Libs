@@ -373,7 +373,7 @@ CClassFactory::LockServer(BOOL bLock)
 
     return S_OK;
 }
-#else // DXAPI
+#else
 
 //////////////////////////////////////////////////////////////////////
 // DirectMusicTempoTrackCreate

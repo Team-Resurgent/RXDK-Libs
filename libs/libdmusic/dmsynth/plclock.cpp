@@ -15,7 +15,7 @@
 
 #ifdef XBOX
 #include <xtl.h>
-#else // XBOX
+#else
 #include <windows.h>
 #endif // XBOX
 

@@ -173,7 +173,7 @@ local void gen_trees_header OF((void));
 #  define send_code(s, c, tree) send_bits(s, tree[c].Code, tree[c].Len)
    /* Send a code of the given tree. c and tree must not have side effects */
 
-#else /* DEBUG */
+#else
 #  define send_code(s, c, tree) \
      { if (z_verbose>2) fprintf(stderr,"\ncd %3d ",(c)); \
        send_bits(s, tree[c].Code, tree[c].Len); }
@@ -218,7 +218,7 @@ local void send_bits(
         s->bi_valid += length;
     }
 }
-#else /* !DEBUG */
+#else
 
 #define send_bits(s, value, length) \
 { int len = length;\

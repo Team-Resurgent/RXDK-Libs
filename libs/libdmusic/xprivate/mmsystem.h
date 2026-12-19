@@ -30,9 +30,7 @@
 #ifdef _WIN32
 #include <pshpack1.h>
 #else
-#ifndef RC_INVOKED
 #pragma pack(1)
-#endif
 #endif
 
 #ifdef __cplusplus
@@ -3499,7 +3497,7 @@ typedef struct tagMCI_ANIM_RECT_PARMS {
 #ifdef MCI_USE_OFFEXT
     POINT   ptOffset;
     POINT   ptExtent;
-#else   /* ifdef MCI_USE_OFFEXT */
+#else
     RECT    rc;
 #endif  /* ifdef MCI_USE_OFFEXT */
 } MCI_ANIM_RECT_PARMS;
@@ -3640,7 +3638,7 @@ typedef struct tagMCI_OVLY_RECT_PARMS {
 #ifdef MCI_USE_OFFEXT
     POINT   ptOffset;
     POINT   ptExtent;
-#else   /* ifdef MCI_USE_OFFEXT */
+#else
     RECT    rc;
 #endif  /* ifdef MCI_USE_OFFEXT */
 } MCI_OVLY_RECT_PARMS, *PMCI_OVLY_RECT_PARMS, FAR * LPMCI_OVLY_RECT_PARMS;
@@ -3752,9 +3750,7 @@ typedef struct tagMCI_OVLY_LOAD_PARMS {
 #ifdef _WIN32
 #include <poppack.h>
 #else
-#ifndef RC_INVOKED
 #pragma pack()
-#endif
 #endif
 
 #endif  /* _INC_MMSYSTEM */

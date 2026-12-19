@@ -842,7 +842,7 @@ CMcpxAPU::ServiceApuInterrupt
             ScheduleApuInterruptDpc();
         }
 
-#else // MCPX_HANDLE_DELTA_PANICS_FROM_ISR
+#else
 
         //
         // If we got a voice interrupt or a delta panic, schedule a DPC to 
@@ -1356,7 +1356,7 @@ CMcpxAPU::HandleDeltaPanic
 
     SetSetupEngineState(MCPX_SE_STATE_OFF);
 
-#else // MCPX_HANDLE_DELTA_PANICS_FROM_ISR
+#else
 
     //
     // Idle the voice processor
@@ -1402,7 +1402,7 @@ CMcpxAPU::HandleDeltaPanic
 
     SetSetupEngineState(MCPX_SE_STATE_DEFAULT);
 
-#else // MCPX_HANDLE_DELTA_PANICS_FROM_ISR
+#else
 
     //
     // Restore the VP state

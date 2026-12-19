@@ -30,7 +30,6 @@
 //
 
 
-#ifndef _MAC
 
 #include "pshpack4.h"                   // 4 byte packing is the default
 
@@ -42,15 +41,6 @@
 
 #include "pshpack2.h"                   // 16 bit headers are 2 byte packed
 
-#else
-
-#include "pshpack1.h"
-
-#define IMAGE_DOS_SIGNATURE                 0x4D5A      // MZ
-#define IMAGE_OS2_SIGNATURE                 0x4E45      // NE
-#define IMAGE_OS2_SIGNATURE_LE              0x4C45      // LE
-#define IMAGE_NT_SIGNATURE                  0x50450000  // PE00
-#endif
 
 typedef struct _IMAGE_DOS_HEADER {      // DOS .EXE header
     USHORT e_magic;                     // Magic number
@@ -161,9 +151,7 @@ typedef struct _IMAGE_VXD_HEADER {      // Windows VXD header
     USHORT e32_ddkver;                  // DDK version for VxD
   } IMAGE_VXD_HEADER, *PIMAGE_VXD_HEADER;
 
-#ifndef _MAC
 #include "poppack.h"                    // Back to 4 byte packing
-#endif
 
 //
 // File header format.
@@ -334,17 +322,10 @@ typedef struct _IMAGE_OPTIONAL_HEADER64 {
 #define IMAGE_NT_OPTIONAL_HDR64_MAGIC      0x20b
 #define IMAGE_ROM_OPTIONAL_HDR_MAGIC       0x107
 
-#ifdef _WIN64
-typedef IMAGE_OPTIONAL_HEADER64             IMAGE_OPTIONAL_HEADER;
-typedef PIMAGE_OPTIONAL_HEADER64            PIMAGE_OPTIONAL_HEADER;
-#define IMAGE_SIZEOF_NT_OPTIONAL_HEADER     IMAGE_SIZEOF_NT_OPTIONAL64_HEADER
-#define IMAGE_NT_OPTIONAL_HDR_MAGIC         IMAGE_NT_OPTIONAL_HDR64_MAGIC
-#else
 typedef IMAGE_OPTIONAL_HEADER32             IMAGE_OPTIONAL_HEADER;
 typedef PIMAGE_OPTIONAL_HEADER32            PIMAGE_OPTIONAL_HEADER;
 #define IMAGE_SIZEOF_NT_OPTIONAL_HEADER     IMAGE_SIZEOF_NT_OPTIONAL32_HEADER
 #define IMAGE_NT_OPTIONAL_HDR_MAGIC         IMAGE_NT_OPTIONAL_HDR32_MAGIC
-#endif
 
 typedef struct _IMAGE_NT_HEADERS64 {
     ULONG Signature;
@@ -363,13 +344,8 @@ typedef struct _IMAGE_ROM_HEADERS {
     IMAGE_ROM_OPTIONAL_HEADER OptionalHeader;
 } IMAGE_ROM_HEADERS, *PIMAGE_ROM_HEADERS;
 
-#ifdef _WIN64
-typedef IMAGE_NT_HEADERS64                  IMAGE_NT_HEADERS;
-typedef PIMAGE_NT_HEADERS64                 PIMAGE_NT_HEADERS;
-#else
 typedef IMAGE_NT_HEADERS32                  IMAGE_NT_HEADERS;
 typedef PIMAGE_NT_HEADERS32                 PIMAGE_NT_HEADERS;
-#endif
 
 // IMAGE_FIRST_SECTION doesn't need 32/64 versions since the file header is the same either way.
 
@@ -532,9 +508,7 @@ typedef struct _IMAGE_SECTION_HEADER {
 //
 #define IMAGE_SCN_SCALE_INDEX                0x00000001  // Tls index is scaled
 
-#ifndef _MAC
 #include "pshpack2.h"                       // Symbols, relocs, and linenumbers are 2 byte packed
-#endif
 
 //
 // Symbol format.
@@ -986,9 +960,7 @@ typedef IMAGE_LINENUMBER UNALIGNED *PIMAGE_LINENUMBER;
 
 #define IMAGE_SIZEOF_LINENUMBER              6
 
-#ifndef _MAC
 #include "poppack.h"                        // Back to 4 byte packing
-#endif
 
 //
 // Based relocation format.
@@ -1141,15 +1113,6 @@ typedef struct _IMAGE_TLS_DIRECTORY32 {
 } IMAGE_TLS_DIRECTORY32;
 typedef IMAGE_TLS_DIRECTORY32 * PIMAGE_TLS_DIRECTORY32;
 
-#ifdef _WIN64
-#define IMAGE_ORDINAL_FLAG              IMAGE_ORDINAL_FLAG64
-#define IMAGE_ORDINAL(Ordinal)          IMAGE_ORDINAL64(Ordinal)
-typedef IMAGE_THUNK_DATA64              IMAGE_THUNK_DATA;
-typedef PIMAGE_THUNK_DATA64             PIMAGE_THUNK_DATA;
-#define IMAGE_SNAP_BY_ORDINAL(Ordinal)  IMAGE_SNAP_BY_ORDINAL64(Ordinal)
-typedef IMAGE_TLS_DIRECTORY64           IMAGE_TLS_DIRECTORY;
-typedef PIMAGE_TLS_DIRECTORY64          PIMAGE_TLS_DIRECTORY;
-#else
 #define IMAGE_ORDINAL_FLAG              IMAGE_ORDINAL_FLAG32
 #define IMAGE_ORDINAL(Ordinal)          IMAGE_ORDINAL32(Ordinal)
 typedef IMAGE_THUNK_DATA32              IMAGE_THUNK_DATA;
@@ -1157,7 +1120,6 @@ typedef PIMAGE_THUNK_DATA32             PIMAGE_THUNK_DATA;
 #define IMAGE_SNAP_BY_ORDINAL(Ordinal)  IMAGE_SNAP_BY_ORDINAL32(Ordinal)
 typedef IMAGE_TLS_DIRECTORY32           IMAGE_TLS_DIRECTORY;
 typedef PIMAGE_TLS_DIRECTORY32          PIMAGE_TLS_DIRECTORY;
-#endif
 
 typedef struct _IMAGE_IMPORT_DESCRIPTOR {
     union {
@@ -1338,13 +1300,8 @@ typedef struct {
     ULONG   Reserved[ 1 ];
 } IMAGE_LOAD_CONFIG_DIRECTORY64, *PIMAGE_LOAD_CONFIG_DIRECTORY64;
 
-#ifdef _WIN64
-typedef IMAGE_LOAD_CONFIG_DIRECTORY64   IMAGE_LOAD_CONFIG_DIRECTORY;
-typedef PIMAGE_LOAD_CONFIG_DIRECTORY64  PIMAGE_LOAD_CONFIG_DIRECTORY;
-#else
 typedef IMAGE_LOAD_CONFIG_DIRECTORY32   IMAGE_LOAD_CONFIG_DIRECTORY;
 typedef PIMAGE_LOAD_CONFIG_DIRECTORY32  PIMAGE_LOAD_CONFIG_DIRECTORY;
-#endif
 
 //
 // Function table entry format for IA64 images.  Function table is
@@ -1548,11 +1505,7 @@ typedef struct _IMAGE_SEPARATE_DEBUG_HEADER {
     ULONG       Reserved[2];
 } IMAGE_SEPARATE_DEBUG_HEADER, *PIMAGE_SEPARATE_DEBUG_HEADER;
 
-#ifndef _MAC
 #define IMAGE_SEPARATE_DEBUG_SIGNATURE 0x4944
-#else
-#define IMAGE_SEPARATE_DEBUG_SIGNATURE 0x4449
-#endif
 
 #define IMAGE_SEPARATE_DEBUG_FLAGS_MASK 0x8000
 #define IMAGE_SEPARATE_DEBUG_MISMATCH   0x8000  // when DBG was updated, the

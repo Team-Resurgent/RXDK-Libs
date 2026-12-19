@@ -99,7 +99,7 @@ PPUSH MakeSpace();
 
 #if DBG
     #define NODEFAULT(Message) DXGRIP(Message)
-#else 
+#else
     #define NODEFAULT(Message) __assume(0)
 #endif
 

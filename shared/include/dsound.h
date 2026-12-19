@@ -1367,7 +1367,7 @@ STDAPI XAudioSetEffectData(DWORD dwEffectIndex, LPCDSFX_HIGH_LEVEL_EFFECT_DESCRI
 #ifndef IUnknown_AddRef
 #if defined(__cplusplus) && !defined(CINTERFACE)
 #define IUnknown_AddRef(p) p->AddRef()
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 #define IUnknown_AddRef(p) p->lpVtbl->AddRef(p)
 #endif // defined(__cplusplus) && !defined(CINTERFACE)
 #endif // IUnknown_Addref
@@ -1375,7 +1375,7 @@ STDAPI XAudioSetEffectData(DWORD dwEffectIndex, LPCDSFX_HIGH_LEVEL_EFFECT_DESCRI
 #ifndef IUnknown_Release
 #if defined(__cplusplus) && !defined(CINTERFACE)
 #define IUnknown_Release(p) p->Release()
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 #define IUnknown_Release(p) p->lpVtbl->Release(p)
 #endif // defined(__cplusplus) && !defined(CINTERFACE)
 #endif // IUnknown_Release
@@ -1416,7 +1416,7 @@ DECLARE_INTERFACE(XMediaObject)
 #define XMediaObject_Discontinuity(p) p->Discontinuity()
 #define XMediaObject_Flush(p) p->Flush()
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define XMediaObject_GetInfo(p, a) p->lpVtbl->GetInfo(p, a)
 #define XMediaObject_GetStatus(p, a) p->lpVtbl->GetStatus(p, a)
@@ -1470,7 +1470,7 @@ DECLARE_INTERFACE_(XFileMediaObject, XMediaObject)
 #define XFileMediaObject_GetLength(p, a) p->GetLength(a)
 #define XFileMediaObject_DoWork(p) p->DoWork()
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define XFileMediaObject_Seek(p, a, b, c) p->lpVtbl->Seek(p, a, b, c)
 #define XFileMediaObject_GetLength(p, a) p->lpVtbl->GetLength(p, a)
@@ -1527,7 +1527,7 @@ DECLARE_INTERFACE_(XWaveFileMediaObject, XFileMediaObject)
 #define XWaveFileMediaObject_GetFormat(p, a) p->GetFormat(a)
 #define XWaveFileMediaObject_GetLoopRegion(p, a, b) p->GetLoopRegion(a, b)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define XWaveFileMediaObject_GetFormat(p, a) p->lpVtbl->GetFormat(p, a)
 #define XWaveFileMediaObject_GetLoopRegion(p, a, b) p->lpVtbl->GetLoopRegion(p, a, b)
@@ -1587,7 +1587,7 @@ DECLARE_INTERFACE_(XWmaFileMediaObject, XFileMediaObject)
 #define XWmaFileMediaObject_GetFileContentDescription(p, a) p->GetFileContentDescription(a)
 #define XWmaFileMediaObject_SeekToTime(p, a, b) p->SeekToTime(a, b)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define XWmaFileMediaObject_GetFileHeader(p, a) p->lpVtbl->GetFileHeader(p, a)
 #define XWmaFileMediaObject_GetFileContentDescription(p, a) p->lpVtbl->GetFileContentDescription(p, a)
@@ -1609,7 +1609,7 @@ DECLARE_INTERFACE_(XWmaFileMediaObject, XFileMediaObject)
 
 STDAPI IDirectSound_QueryInterface(LPDIRECTSOUND pDirectSound, REFIID iid, LPVOID* ppvInterface);
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 STDAPI IDirectSound_QueryInterfaceC(LPDIRECTSOUND pDirectSound, const IID* iid, LPVOID* ppvInterface);
 #define IDirectSound_QueryInterface IDirectSound_QueryInterfaceC
@@ -1852,7 +1852,7 @@ struct IDirectSound {
 
 STDAPI IDirectSoundBuffer_QueryInterface(LPDIRECTSOUNDBUFFER pBuffer, REFIID iid, LPVOID* ppvInterface);
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 STDAPI IDirectSoundBuffer_QueryInterfaceC(LPDIRECTSOUNDBUFFER pBuffer, const IID* iid, LPVOID* ppvInterface);
 #define IDirectSoundBuffer_QueryInterface IDirectSoundBuffer_QueryInterfaceC
@@ -2228,7 +2228,7 @@ struct IDirectSoundBuffer {
 
 STDAPI IDirectSoundStream_QueryInterface(LPDIRECTSOUNDSTREAM pStream, REFIID iid, LPVOID* ppvInterface);
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 STDAPI IDirectSoundStream_QueryInterfaceC(LPDIRECTSOUNDSTREAM pStream, const IID* iid, LPVOID* ppvInterface);
 #define IDirectSoundStream_QueryInterface IDirectSoundStream_QueryInterfaceC
@@ -2488,7 +2488,7 @@ DECLARE_INTERFACE_(XAc97MediaObject, XMediaObject)
 #define XAc97MediaObject_SetMode(p, a) p->SetMode(a)
 #define XAc97MediaObject_GetCurrentPosition(p, a) p->GetCurrentPosition(a)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define XAc97MediaObject_SetMode(p, a) p->lpVtbl->SetMode(p, a)
 #define XAc97MediaObject_GetCurrentPosition(p, a) p->lpVtbl->GetCurrentPosition(p, a)

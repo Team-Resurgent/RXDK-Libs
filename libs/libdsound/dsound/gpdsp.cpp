@@ -26,7 +26,7 @@ static ULONG DefaultExec[] =
     #include "dspbootsndcode.h"
 };
 
-#else // MCPX_BOOT_LIB
+#else
     
 static ULONG DefaultExec[] = 
 {

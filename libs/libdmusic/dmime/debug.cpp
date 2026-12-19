@@ -1400,7 +1400,7 @@ long WINAPI DirectMusicMemCheck(DWORD dwMemType, char **pName) { return (long) 0
 #define USE_C_ALLOCATOR
 
 
-#else // non-debug
+#else
 
 // #define USE_XHEAP_ALLOCATOR
 
@@ -1764,11 +1764,6 @@ CAllocate::CAllocate()
     DMusicRegisterPerformanceCounter("DM heap density (0..100)",
         DMCOUNT_VALUE | DMCOUNT_SYNC,
         &DMHeapDensityCallback);
-#if 0 // Seems to be called always, not just when visible in the UI -- perhaps an xbperfmon bug?
-    DMusicRegisterPerformanceCounter("DM heap dump (look at debug output)",
-        DMCOUNT_VALUE | DMCOUNT_SYNC,
-        &DMHeapDumpCallback);
-#endif
 #endif
 }
 
@@ -1780,9 +1775,6 @@ CAllocate::~CAllocate(){
     DMusicUnregisterPerformanceCounter("DM heap allocation rate");
     DMusicUnregisterPerformanceCounter("DM heap pages spanned");
     DMusicUnregisterPerformanceCounter("DM heap density (0..100)");
-#if 0 // Seems to be called always, not just when visible in the UI -- perhaps an xbperfmon bug?
-    DMusicUnregisterPerformanceCounter("DM heap dump (look at debug output)");
-#endif
 #endif
 }
 

@@ -39,7 +39,7 @@ extern "C" {
 #include <pshpack2.h>
 
 //-------------------  WIN32 ---------------------------
-#else // win32 platforms
+#else
 
 #include <basetsd.h>
 
@@ -73,7 +73,7 @@ typedef long RPC_STATUS;
 #	define __RPC_USER __stdcall
 #	define __RPC_STUB __stdcall
 #	define  RPC_ENTRY __stdcall
-#else // Not Win32/Win64
+#else
 #	define __RPC_API
 #	define __RPC_USER
 #	define __RPC_STUB
@@ -134,7 +134,7 @@ RpcMacSetYieldInfo(
 
 #include <poppack.h>
 
-#else // __RPC_MAC__
+#else
 
 #include <rpcdce.h>
 #include <rpcnsi.h>

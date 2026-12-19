@@ -93,7 +93,7 @@
         #pragma warning(default:4035 4704)
 
 
-    #else
+#else
 
         //
         //  Use C9 __int64 support for Daytona RISC platforms.

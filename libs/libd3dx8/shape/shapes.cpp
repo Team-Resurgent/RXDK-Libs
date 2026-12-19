@@ -44,7 +44,7 @@ sincosf(float angle, float *psin, float *pcos)
         fstp DWORD ptr [eax]
     }
 #undef fsincos
-#else //!_X86_
+#else
     *psin = sinf(angle);
     *pcos = cosf(angle);
 #endif //!_X86_

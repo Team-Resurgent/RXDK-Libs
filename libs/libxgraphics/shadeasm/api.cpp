@@ -7151,10 +7151,6 @@ private:
                 case D3DSIO_TEXCOORD:
                 case D3DSIO_TEXKILL:
                 case D3DSIO_TEX:
-    #if 0 // Not on XBOX
-                case D3DSIO_TEXREG2AB:
-                case D3DSIO_TEXREG2GR:
-    #endif
                     // One total args
                     *pDest++ = token;
                     *pDest++ = *pSource++;

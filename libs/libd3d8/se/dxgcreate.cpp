@@ -129,17 +129,6 @@ VOID InitializeKelvin()
 
     pDevice->SetShaderConstantMode(D3DSCM_96CONSTANTS);
 
-#if 0
-
-    // Re-enable this snippet to verify that push buffer errors are being
-    // reported by the miniport:
-
-    pPush = pDevice->StartPush();
-    Push1(pPush,  NV097_SET_WINDOW_CLIP_HORIZONTAL(0), 0xffffffff);
-
-    pDevice->EndPush(pPush + 2);
-
-#endif
 }
 
 //------------------------------------------------------------------------------

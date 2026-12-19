@@ -335,7 +335,7 @@ STDMETHODIMP CBandTrk::InitPlay(IDirectMusicSegmentState* pSegmentState,
         }
         pSynth->Release();
     }
-#else // DXAPI
+#else
     BOOL fGlobal; // if the performance has been set with an autodownload preference,
                 // use that. otherwise, assume autodownloading is off, unless it has
                 // been locked (i.e. specified on the band track.)
@@ -417,7 +417,7 @@ STDMETHODIMP CBandTrk::EndPlay(void* pStateData)
         }
         pSynth->Release();
     }
-#else // DXAPI
+#else
     // Call SetParam to unload all instruments used by the track's bands
     // This is the auto-unload feature that can be turned off with a call to SetParam
     if(m_bAutoDownload)

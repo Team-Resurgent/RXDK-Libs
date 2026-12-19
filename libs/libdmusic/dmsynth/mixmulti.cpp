@@ -43,7 +43,7 @@ extern "C" {
 #define ALPHA_OVERFLOW 2 
 #define ALPHA_NEGATIVE 8
 
-#else // !_ALPHA_
+#else
 //  TODO -- overflow detection for ia64 (+ axp64?)
 #endif // !_ALPHA_
 #ifdef DMSYNTH_MINIPORT
@@ -86,9 +86,7 @@ DWORD CDigitalAudio::MixMulti8(
         vfVFract[dwI] = vfVolume[dwI] << 8;
     }   
 	
-#if 1 // {
 	DWORD l_nChannels = dwBufferCount;
-#if 1 // {
 	DWORD a;
 	DWORD One_Channel_1, One_Channel_2;	// Code address locations.
 #ifdef USE_MMX // {
@@ -376,15 +374,6 @@ UseMmxLabel:
 	pslld		mm1, 1						// Pitch * 2,			Pitch * 2
 
 	mov			eax, DWORD PTR pcWave
-#if 0
-    movq        mm4, QWORD PTR vfVolume
-    pand        mm4, QWORD PTR ffffMask
-    movq        mm5, mm4
-    pslld       mm4, 16
-    por         mm4, mm5
-    psllw       mm4, 3
-    movq        QWORD PTR MmxVolume, mm4
-#endif
 	
 TwoAtATime:
 
@@ -424,7 +413,6 @@ TwoAtATime:
 	punpcklwd	mm6, mm4
 	paddd		mm2, mm1			                // Next iteration
 	pmaddwd		mm6, mm5
-#if 1
 	movq		mm5, QWORD PTR vfVolume 			//	Volume2, Volume1
 	psrad		mm6, 12								// lMIntrep2, lMInterp
 //	pand		mm6, QWORD PTR ffffMask
@@ -455,24 +443,6 @@ TwoAtATime:
 	paddsw		mm7, mm5
 	movd		DWORD PTR [esi+ebx*2], mm7
 
-#else           // There is noise here, probably due to the signed nature of the multiply.
-	psrad		mm6, 12								// lMIntrep2, lMInterp
-    movq        mm5, QWORD PTR MmxVolume
-    packssdw    mm6, mm0
-    punpckldq   mm6, mm6
-    pmulhw      mm6, mm5
-	mov	esi, DWORD PTR [ecx+4]
-	movd		mm7, DWORD PTR [esi+ebx*2]
-	mov	esi, DWORD PTR [ecx+8]
-	movd		mm4, DWORD PTR [esi+ebx*2]
-    punpckldq   mm4, mm7
-    paddsw      mm4, mm6
-    movd        DWORD PTR [esi+ebx*2], mm4
-    punpckhdq   mm4, mm4
-	mov	esi, DWORD PTR [ecx+4]
-    movd        DWORD PTR [esi+ebx*2], mm4
-
-#endif
 
 	add	ebx, 2
 
@@ -625,286 +595,6 @@ Exit_$L43841:
 NoMmxCleanupLabel:
 #endif
 }
-#else // }{
-    for (dwI = 0; dwI < dwLength;)
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-    		    pfSamplePos -= pfLoopLength;
-	        else
-	    	    break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta)   
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-			vfVFract[dwJ - 1] += vfDeltaVolume[dwJ - 1]; \
-			vfVolume[dwJ - 1]  = vfVFract     [dwJ - 1] >> 8;
-
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else
-            for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-#endif
-        }
-
-#if 1 // {
-		DWORD a = (pfSampleLength - pfSamplePos + pfPitch - 1) / pfPitch;
-		DWORD b = dwLength - dwI;
-
-		if (b < a) a = b;
-		if (dwIncDelta < a) a = dwIncDelta;
-
-		dwIncDelta -= a - 1;
-		a          += dwI;
-
-		for (; dwI < a; dwI++)
-		{
-			dwPosition = pfSamplePos >> 12;
-			dwFract = pfSamplePos & 0xFFF;
-			pfSamplePos += pfPitch;
-
-			lA = (long) pcWave[dwPosition];
-			lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-#if 1 // {
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 5; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
-			long b = ppBuffer[dwJ - 1][dwI]; \
-			if ((short)b != b) { \
-				if ((long)b < 0) b = 0x8000; \
-				else b = 0x7fff; \
-				ppBuffer[dwJ - 1][dwI] = (short) b; \
-			} \
- 		}
-#else
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 5; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
- 		}
-#endif
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else // }{
-			for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-			{
-				lM = lMInterp * vfVolume[dwJ]; 
-				lM >>= 5;         // Signal bumps up to 12 bits.
-
-				// Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-				ppBuffer[dwJ][dwI] += (short) lM;
-				_asm{jno no_oflow}
-				ppBuffer[dwJ][dwI] = 0x7fff;
-				_asm{js  no_oflow}
-				ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-			}
-#endif // }
-		}
-#else // }{
-        dwPosition = pfSamplePos >> 12;
-        dwFract = pfSamplePos & 0xFFF;
-        pfSamplePos += pfPitch;
-
-        lA = (long) pcWave[dwPosition];
-        lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-#if 1
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 5; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
-			long b = ppBuffer[dwJ - 1][dwI]; \
-			if ((short)b != b) { \
-				if ((long)b < 0) b = 0x8000; \
-				else b = 0x7fff; \
-				ppBuffer[dwJ - 1][dwI] = (short) b; \
-			} \
- 		}
-#else
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 5; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
- 		}
-#endif
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else
-        for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-        {
-            lM = lMInterp * vfVolume[dwJ]; 
-            lM >>= 5;         // Signal bumps up to 12 bits.
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-        }
-#endif
-		dwI++;
-#endif // }
-    }
-#endif // }
-#else // }{
-    for (dwI = 0; dwI < dwLength; )
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-		        pfSamplePos -= pfLoopLength;
-	        else
-		        break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta) 
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-            for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-        }
-
-	    dwPosition = pfSamplePos >> 12;
-	    dwFract = pfSamplePos & 0xFFF;
-		pfSamplePos += pfPitch;
-
-	    lMInterp = pcWave[dwPosition]; // pcWave
-	    lMInterp += ((pcWave[dwPosition + 1] - lMInterp) * dwFract) >> 12;
-
-        for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-        {
-    		lM = lMInterp * vfVolume[dwJ];
-    		lM >>= 5;
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-		    ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:   ;
-#endif
-        }
-		dwI++;
-    }
-#endif // }
 
     for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
     {
@@ -955,7 +645,6 @@ DWORD CDigitalAudio::MixMulti8Filter(
         vfVFract[dwI] = vfVolume[dwI] << 8;
     }    
 
-#if 1 // {
 	DWORD l_nChannels = dwBufferCount;
 	DWORD a;
 	DWORD One_Channel_1, One_Channel_2;	// Code address locations.
@@ -1261,15 +950,6 @@ UseMmxLabel:
 	pslld		mm1, 1						// Pitch * 2,			Pitch * 2
 
 	mov			eax, DWORD PTR pcWave
-#if 0
-    movq        mm4, QWORD PTR vfVolume
-    pand        mm4, QWORD PTR ffffMask
-    movq        mm5, mm4
-    pslld       mm4, 16
-    por         mm4, mm5
-    psllw       mm4, 3
-    movq        QWORD PTR MmxVolume, mm4
-#endif
 	
 TwoAtATime:
 
@@ -1309,10 +989,8 @@ TwoAtATime:
 	punpcklwd	mm6, mm4
 	paddd		mm2, mm1			                // Next iteration
 	pmaddwd		mm6, mm5
-#if 1
 	psrad		mm6, 12								// lMIntrep2, lMInterp
 
-#if 1
 	//	eax, ebx, ecx, edx, esi are used.	edi is free...
 	push	eax
 	push	ecx
@@ -1386,7 +1064,6 @@ TwoAtATime:
 	pop		edx
 	pop		ecx
 	pop		eax
-#endif
 	movq		mm5, QWORD PTR vfVolume 			//	Volume2, Volume1
 
 //	pand		mm6, QWORD PTR ffffMask
@@ -1421,24 +1098,6 @@ TwoAtATime:
 	paddsw		mm7, mm5
 	movd		DWORD PTR [esi+ebx*2], mm7
 
-#else           // There is noise here, probably due to the signed nature of the multiply.
-	psrad		mm6, 12								// lMIntrep2, lMInterp
-    movq        mm5, QWORD PTR MmxVolume
-    packssdw    mm6, mm0
-    punpckldq   mm6, mm6
-    pmulhw      mm6, mm5
-	mov	esi, DWORD PTR [ecx+4]
-	movd		mm7, DWORD PTR [esi+ebx*2]
-	mov	esi, DWORD PTR [ecx+8]
-	movd		mm4, DWORD PTR [esi+ebx*2]
-    punpckldq   mm4, mm7
-    paddsw      mm4, mm6
-    movd        DWORD PTR [esi+ebx*2], mm4
-    punpckhdq   mm4, mm4
-	mov	esi, DWORD PTR [ecx+4]
-    movd        DWORD PTR [esi+ebx*2], mm4
-
-#endif
 
 	add	ebx, 2
 
@@ -1517,15 +1176,6 @@ $L43865:
 	mov		eax, esi
 
 //>>>>>>>>>>>> removed dp
-#if 0 
-//	if (lMInterp < -32767) lMInterp = -32767;
-//	else if (lMInterp > 32767) lMInterp = 32767;
-
-	cmp		eax, -32767
-	jl		Less_than
-	cmp		eax, 32767
-	jg		Greater_than
-#endif
 
 //	m_lPrevPrevSample = m_lPrevSample;
 //	m_lPrevSample = lMInterp;
@@ -1653,81 +1303,6 @@ NoMmxCleanupLabel:
 }
 	m_lPrevPrevSample = l_lPrevPrevSample;
 	m_lPrevSample     = l_lPrevSample;
-#else // }{
-    for (dwI = 0; dwI < dwLength; )
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-		        pfSamplePos -= pfLoopLength;
-	        else
-		        break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta) 
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-            for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-
-            cfK += cfdK;
-            cfB1 += cfdB1;
-            cfB2 += cfdB2;
-        }
-	    
-	    dwPosition = pfSamplePos >> 12;
-	    dwFract = pfSamplePos & 0xFFF;
-		pfSamplePos += pfPitch;
-
-	    lMInterp = pcWave[dwPosition]; // pcWave
-	    lMInterp += ((pcWave[dwPosition + 1] - lMInterp) * dwFract) >> 12;
-
-        // Filter
-        //
-        lMInterp =
-              MulDiv(lMInterp, cfK, (1 << 30))
-            - MulDiv(m_lPrevSample, cfB1, (1 << 30))
-            + MulDiv(m_lPrevPrevSample, cfB2, (1 << 30));
-
-        m_lPrevPrevSample = m_lPrevSample;
-        m_lPrevSample = lMInterp;
-
-        for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-        {
-    		lM = lMInterp * vfVolume[dwJ];
-    		lM >>= 5;
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-		    ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:   ;
-#endif
-        }
-		dwI++;
-    }
-#endif // }
 
     for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
     {
@@ -1740,109 +1315,6 @@ no_oflow:   ;
     return (dwI);
 }
 
-#if 0
-DWORD CDigitalAudio::MixMulti16(
-    short *ppBuffer[], 
-	DWORD dwBufferCount,
-    DWORD dwLength, 
-    DWORD dwDeltaPeriod, 
-    VFRACT vfDeltaVolume[], 
-	VFRACT vfLastVolume[], 
-    PFRACT pfDeltaPitch, 
-    PFRACT pfSampleLength, 
-    PFRACT pfLoopLength)
-{
-    DWORD dwI, dwJ;
-    DWORD dwPosition;
-    long lA;//, lB;
-    long lM;
-    long lMInterp;
-    DWORD dwIncDelta = dwDeltaPeriod;
-    VFRACT dwFract;
-    short * pcWave = m_pnWave;
-    PFRACT pfSamplePos = m_pfLastSample;
-    PFRACT pfPitch = m_pfLastPitch;
-    PFRACT pfPFract = pfPitch << 8;
-
-    VFRACT vfVolume[MAX_DAUD_CHAN]; // = m_vfLastLVolume;
-    VFRACT vfVFract[MAX_DAUD_CHAN]; // = vfVolume << 8;  // Keep high res version around. 
-
-    for (dwI = 0; dwI < dwBufferCount; dwI++)
-    {
-        vfVolume[dwI] = vfLastVolume[dwI];
-        vfVFract[dwI] = vfVolume[dwI] << 8;
-    }    
-
-    for (dwI = 0; dwI < dwLength;)
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-    		    pfSamplePos -= pfLoopLength;
-	        else
-	    	    break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta)   
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-            for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-        }
-
-        dwPosition = pfSamplePos >> 12;
-        dwFract = pfSamplePos & 0xFFF;
-        pfSamplePos += pfPitch;
-
-        lA = (long) pcWave[dwPosition];
-        lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-
-
-        for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-        {
-            lM = lMInterp * vfVolume[dwJ]; 
-            lM >>= 13;         // Signal bumps up to 12 bits.
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-#endif
-no_oflow:	;
-        }
-		dwI++;
-    }
-    m_pfLastPitch = pfPitch;
-    m_pfLastSample = pfSamplePos;
-
-    for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-    {
-        vfLastVolume[dwJ] = vfVolume[dwJ];
-    }
-    return (dwI);
-}
-#else
 DWORD CDigitalAudio::MixMulti16(
     short *ppBuffer[], 
 	DWORD dwBufferCount,
@@ -1876,7 +1348,6 @@ DWORD CDigitalAudio::MixMulti16(
         vfVFract[dwI] = vfVolume[dwI] << 8;
     }    
 
-#if 1 // {
 	DWORD l_nChannels = dwBufferCount;
 	DWORD a;
 	DWORD One_Channel_1, One_Channel_2;	// Code address locations.
@@ -2164,15 +1635,6 @@ UseMmxLabel:
 	pslld		mm1, 1						// Pitch * 2,			Pitch * 2
 
 	mov			eax, DWORD PTR pcWave
-#if 0
-    movq        mm4, QWORD PTR vfVolume
-    pand        mm4, QWORD PTR ffffMask
-    movq        mm5, mm4
-    pslld       mm4, 16
-    por         mm4, mm5
-    psllw       mm4, 3
-    movq        QWORD PTR MmxVolume, mm4
-#endif
 	
 TwoAtATime:
 
@@ -2212,7 +1674,6 @@ TwoAtATime:
 	punpcklwd	mm6, mm4
 	paddd		mm2, mm1			                // Next iteration
 	pmaddwd		mm6, mm5
-#if 1
 	movq		mm5, QWORD PTR vfVolume 			//	Volume2, Volume1
 	psrad		mm6, 12								// lMIntrep2, lMInterp
 //	pand		mm6, QWORD PTR ffffMask
@@ -2243,24 +1704,6 @@ TwoAtATime:
 	paddsw		mm7, mm5
 	movd		DWORD PTR [esi+ebx*2], mm7
 
-#else           // There is noise here, probably due to the signed nature of the multiply.
-	psrad		mm6, 12								// lMIntrep2, lMInterp
-    movq        mm5, QWORD PTR MmxVolume
-    packssdw    mm6, mm0
-    punpckldq   mm6, mm6
-    pmulhw      mm6, mm5
-	mov	esi, DWORD PTR [ecx+4]
-	movd		mm7, DWORD PTR [esi+ebx*2]
-	mov	esi, DWORD PTR [ecx+8]
-	movd		mm4, DWORD PTR [esi+ebx*2]
-    punpckldq   mm4, mm7
-    paddsw      mm4, mm6
-    movd        DWORD PTR [esi+ebx*2], mm4
-    punpckhdq   mm4, mm4
-	mov	esi, DWORD PTR [ecx+4]
-    movd        DWORD PTR [esi+ebx*2], mm4
-
-#endif
 
 	add	ebx, 2
 
@@ -2415,225 +1858,6 @@ Exit_$L43841:
 NoMmxCleanupLabel:
 #endif
 }
-#else // }{
-    for (dwI = 0; dwI < dwLength;)
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-    		    pfSamplePos -= pfLoopLength;
-	        else
-	    	    break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta)   
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-			vfVFract[dwJ - 1] += vfDeltaVolume[dwJ - 1]; \
-			vfVolume[dwJ - 1]  = vfVFract     [dwJ - 1] >> 8;
-
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else
-            for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-#endif
-        }
-
-#if 1 // {
-		DWORD a = (pfSampleLength - pfSamplePos + pfPitch - 1) / pfPitch;
-		DWORD b = dwLength - dwI;
-
-		if (b < a) a = b;
-		if (dwIncDelta < a) a = dwIncDelta;
-
-		dwIncDelta -= a - 1;
-		a          += dwI;
-
-		for (; dwI < a; dwI++)
-		{
-			dwPosition = pfSamplePos >> 12;
-			dwFract = pfSamplePos & 0xFFF;
-			pfSamplePos += pfPitch;
-
-			lA = (long) pcWave[dwPosition];
-			lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-#if 1 // {
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 13; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
-			long b = ppBuffer[dwJ - 1][dwI]; \
-			if ((short)b != b) { \
-				if ((long)b < 0) b = 0x8000; \
-				else b = 0x7fff; \
-				ppBuffer[dwJ - 1][dwI] = (short) b; \
-			} \
- 		}
-#else
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 13; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
- 		}
-#endif
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else // }{
-			for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-			{
-				lM = lMInterp * vfVolume[dwJ]; 
-				lM >>= 13;         // Signal bumps up to 12 bits.
-
-				// Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-				ppBuffer[dwJ][dwI] += (short) lM;
-				_asm{jno no_oflow}
-				ppBuffer[dwJ][dwI] = 0x7fff;
-				_asm{js  no_oflow}
-				ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-			}
-#endif // }
-		}
-#else // }{
-        dwPosition = pfSamplePos >> 12;
-        dwFract = pfSamplePos & 0xFFF;
-        pfSamplePos += pfPitch;
-
-        lA = (long) pcWave[dwPosition];
-        lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-#if 1
-#if 1
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 13; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
-			long b = ppBuffer[dwJ - 1][dwI]; \
-			if ((short)b != b) { \
-				if ((long)b < 0) b = 0x8000; \
-				else b = 0x7fff; \
-				ppBuffer[dwJ - 1][dwI] = (short) b; \
-			} \
- 		}
-#else
-#define ONE_CHANNEL_VOLUME(dwJ) \
-		{ \
-            lM = lMInterp * vfVolume[dwJ - 1]; \
-            lM >>= 13; \
-			ppBuffer[dwJ - 1][dwI] += (short) lM;\
- 		}
-#endif
-			switch (l_nChannels)
-			{
-			default:
-				for (dwJ = l_nChannels; dwJ > 8; dwJ--)
-				{
-					ONE_CHANNEL_VOLUME(dwJ);
-				}
-			case 8: ONE_CHANNEL_VOLUME(8);
-			case 7: ONE_CHANNEL_VOLUME(7);
-			case 6: ONE_CHANNEL_VOLUME(6);
-			case 5: ONE_CHANNEL_VOLUME(5);
-			case 4: ONE_CHANNEL_VOLUME(4);
-			case 3: ONE_CHANNEL_VOLUME(3);
-			case 2: ONE_CHANNEL_VOLUME(2);
-			case 1: ONE_CHANNEL_VOLUME(1);
-			case 0:;
-			}
-#undef ONE_CHANNEL_VOLUME
-#else
-        for (dwJ = 0; dwJ < l_nChannels; dwJ++)
-        {
-            lM = lMInterp * vfVolume[dwJ]; 
-            lM >>= 13;         // Signal bumps up to 12 bits.
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-        }
-#endif
-		dwI++;
-#endif // }
-    }
-#endif // }
 
     m_pfLastPitch = pfPitch;
     m_pfLastSample = pfSamplePos;
@@ -2645,7 +1869,6 @@ no_oflow:	;
 
     return (dwI);
 }
-#endif
 
 DWORD CDigitalAudio::MixMulti16Filter(
     short *ppBuffer[], 
@@ -2688,7 +1911,6 @@ DWORD CDigitalAudio::MixMulti16Filter(
         vfVFract[dwI] = vfVolume[dwI] << 8;
     }    
 
-#if 1 // {
 	DWORD l_nChannels = dwBufferCount;
 	DWORD a;
 	DWORD One_Channel_1, One_Channel_2;	// Code address locations.
@@ -2992,15 +2214,6 @@ UseMmxLabel:
 	pslld		mm1, 1						// Pitch * 2,			Pitch * 2
 
 	mov			eax, DWORD PTR pcWave
-#if 0
-    movq        mm4, QWORD PTR vfVolume
-    pand        mm4, QWORD PTR ffffMask
-    movq        mm5, mm4
-    pslld       mm4, 16
-    por         mm4, mm5
-    psllw       mm4, 3
-    movq        QWORD PTR MmxVolume, mm4
-#endif
 	
 TwoAtATime:
 
@@ -3040,10 +2253,8 @@ TwoAtATime:
 	punpcklwd	mm6, mm4
 	paddd		mm2, mm1			                // Next iteration
 	pmaddwd		mm6, mm5
-#if 1 // {
 	psrad		mm6, 12								// lMIntrep2, lMInterp
 
-#if 1 // {
 	//	eax, ebx, ecx, edx, esi are used.	edi is free...
 	push	eax
 	push	ecx
@@ -3116,7 +2327,6 @@ TwoAtATime:
 	pop		edx
 	pop		ecx
 	pop		eax
-#endif // }
 
 #define DO_32BIT_MULTIPLY
 #ifndef DO_32BIT_MULTIPLY
@@ -3188,27 +2398,6 @@ TwoAtATime:
 	paddsw		mm7, mm5
 	movd		DWORD PTR [esi+ebx*2], mm7
 
-#else           // }{ There is noise here, probably due to the signed nature of the multiply.
-
-	// NOTE the filter is NOT implemented here....
-
-	psrad		mm6, 12								// lMIntrep2, lMInterp
-    movq        mm5, QWORD PTR MmxVolume
-    packssdw    mm6, mm0
-    punpckldq   mm6, mm6
-    pmulhw      mm6, mm5
-	mov	esi, DWORD PTR [ecx+4]
-	movd		mm7, DWORD PTR [esi+ebx*2]
-	mov	esi, DWORD PTR [ecx+8]
-	movd		mm4, DWORD PTR [esi+ebx*2]
-    punpckldq   mm4, mm7
-    paddsw      mm4, mm6
-    movd        DWORD PTR [esi+ebx*2], mm4
-    punpckhdq   mm4, mm4
-	mov	esi, DWORD PTR [ecx+4]
-    movd        DWORD PTR [esi+ebx*2], mm4
-
-#endif // }
 
 	add	ebx, 2
 
@@ -3251,7 +2440,6 @@ $L43865:
 	//	ebx, ecx, edx are used in switch branches
 	add	eax, esi		// lMInterp
 
-#if 1 
 //	lMInterp =
 //		MulDiv(lMInterp, cfK, (1 << 30))
 //		- MulDiv(m_lPrevPrevSample, cfB2, (1 << 30))
@@ -3288,18 +2476,8 @@ $L43865:
 //>>>>> should be 
 	shld	edx, eax, 2
 	mov		eax, edx
-#endif
 	
 //>>>>>>>>>>>> removed dp
-#if 0 
-//	if (lMInterp < -32767) lMInterp = -32767;
-//	else if (lMInterp > 32767) lMInterp = 32767;
-
-	cmp		eax, -32767
-	jl		Less_than
-	cmp		eax, 32767
-	jg		Greater_than
-#endif
 
 //	m_lPrevPrevSample = m_lPrevSample;
 //	m_lPrevSample = lMInterp;
@@ -3308,17 +2486,6 @@ $L43865:
 	jmp	edi
 
 //>>>>>>>>>>>> removed dp
-#if 0 
-Less_than:
-	mov	eax, -32767
-	mov	DWORD PTR l_lPrevSample, eax
-	jmp	edi
-
-Greater_than:
-	mov	eax, 32767
-	mov	DWORD PTR l_lPrevSample, eax
-	jmp	edi
-#endif
 
 // ONE_CHANNEL
 //          lM = lMInterp * vfVolume[dwJ - 1];
@@ -3434,90 +2601,6 @@ NoMmxCleanupLabel:
 
 	m_lPrevPrevSample = l_lPrevPrevSample;
 	m_lPrevSample     = l_lPrevSample;
-#else // }{
-    for (dwI = 0; dwI < dwLength;)
-    {
-        if (pfSamplePos >= pfSampleLength)
-	    {	
-	        if (pfLoopLength)
-    		    pfSamplePos -= pfLoopLength;
-	        else
-	    	    break;
-	    }
-        dwIncDelta--;
-        if (!dwIncDelta)   
-        {
-            dwIncDelta = dwDeltaPeriod;
-            pfPFract += pfDeltaPitch;
-            pfPitch = pfPFract >> 8;
-            for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-            {
-                vfVFract[dwJ] += vfDeltaVolume[dwJ];
-                vfVolume[dwJ] = vfVFract[dwJ] >> 8;
-            }
-
-            cfK += cfdK;
-            cfB1 += cfdB1;
-           cfB2 += cfdB2;
-        }
-
-        dwPosition = pfSamplePos >> 12;
-        dwFract = pfSamplePos & 0xFFF;
-        pfSamplePos += pfPitch;
-
-        lA = (long) pcWave[dwPosition];
-        lMInterp = (((pcWave[dwPosition+1] - lA) * dwFract) >> 12) + lA;
-
-        // Filter
-        //
-		// z = k*s - b1*z1 - b2*b2
-		// We store the negative of b1 in the table, so we flip the sign again by
-		// adding here
-		//
-        lMInterp =
-              MulDiv(lMInterp, cfK, (1 << 30))
-            + MulDiv(m_lPrevSample, cfB1, (1 << 30))
-            - MulDiv(m_lPrevPrevSample, cfB2, (1 << 30));
-
-//>>>>>>>>>>>> removed dp
-#if 0 
-		if (lMInterp < -32767) lMInterp = -32767;
-		else if (lMInterp > 32767) lMInterp = 32767;
-#endif
-        m_lPrevPrevSample = m_lPrevSample;
-        m_lPrevSample = lMInterp;
-
-        for (dwJ = 0; dwJ < dwBufferCount; dwJ++)
-        {
-            lM = lMInterp * vfVolume[dwJ]; 
-            lM >>= 13;         // Signal bumps up to 12 bits.
-
-            // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
-			{
-			long x = ppBuffer[dwJ][dwI];
-			
-			x += lM;
-
-			if (x != (short)x) {
-				if (x > 32767) x = 32767;
-				else  x = -32768;
-			}
-
-			ppBuffer[dwJ][dwI] = (short)x;
-			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-        }
-		dwI++;
-    }
-#endif // }
 
     m_pfLastPitch = pfPitch;
     m_pfLastSample = pfSamplePos;
@@ -3534,7 +2617,7 @@ no_oflow:	;
     return (dwI);
 }
 
-#else // }{     all assembly code
+#else
 DWORD CDigitalAudio::MixMulti8(
     short *ppBuffer[], 
 	DWORD dwBufferCount,
@@ -3601,7 +2684,6 @@ DWORD CDigitalAudio::MixMulti8(
     		lM >>= 5;
 
             // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
 			{
 			long x = ppBuffer[dwJ][dwI];
 			
@@ -3614,16 +2696,6 @@ DWORD CDigitalAudio::MixMulti8(
 
 			ppBuffer[dwJ][dwI] = (short)x;
 			}
-#else
-		    ppBuffer[dwJ][dwI] += (short) lM;
-#ifdef i386
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:   ;
-#endif
-#endif
         }
 		dwI++;
     }
@@ -3726,7 +2798,6 @@ DWORD CDigitalAudio::MixMulti8Filter(
     		lM >>= 5;
 
             // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
 			{
 			long x = ppBuffer[dwJ][dwI];
 			
@@ -3739,16 +2810,6 @@ DWORD CDigitalAudio::MixMulti8Filter(
 
 			ppBuffer[dwJ][dwI] = (short)x;
 			}
-#else
-		    ppBuffer[dwJ][dwI] += (short) lM;
-#ifdef i386
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:   ;
-#endif
-#endif
         }
 		dwI++;
     }
@@ -3833,7 +2894,6 @@ DWORD CDigitalAudio::MixMulti16(
             lM >>= 13;         // Signal bumps up to 12 bits.
 
             // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
 			{
 			long x = ppBuffer[dwJ][dwI];
 			
@@ -3846,16 +2906,6 @@ DWORD CDigitalAudio::MixMulti16(
 
 			ppBuffer[dwJ][dwI] = (short)x;
 			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-#ifdef i386
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-#endif
         }
 		dwI++;
     }
@@ -3953,10 +3003,6 @@ DWORD CDigitalAudio::MixMulti16Filter(
             - MulDiv(m_lPrevPrevSample, cfB2, (1 << 30));
 
 //>>>>>>>>>>>> removed dp
-#if 0 
-		if (lMInterp < -32767) lMInterp = -32767;
-		else if (lMInterp > 32767) lMInterp = 32767;
-#endif
         m_lPrevPrevSample = m_lPrevSample;
         m_lPrevSample = lMInterp;
 
@@ -3966,7 +3012,6 @@ DWORD CDigitalAudio::MixMulti16Filter(
             lM >>= 13;         // Signal bumps up to 12 bits.
 
             // Keep this around so we can use it to generate new assembly code (see below...)
-#if 1
 			{
 			long x = ppBuffer[dwJ][dwI];
 			
@@ -3979,16 +3024,6 @@ DWORD CDigitalAudio::MixMulti16Filter(
 
 			ppBuffer[dwJ][dwI] = (short)x;
 			}
-#else
-            ppBuffer[dwJ][dwI] += (short) lM;
-#ifdef i386
-            _asm{jno no_oflow}
-            ppBuffer[dwJ][dwI] = 0x7fff;
-            _asm{js  no_oflow}
-            ppBuffer[dwJ][dwI] = (short) 0x8000;
-no_oflow:	;
-#endif
-#endif
         }
 		dwI++;
     }

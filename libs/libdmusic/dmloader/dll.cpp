@@ -64,11 +64,9 @@ TCHAR g_szContProgID[]          = TEXT("Microsoft.DirectMusicContainer.1");
 #ifndef XBOX
 HMODULE g_hModule = NULL; 
 
-#ifndef UNDER_CE
 // Track whether running on Unicode machine.
 
 BOOL g_fIsUnicode = FALSE;
-#endif
 
 // Count of active components and class factory server locks
 //
@@ -400,7 +398,6 @@ BOOL APIENTRY DllMain(HINSTANCE hModule,
         if (++nReferenceCount == 1)
         { 
             g_hModule = (HMODULE)hModule;
-#ifndef UNDER_CE
             OSVERSIONINFO osvi;
 
             DisableThreadLibraryCalls(hModule);
@@ -408,7 +405,6 @@ BOOL APIENTRY DllMain(HINSTANCE hModule,
             GetVersionEx(&osvi);
             g_fIsUnicode = 
 				(osvi.dwPlatformId != VER_PLATFORM_WIN32_WINDOWS);
-#endif
 #ifdef DBG
 			DebugInit();
 #endif

@@ -118,7 +118,7 @@ namespace DirectSound
 #define AssertValidObject() \
     _AssertValidObject(DPF_FNAME)
 
-#else // VALIDATE_PARAMETERS
+#else
 
 #define _AssertValidObject(fname)
 #define AssertValidObject()
@@ -236,7 +236,7 @@ namespace DirectSound
     class CDirectSound
         : public IDirectSound, public CValidObject<'DSND'>, public CRefCount
 
-#else // VALIDATE_PARAMETERS
+#else
 
     class CDirectSound
         : public IDirectSound, public CRefCount
@@ -506,7 +506,7 @@ namespace DirectSound
     class CDirectSoundBuffer
         : public IDirectSoundBuffer, public CValidObject<'DSB '>, public CDirectSoundVoice
 
-#else // VALIDATE_PARAMETERS
+#else
 
     class CDirectSoundBuffer
         : public IDirectSoundBuffer, public CDirectSoundVoice
@@ -779,7 +779,7 @@ namespace DirectSound
     class CDirectSoundStream
         : public IDirectSoundStream, public CValidObject<'DSS '>, public CDirectSoundVoice
 
-#else // VALIDATE_PARAMETERS
+#else
 
     class CDirectSoundStream
         : public IDirectSoundStream, public CDirectSoundVoice

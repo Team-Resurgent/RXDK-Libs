@@ -20,7 +20,7 @@ struct internal_state {int dummy;}; /* for buggy compilers */
 #ifndef Z_BUFSIZE
 #  ifdef MAXSEG_64K
 #    define Z_BUFSIZE 4096 /* minimize memory usage for 16-bit DOS */
-#  else
+#else
 #    define Z_BUFSIZE 16384
 #  endif
 #endif
@@ -543,7 +543,7 @@ int ZEXPORTVA gzprintf (gzFile file, const char *format, /* args */ ...)
 
     return gzwrite(file, buf, (unsigned)len);
 }
-#else /* not ANSI C */
+#else
 
 int ZEXPORTVA gzprintf (file, format, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10,
 	               a11, a12, a13, a14, a15, a16, a17, a18, a19, a20)

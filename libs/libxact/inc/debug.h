@@ -87,7 +87,7 @@ EXTERN_C BOOL g_fXactDebugBreak;
 #ifndef DPF_FLAGS_DEFAULT
 #ifdef _XBOX
 #define DPF_FLAGS_DEFAULT           (DPF_FLAGS_LIBRARY | DPF_FLAGS_FUNCTIONNAME)
-#else // _XBOX
+#else
 #define DPF_FLAGS_DEFAULT           (DPF_FLAGS_LIBRARY | DPF_FLAGS_FUNCTIONNAME)
 #endif // _XBOX
 #endif // DPF_FLAGS_DEFAULT
@@ -162,7 +162,7 @@ void __cdecl DwDbgBreak(void);
     DwDbgSetContext(DPF_FLAGS_DEFAULT, DPFLVL_ENTERLEAVE, __FILE__, __LINE__, DPF_FNAME, DPF_LIBRARY), \
     DwDbgPrint
 
-#else // DPF_ENTERLEAVE
+#else
                                 
 #define DPF_ENTERLEAVE(a)
 
@@ -177,7 +177,7 @@ void __cdecl DwDbgBreak(void);
 #define BREAK() \
     DwDbgBreak()
 
-#else // USEDPF
+#else
 
 // The retail no-ops took a single `(a)`, but the engine invokes DPF_* with
 // printf-style variadic argument lists (DPF_WARNING("...", x, y)). MSVC's
@@ -224,7 +224,7 @@ EXTERN_C void __cdecl DwDbgLog(LPCSTR pszFormat, ...);
 
 #define DLOG DwDbgLog
 
-#else // USEDEBUGLOG
+#else
 
 #define DLOG(a)
 

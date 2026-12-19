@@ -469,21 +469,6 @@ void ConstructAlphaCombiners (CDevice* pDevice, DWORD dwHWStage, DWORD dwD3DStag
                 hr = nvKelvinACPremodulate (pDevice, dwHWStage, dwD3DStage);
                 break;
 // BUGBUG
-#if 0
-            case D3DTOP_ALPHAMODULATE:
-                // This is the case where the old D3DRENDERSTATE_TEXTUREMAPBLEND was used with
-                // the D3DTBLEND_MODULATE op because the dump translates this into TSS we define
-                // a new op that properly handles D3DTBLEND_MODULATE
-                // Alpha is obtained by the texture, if it has alpha otherwise it is obtained from
-                // the vertex. The dump always sets arg1 to be texture and arg2 to be current
-                if (statev.ptexture[0] && statev.ptexture[0]->sd.ddpfPixelFormat.dwRGBAlphaBitMask) {
-                    nvKelvinACSelect1(dwHWStage);
-                }
-                else {
-                    nvKelvinACSelect2(dwHWStage);
-                }
-                break;
-#endif
             case D3DTOP_MULTIPLYADD:
                 hr = nvKelvinACMultiplyAdd (pDevice, dwHWStage, dwD3DStage);
                 break;

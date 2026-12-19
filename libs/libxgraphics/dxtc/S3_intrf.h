@@ -50,23 +50,5 @@
 // common encoding types
 //@@@TBD
 
-#if 0
-// determine number of bytes needed to compress given source image
-unsigned S3TCgetEncodeSize(LPDIRECT3DTEXTURE8 lpDesc,   // [in]
-                           unsigned dwEncodeType    // [in]
-                           );
-// encode (compress) given source image to given destination surface
-void S3TCencode(void *lpSrcBufIn, DWORD log2Width, DWORD log2Height,
-                void *lpDestBufIn, DWORD dwLevel, float *weight);
-
-// determine number of bytes needed do decompress given compressed image
-unsigned S3TCgetDecodeSize(LPDIRECT3DTEXTURE8 lpDesc);
-
-// decode (decompress) to ARGB8888
-void S3TCdecode(LPDIRECT3DTEXTURE8 lpSrc,       // [in]
-                LPDIRECT3DTEXTURE8 lpDest,      // [out]
-                void *lpDestBuf             // [in]
-                );
-#endif // 0
 
 #endif

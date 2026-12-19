@@ -50,7 +50,7 @@ sincosf(float angle, float *psin, float *pcos)
         fstp DWORD ptr [eax]
     }
 #undef fsincos
-#else //!_X86_
+#else
     *psin = sinf(angle);
     *pcos = cosf(angle);
 #endif //!_X86_
@@ -204,7 +204,7 @@ D3DXVECTOR4* WINAPI D3DXVec2Transform
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pM->_41;
@@ -277,7 +277,7 @@ D3DXVECTOR2* WINAPI D3DXVec2TransformCoord
         fstp  DWORD PTR [w]
     }
 
-#else // !_X86_
+#else
     D3DXVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pM->_41;
@@ -329,7 +329,7 @@ D3DXVECTOR2* WINAPI D3DXVec2TransformNormal
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXVECTOR2 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21;
@@ -506,7 +506,7 @@ D3DXVECTOR4* WINAPI D3DXVec3Transform
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pM->_41;
@@ -590,7 +590,7 @@ D3DXVECTOR3* WINAPI D3DXVec3TransformCoord
         fstp  DWORD PTR [w]
     }
 
-#else // !_X86_
+#else
     D3DXVECTOR3 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pM->_41;
@@ -660,7 +660,7 @@ D3DXVECTOR3* WINAPI D3DXVec3TransformNormal
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXVECTOR3 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31;
@@ -1011,7 +1011,7 @@ D3DXVECTOR4* WINAPI D3DXVec4Transform
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pV->w * pM->_41;
@@ -1081,139 +1081,6 @@ D3DXMATRIX* WINAPI D3DXMatrixMultiply
 // Permanently forced to the portable C fallback below; do not re-enable the
 // asm path without first fixing (or replacing with real Clang extended-asm)
 // this control-flow pattern.
-#if defined(_X86_) && 0
-#define MAT(m,a,b) DWORD PTR [(m)+(a)*4+(b)*4]
-
-    D3DXMATRIX Out;
-
-    // ebx/esi/edi are callee-saved under __stdcall; the blocks below clobber
-    // them directly, so they must be preserved explicitly around both paths
-    // or callers lose whatever they were holding in those registers across
-    // this call.
-    __asm {
-        push ebx
-        push esi
-        push edi
-    }
-
-    if(pM2 != pOut)
-        goto LRowByColumn;
-    if(pM1 != pOut)
-        goto LColumnByRow;
-
-    Out = *pM2;
-    pM2 = &Out;
-    goto LRowByColumn;
-
-
-LRowByColumn:
-    __asm {
-        mov ebx, DWORD PTR[pOut]    // result
-        mov ecx, DWORD PTR[pM1]     // a
-        mov edx, DWORD PTR[pM2]     // b
-        mov edi, -4
-
-    LLoopRow:
-        mov esi, -4
-
-        fld MAT(ecx, 0, 0)          // a0
-        fld MAT(ecx, 0, 1)          // a1
-        fld MAT(ecx, 0, 2)          // a2
-        fld MAT(ecx, 0, 3)          // a3
-
-    LLoopColumn:
-        fld st(3)                   // a0
-        fmul MAT(edx, esi, 1*4)     // a0*b0
-        fld st(3)                   // a1
-        fmul MAT(edx, esi, 2*4)     // a1*b1
-        fld st(3)                   // a2
-        fmul MAT(edx, esi, 3*4)     // a2*b2
-        fld st(3)                   // a3
-        fmul MAT(edx, esi, 4*4)     // a3*b3
-
-        fxch st(3)
-        faddp st(1), st             // a2*b2+a0*b0
-        fxch st(2)
-        faddp st(1), st             // a3*b3+a1*b1
-        faddp st(1), st             // a3*b3+a1*b1+a2*b2+a0*b0
-        fstp MAT(ebx, esi, 4)
-
-        inc esi
-        jnz LLoopColumn
-
-        ffree st(3)
-        ffree st(2)
-        ffree st(1)
-        ffree st(0)
-
-        lea ecx, MAT(ecx, 0, 4)
-        lea ebx, MAT(ebx, 0, 4)
-
-        inc edi
-        jnz LLoopRow
-    }
-
-    __asm {
-        pop edi
-        pop esi
-        pop ebx
-    }
-    return pOut;
-
-
-LColumnByRow:
-    __asm {
-        mov ebx, DWORD PTR[pOut]    // result
-        mov ecx, DWORD PTR[pM1]     // a
-        mov edx, DWORD PTR[pM2]     // b
-        mov edi, -4
-
-    LLoopColumn2:
-        mov esi, -16
-
-        fld MAT(edx, edi, 1*4);     // b0
-        fld MAT(edx, edi, 2*4);     // b1
-        fld MAT(edx, edi, 3*4);     // b2
-        fld MAT(edx, edi, 4*4);     // b3
-
-    LLoopRow2:
-        fld st(3)                   // b0
-        fmul MAT(ecx, esi, 0+16)    // a0*b0
-        fld st(3)                   // b1
-        fmul MAT(ecx, esi, 1+16)    // a1*b1
-        fld st(3)                   // b2
-        fmul MAT(ecx, esi, 2+16)    // a2*b2
-        fld st(3)                   // b3
-        fmul MAT(ecx, esi, 3+16)    // a3*b3
-
-        fxch st(3)
-        faddp st(1), st             // a2*b2+a0*b0
-        fxch st(2)
-        faddp st(1), st             // a3*b3+a1*b1
-        faddp st(1), st             // a3*b3+a1*b1+a2*b2+a0*b0
-        fstp MAT(ebx, esi, 0+16)
-
-        add esi, 4
-        jnz LLoopRow2
-
-        ffree st(3)
-        ffree st(2)
-        ffree st(1)
-        ffree st(0)
-
-        lea ebx, MAT(ebx, 0, 1)
-        inc edi
-        jnz LLoopColumn2
-    }
-
-    __asm {
-        pop edi
-        pop esi
-        pop ebx
-    }
-    return pOut;
-#undef MAT
-#else //!_X86_
     D3DXMATRIX Out;
     D3DXMATRIX *pM = (pOut == pM1 || pOut == pM2) ? &Out : pOut;
 
@@ -1241,7 +1108,6 @@ LColumnByRow:
         *pOut = *pM;
 
     return pOut;
-#endif //!_X86_
 }
 
 D3DXMATRIX* WINAPI D3DXMatrixTranspose
@@ -2513,7 +2379,7 @@ D3DXQUATERNION* WINAPI D3DXQuaternionMultiply
 
     return pOut;
 
-#else // !_X86_
+#else
     D3DXQUATERNION Q;
 
     Q.x = pQ2->w * pQ1->x + pQ2->x * pQ1->w + pQ2->y * pQ1->z - pQ2->z * pQ1->y;

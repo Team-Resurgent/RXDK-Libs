@@ -365,13 +365,6 @@ STDMETHODIMP CD3DXSprite::DrawTransform(LPDIRECT3DTEXTURE8 pSrcTexture,
         case D3DFMT_A1R5G5B5:
         case D3DFMT_A4R4G4B4:
         case D3DFMT_A8:
-#if 0
-        case D3DFMT_A8R3G3B2:
-        case D3DFMT_A8P8:
-        case D3DFMT_A4L4:
-        case D3DFMT_DXT3:
-        case D3DFMT_DXT5:
-#endif
         case D3DFMT_P8:
         case D3DFMT_A8L8:
         case D3DFMT_DXT2:

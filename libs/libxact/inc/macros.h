@@ -29,7 +29,7 @@
 #define DEFINEREFTYPE(name)  \
     typedef const name &REF##name
 
-#else // __cplusplus                
+#else
 
 #define DEFINEREFTYPE(name) \
     typedef const name *REF##name
@@ -98,7 +98,7 @@
 #define IS_NULL_GUID(guid) \
     (!&(guid) || IsEqualGUID(guid, GUID_NULL))
 
-#else // __cplusplus
+#else
 
 #define IS_NULL_GUID(pguid) \
     (!(pguid) || IsEqualGUID(pguid, &GUID_NULL))

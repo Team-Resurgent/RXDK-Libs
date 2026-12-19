@@ -108,11 +108,7 @@ typedef struct _PORT_DATA_INFORMATION {
 #define PORT_VALID_OBJECT_ATTRIBUTES (OBJ_CASE_INSENSITIVE)
 
 // begin_ntddk begin_wdm
-#ifdef _WIN64
-#define PORT_MAXIMUM_MESSAGE_LENGTH 512
-#else
 #define PORT_MAXIMUM_MESSAGE_LENGTH 256
-#endif
 // end_ntddk end_wdm
 
 #if defined(USE_LPC6432)

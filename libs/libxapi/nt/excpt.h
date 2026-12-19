@@ -44,7 +44,7 @@ extern "C" {
 #ifndef _CRTIMP
 #ifdef  _DLL
 #define _CRTIMP __declspec(dllimport)
-#else   /* ndef _DLL */
+#else
 #define _CRTIMP
 #endif  /* _DLL */
 #endif  /* _CRTIMP */
@@ -86,35 +86,6 @@ EXCEPTION_DISPOSITION __cdecl _except_handler (
     struct _CONTEXT *ContextRecord,
     void * DispatcherContext
     );
-
-#elif   defined(_M_MRX000) || defined(_M_ALPHA) || defined(_M_PPC) || defined(_M_IA64)
-
-/*
- * Declarations to keep MIPS, ALPHA, and PPC compiler happy
- */
-typedef struct _EXCEPTION_POINTERS *Exception_info_ptr;
-struct _EXCEPTION_RECORD;
-struct _CONTEXT;
-struct _DISPATCHER_CONTEXT;
-
-
-#if defined(_M_IA64)
-_CRTIMP EXCEPTION_DISPOSITION __C_specific_handler (
-    struct _EXCEPTION_RECORD *ExceptionRecord,
-    unsigned __int64 MemoryStackFp,
-    unsigned __int64 BackingStoreFp,
-    struct _CONTEXT *ContextRecord,
-    struct _DISPATCHER_CONTEXT *DispatcherContext,
-    unsigned __int64 GlobalPointer
-    );
-#else
-_CRTIMP EXCEPTION_DISPOSITION __C_specific_handler (
-    struct _EXCEPTION_RECORD *ExceptionRecord,
-    void *EstablisherFrame,
-    struct _CONTEXT *ContextRecord,
-    struct _DISPATCHER_CONTEXT *DispatcherContext
-    );
-#endif // defined(_M_IA64)
 
 #endif
 

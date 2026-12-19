@@ -152,61 +152,6 @@ BOOL CXo::XRL_FileTimeFromString(LPCSTR sz, PFILETIME pft)
 // Helper function to insert authentication headers into an HTTP
 // request packet.
 //
-#if 0
-HRESULT XRL_InsertAuthHeaders(
-			XRL					xrlRelative,
-			DWORD				cbRelative,
-			char				**ppBuffer, 
-			PXAPPSERVICEINFO	pServiceInfo
-			)
-{
-	BOOL    fRetVal;
-	DWORD   dwEncodedTicketLen;
-	BYTE    encryptedAuthenticator[XCRYPT_HEADER_SIZE+sizeof(XAUTHENTICATOR)];
-	DWORD   cbEncryptedAuthenticator;
-	BYTE    encodedAuthenticator[BASE64_ENCODE_BUFFER_SIZE(sizeof(encryptedAuthenticator))];
-	BYTE    encodedTicket[BASE64_ENCODE_BUFFER_SIZE(X_MAX_TICKET_SIZE)];
-	XAUTHENTICATOR authenticator;
-	XCRYPT_STATE_BUFFER xcryptState;
-	XC_ONLINE_INFO_STRUCT* pOnlineInfo = XonlineGetInfo();
-
-	// base 64 encode the ticket
-	fRetVal = Base64Encode((BYTE *)pServiceInfo->ticket, 
-							pServiceInfo->dwTicketLen, encodedTicket);
-	Assert(fRetVal);
-
-	// This value was originally u.tDelta
-	// Add the current Xbox time to get the corrected UTC time
-	// of the authentication server.
-	pServiceInfo->u.tTimestamp += time(NULL);
-
-	// Use session key for MAC and encryption
-	XcryptInitialize(pServiceInfo->serviceInfo.sessionKey, X_KEY_LEN, &xcryptState);
-
-	// Fill in the authenticator
-	authenticator.qwXboxID = pOnlineInfo->XboxID;
-	XcryptComputeMAC(&xcryptState, xrlRelative, cbRelative, authenticator.pURLMAC);
-	authenticator.tAuthTime = pServiceInfo->u.tTimestamp;
-
-	// encrypt the authenticator
-	XcryptEncrypt(&xcryptState, (BYTE *)&authenticator, sizeof(authenticator),
-					encryptedAuthenticator, &cbEncryptedAuthenticator );
-    Assert(cbEncryptedAuthenticator == sizeof(encryptedAuthenticator));
-
-	// base64 encode the encrypted authenticator
-	fRetVal = Base64Encode((BYTE *)&encryptedAuthenticator, cbEncryptedAuthenticator, 
-					encodedAuthenticator);
-	Assert(fRetVal);
-
-	// Add authentication stuff to the HTTP header
-	*ppBuffer += sprintf(*ppBuffer, XRL_HEADER_AUTHORIZATION, 
-				X_AUTH_SCHEME, X_VERSION_TOKEN, 
-				XONLINE_PROTOCOL_VERSION_MAJOR, XONLINE_PROTOCOL_VERSION_MINOR,
-				X_TICKET_TOKEN, encodedTicket,
-				X_AUTH_TOKEN, encodedAuthenticator);
-	return(S_OK);				
-}
-#endif
 
 //
 // Helper function to build an HTTP GET request header, optionally
@@ -259,17 +204,6 @@ HRESULT CXo::XRL_BuildGetRequestWithResume(
 	if (pbExtraHeaders)
 		cbBuffNeeded += cbExtraHeaders;
 
-#if 0    
-    // Add length of authentication related stuff if needed
-    if (pServiceInfo->u.dwRequiresAuthentication)
-    {
-        cbEncodedTicket = BASE64_ENCODE_BUFFER_SIZE(pServiceInfo->dwTicketLen);
-        cbBuffNeeded += sizeof(XRL_HEADER_AUTHORIZATION) - 1;
-        cbBuffNeeded += cbEncodedTicket;
-        cbBuffNeeded += BASE64_ENCODE_BUFFER_SIZE(XCRYPT_HEADER_SIZE+sizeof(XAUTHENTICATOR));
-        cbBuffNeeded += 10; // strlen(X_TICKET_TOKEN) + strlen(X_AUTH_TOKEN)
-    }
-#endif    
     
     // Use the If-Range headers to resume if a last modification time was
     // supplied
@@ -307,13 +241,6 @@ HRESULT CXo::XRL_BuildGetRequestWithResume(
         pBufEnd += sprintf(pBufEnd, XRL_HEADER_RANGE, chResumeFrom);
     }
 
-#if 0
-    // if authentication is required, then add it to header
-    if (pServiceInfo->u.dwRequiresAuthentication)
-    {
-    	XRL_InsertAuthHeaders(xrlRelative, cbRelative, &pBufEnd, pServiceInfo);
-    }
-#endif    
 
 	// Add in any extra headers here
 	if (pbExtraHeaders)
@@ -371,17 +298,6 @@ HRESULT CXo::XRL_BuildPostRequest(
 	if (pbExtraHeaders)
 		cbBuffNeeded += cbExtraHeaders;
 
-#if 0    
-    // Add length of authentication related stuff if needed
-    if (pServiceInfo->u.dwRequiresAuthentication)
-    {
-        cbEncodedTicket = BASE64_ENCODE_BUFFER_SIZE(pServiceInfo->dwTicketLen);
-        cbBuffNeeded += sizeof(XRL_HEADER_AUTHORIZATION) - 1;
-        cbBuffNeeded += cbEncodedTicket;
-        cbBuffNeeded += BASE64_ENCODE_BUFFER_SIZE(XCRYPT_HEADER_SIZE+sizeof(XAUTHENTICATOR));
-        cbBuffNeeded += 10; // strlen(X_TICKET_TOKEN) + strlen(X_AUTH_TOKEN)
-    }
-#endif    
     
     cbBuffNeeded += sizeof(XRL_HEADER_CONTENT_LENGTH) + MAX_FILESIZE_SIZE;
     cbBuffNeeded += sizeof(XRL_HEADER_RETURN);
@@ -404,13 +320,6 @@ HRESULT CXo::XRL_BuildPostRequest(
     //pbIP = (PBYTE)&dwIPAddress;
     //pBufEnd += sprintf(pBufEnd, XRL_HEADER_HOST, pbIP[0], pbIP[1], pbIP[2], pbIP[3]);
 
-#if 0
-    // if authentication is required, then add it to header
-    if (pServiceInfo->u.dwRequiresAuthentication)
-    {
-    	XRL_InsertAuthHeaders(xrlRelative, cbRelative, &pBufEnd, pServiceInfo);
-    }
-#endif    
 
 	// Fill in the content length header
     pBufEnd += sprintf(pBufEnd, XRL_HEADER_CONTENT_LENGTH, 
@@ -673,12 +582,6 @@ BOOL CXo::XRL_ParseOneHeader(LPSTR pStart, PXRL_ASYNC pxrlasync)
     BOOL		fRetVal;
     ULONGLONG	ull;
 
-#if 0    
-    DWORD   dwDecodedSauthLen;
-    XCRYPT_STATE_BUFFER xcryptState;
-    BYTE    decryptedSauth[sizeof(time_t)];
-    DWORD   cbDecryptedSauth;
-#endif    
     
     Assert(NULL != pStart);
     Assert(NULL != pxrlasync);
@@ -742,65 +645,6 @@ BOOL CXo::XRL_ParseOneHeader(LPSTR pStart, PXRL_ASYNC pxrlasync)
         return FALSE;
     }
 
-#if 0
-    // check if this is the authentication response.
-    if ( _strnicmp(pStart, XRL_HEADER_AUTHEN_INFO, sizeof(XRL_HEADER_AUTHEN_INFO)-1) == 0 )
-    {
-        // found the authentication response. Move to the start of the data
-        pStart += (sizeof(XRL_HEADER_DATE)-1);
-
-        // scan forward to find start of sauth
-        pStart = strstr(pStart, XRL_HEADER_SAUTH_START);
-        if (pStart == NULL)
-        {
-            return FALSE;
-        }
-        pStart += (sizeof(XRL_HEADER_SAUTH_START)-1);
-        
-        // scan forward to find end of sauth
-        pEnd = strchr(pStart, '\"');
-        if (pEnd == NULL)
-        {
-            return FALSE;
-        }
-
-        // base64decode the sauth
-        fRetVal = Base64Decode( pStart, pEnd - pStart, pStart, &dwDecodedSauthLen );
-        if (!fRetVal)
-        {
-            return FALSE;
-        }
-
-        // Check sauth length
-        if ( dwDecodedSauthLen != XCRYPT_HEADER_SIZE + sizeof(decryptedSauth) )
-        {
-            return FALSE;
-        }
-
-        // decrypt with the session key
-        XcryptInitialize( pServiceInfo->serviceInfo.sessionKey, X_KEY_LEN, &xcryptState );
-        
-        // decrypt sauth and check if sauth looks decent
-        if ( !XcryptDecrypt( &xcryptState,
-                pStart, dwDecodedSauthLen,
-                decryptedSauth, &cbDecryptedSauth ) )
-        {
-            return FALSE;
-        }
-        Assert( cbDecryptedSauth == sizeof(decryptedSauth) );
-
-        // Check if timestamp matches what we sent
-        if ( *((time_t*)decryptedSauth) == pServiceInfo->u.tTimestamp )
-        {
-            // Response sauth is good, remember that.
-            // We now have mutual authentication and will trust this server.
-            pServiceInfo->u.dwServerNotTrusted = FALSE;
-        }
-        
-        // we are done. return false because this is not the end header.
-        return FALSE;
-    }
-#endif    
 
     // check if this is the X-Err code
     if ( _strnicmp(pStart, XRL_HEADER_XERR, sizeof(XRL_HEADER_XERR)-1) == 0 )
@@ -909,14 +753,6 @@ HRESULT CXo::XRL_ProcessHttp(PXRL_ASYNC pxrlasync, DWORD dwNewBytesRead, BOOL * 
 					// Done processing headers
 					pxrlasync->dwTemp &= (~XRL_FLAG_HEADER_MODE);
 					*pfDoneHeaders = TRUE;
-#if 0
-					// Make sure we trust this server
-	                if (pxrlasync->serviceinfo.u.dwServerNotTrusted)
-	                {
-	                    hr = HRESULT_FROM_WIN32(ERROR_TRUST_FAILURE);
-	                    goto Error;
-	                }
-#endif	                
 
 					// Whatever remains becomes content
 					CopyMemory(pxrlasync->pBuffer, pbData, dwBytesLeft);
@@ -945,18 +781,10 @@ HRESULT CXo::XRL_ProcessHttp(PXRL_ASYNC pxrlasync, DWORD dwNewBytesRead, BOOL * 
 		
 	}	// if (IS_HEADER_MODE(pxrlasync))
 
-#if 0
-Cleanup:
-#endif
 
 	// Return the result code in xontask->hr
 	return(hr);
 
-#if 0
-Error:
-	hrReturn = E_FAIL;
-	goto Cleanup;
-#endif	
 }
 
 //

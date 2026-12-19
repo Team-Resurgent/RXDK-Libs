@@ -261,7 +261,7 @@ void CXnIp::IpSetAddress(CIpAddr ipa, CIpAddr ipaMask)
         TraceSz(Warning, "+\n-------------------------------------------------------------------------");
         #ifdef XNET_FEATURE_XBDM_SERVER
         TraceSz3(Warning, "+XBOX DEBUG IP: %s / %s [%s]", ipa.Str(), ipaMask.Str(), _ea.Str());
-        #else
+#else
         TraceSz3(Warning, "+XBOX TITLE IP: %s / %s [%s]", ipa.Str(), ipaMask.Str(), _ea.Str());
         #endif
         TraceSz(Warning, "+-------------------------------------------------------------------------\n");
@@ -441,7 +441,7 @@ void CXnIp::IpRecv(CPacket * ppkt)
 #ifdef XNET_FEATURE_FRAG
     #if defined(XNET_FEATURE_FRAG_LOOPBACK) && !defined(XNET_FEATURE_IPCFG)
         if (ppkt->TestFlags(PKTF_RECV_BROADCAST))
-    #else
+#else
         if (ppkt->TestFlags(PKTF_RECV_BROADCAST|PKTF_RECV_LOOPBACK))
     #endif
         {
@@ -3508,15 +3508,6 @@ INT CXnIp::IpUnregisterKey(const XNKID * pxnkid)
     pKeyReg->_pQosSrv = NULL;
 #endif
 
-#if 0
-//@@@
-    if (pKeyReg->_pbQos)
-    {
-        SysFree(pKeyReg->_pbQos);
-        pKeyReg->_pbQos = NULL;
-        pKeyReg->_cbQos = 0;
-    }
-#endif
 
     TraceSz1(secStat, "XNKID %s: Unregistered", HexStr(pxnkid->ab, sizeof(pxnkid->ab)));
 

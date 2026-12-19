@@ -131,7 +131,7 @@ DECLARE_INTERFACE_(IXVoiceEncoder, XMediaObject)
 #define IXVoiceEncoder_SetVoiceMask(p, a, b) p->SetVoiceMask(a, b)
 #define IXVoiceEncoder_GetCodecBufferSize(p, a, b) p->GetCodecBufferSize(a, b)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define IXVoiceEncoder_ProcessMultiple(p, a, b, c, d) p->lpVtbl->ProcessMultiple(p, a, b, c, d)
 #define IXVoiceEncoder_SetVoiceMask(p, a, b) p->lpVtbl->SetVoiceMask(p, a, b)
@@ -183,7 +183,7 @@ DECLARE_INTERFACE_(IXVoiceDecoder, XMediaObject)
 #define IXVoiceDecoder_ProcessMultiple(p, a, b, c, d) p->ProcessMultiple(a, b, c, d)
 #define IXVoiceDecoder_GetVoiceProperties(p, a, b) p->GetVoiceProperties(a, b)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define IXVoiceDecoder_ProcessMultiple(p, a, b, c, d) p->lpVtbl->ProcessMultiple(p, a, b, c, d)
 #define IXVoiceDecoder_GetVoiceProperties(p, a, b) p->lpVtbl->GetVoiceProperties(p, a, b)

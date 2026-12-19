@@ -96,8 +96,6 @@ typedef struct _DBGKD_CONTROL_SET {
 // writers to not leave them inadvertantly in their code.
 //
 
-#if !defined(MIDL_PASS)
-#if !defined(RC_INVOKED)
 
 #if _MSC_VER >= 1200
 #pragma warning(push)
@@ -115,8 +113,6 @@ typedef struct _DBGKD_CONTROL_SET {
 #pragma warning(default:4164)   // reenable C4164 warning
 #endif
 
-#endif
-#endif
 
 // end_ntddk end_wdm end_nthal end_winnt end_ntminiport end_wx86
 
@@ -231,7 +227,6 @@ typedef EXCEPTION_REGISTRATION_RECORD *PEXCEPTION_REGISTRATION_RECORD;
 // The following flags control the contents of the CONTEXT structure.
 //
 
-#if !defined(RC_INVOKED)
 
 #define CONTEXT_i386    0x00010000    // this assumes that i386 and
 #define CONTEXT_i486    0x00010000    // i486 have identical context records
@@ -250,7 +245,6 @@ typedef EXCEPTION_REGISTRATION_RECORD *PEXCEPTION_REGISTRATION_RECORD;
 
 // begin_wx86
 
-#endif
 
 #define MAXIMUM_SUPPORTED_EXTENSION     512
 

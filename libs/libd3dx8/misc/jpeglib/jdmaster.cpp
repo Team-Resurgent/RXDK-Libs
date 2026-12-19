@@ -157,7 +157,7 @@ jpeg_calc_output_dimensions (j_decompress_ptr cinfo)
 		    (long) (cinfo->max_v_samp_factor * DCTSIZE));
   }
 
-#else /* !IDCT_SCALING_SUPPORTED */
+#else
 
   /* Hardwire it to "no scaling" */
   cinfo->output_width = cinfo->image_width;

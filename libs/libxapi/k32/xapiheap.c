@@ -230,16 +230,6 @@ HeapWalk(
             //
             // DDESHARE and MOVEABLE are not meaningful on Xbox
             //
-#if 0
-            if (Entry.Flags & BASE_HEAP_FLAG_DDESHARE) {
-                lpEntry->wFlags |= PROCESS_HEAP_ENTRY_DDESHARE;
-                }
-
-            if (Entry.Flags & BASE_HEAP_FLAG_MOVEABLE) {
-                lpEntry->wFlags |= PROCESS_HEAP_ENTRY_MOVEABLE;
-                lpEntry->Block.hMem = (HLOCAL)Entry.Block.Settable;
-                }
-#endif // 0
 
             memset( lpEntry->Block.dwReserved, 0, sizeof( lpEntry->Block.dwReserved ) );
             }

@@ -19,7 +19,7 @@
     #define ASSERT( exp ) \
         if (!(exp)) \
             RtlAssert( #exp, __FILE__, __LINE__, NULL )
-#else  // DBG
+#else
     #define ASSERT( exp )
 #endif // DBG
 #endif // ! ASSERT
@@ -29,61 +29,11 @@
     #define ASSERTMSG( msg, exp ) \
         if (!(exp)) \
             RtlAssert( #exp, __FILE__, __LINE__, msg )
-#else  // DBG
+#else
     #define ASSERTMSG( msg, exp )
 #endif // DBG
 #endif // ! ASSERTMSG
 
-#if 0
-#ifndef RIP
-#if DBG
-    #define RIP(msg)                         \
-        do{ LPCSTR _ = (msg);                \
-            _asm { mov eax, BREAKPOINT_RIP } \
-            _asm { mov ecx, _ }              \
-            _asm { int 2dh }                 \
-            _asm { int 3 }                   \
-        } while(0)
-
-#else  // DBG
-    #define RIP(msg) {}
-#endif // DBG
-#endif  // ! RIP
-
-#ifndef RIP_ON_NOT_TRUE
-#if DBG
-    #define RIP_ON_NOT_TRUE(ApiName, Expression)  \
-        do{                                       \
-            if(!(Expression))                     \
-            {                                     \
-                UCHAR _[512];                     \ 
-                _snprintf(_, sizeof(_), "%s: parameter check failed. (%s) was not true.\n", ApiName, #Expression);\
-                _[511]='\0';                      \
-                _asm { mov eax, BREAKPOINT_RIP }  \
-                _asm { mov ecx, _ }               \
-                _asm { int 2dh }                  \
-                _asm { int 3 }                    \
-            }                                     \
-        }while(0)
-#else  // DBG
-#define RIP_ON_NOT_TRUE(ApiName, Expression)
-#endif // DBG
-#endif  // !RIP_ON_NOT_TRUE
-
-#ifndef RIP_ON_NOT_TRUE_WITH_MESSAGE
-#if DBG
-    #define RIP_ON_NOT_TRUE_WITH_MESSAGE(Expression, Message)  \
-    do{                                                        \
-        if(!(Expression))                                      \
-        {                                                      \
-            RIP(Message);                                      \
-        }                                                      \
-    }while(0)                                   
-#else  // DBG
-    #define RIP_ON_NOT_TRUE_WITH_MESSAGE(Expression, Message)
-#endif // DBG
-#endif  // !RIP_ON_NOT_TRUE_WITH_MESSAGE
-#endif // 0
 
 #define XDBG_ERROR   1
 #define XDBG_WARNING 2
@@ -98,7 +48,7 @@
 #ifndef XDBGPRINT
 #if DBG
 #define XDBGPRINT XDebugPrint
-#else  // DBG
+#else
 #define XDBGPRINT 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGPRINT
@@ -106,7 +56,7 @@
 #ifndef XDBGERR
 #if DBG && (XDBG_COMPILE_LEVEL >= XDBG_ERROR)
 #define XDBGERR XDebugError
-#else  // DBG
+#else
 #define XDBGERR 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGERR
@@ -114,7 +64,7 @@
 #ifndef XDBGWRN
 #if DBG && (XDBG_COMPILE_LEVEL >= XDBG_WARNING)
 #define XDBGWRN XDebugWarning
-#else  // DBG
+#else
 #define XDBGWRN 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGWRN
@@ -122,7 +72,7 @@
 #ifndef XDBGTRC
 #if DBG && (XDBG_COMPILE_LEVEL >= XDBG_TRACE)
 #define XDBGTRC XDebugTrace
-#else  // DBG
+#else
 #define XDBGTRC 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGTRC
@@ -130,7 +80,7 @@
 #ifndef XDBGENT
 #if DBG && (XDBG_COMPILE_LEVEL >= XDBG_ENTRY)
 #define XDBGENT XDebugEntry
-#else  // DBG
+#else
 #define XDBGENT 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGENT
@@ -138,7 +88,7 @@
 #ifndef XDBGEXT
 #if DBG && (XDBG_COMPILE_LEVEL >= XDBG_EXIT)
 #define XDBGEXT XDebugExit
-#else  // DBG
+#else
 #define XDBGEXT 1 ? (void)0 : (void)
 #endif // DBG
 #endif // ! XDBGEXT
@@ -149,7 +99,7 @@ extern "C" {
 
 #ifdef _NTSYSTEM_
 #define XKERNELAPI
-#else  // _NTSYSTEM_
+#else
 #define XKERNELAPI     DECLSPEC_IMPORT
 #endif // _NTSYSTEM_
 

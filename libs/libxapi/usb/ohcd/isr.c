@@ -284,7 +284,7 @@ Return Value:
         {
             doneHead = OHCD_fPoolFindLostDoneHead(deviceExtension);
         }
-#else 
+#else
         ASSERT(doneHead && "Xbox hardware should not have this bug");
 #endif
         //

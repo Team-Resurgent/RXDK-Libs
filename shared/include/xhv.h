@@ -268,7 +268,7 @@ DECLARE_INTERFACE(ITitleXHV)
 #define ITitleXHV_VoiceMailDataReady(p, a, b, c) p->VoiceMailDataReady(a, b, c)
 #define ITitleXHV_VoiceMailStopped(p, a) p->VoiceMailStopped(a)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define ITitleXHV_LocalChatDataReady(p, a, b, c) p->lpVtbl->LocalChatDataReady(p, a, b, c)
 #define ITitleXHV_CommunicatorStatusUpdate(p, a, b) p->lpVtbl->CommunicatorStatusUpdate(p, a, b)

@@ -43,7 +43,7 @@ lstrcmpA(
     LPCSTR lpString1,
     LPCSTR lpString2
     )
-#else  // LCOMPATA
+#else
 lstrcmpW(
     LPCWSTR lpString1,
     LPCWSTR lpString2
@@ -96,7 +96,7 @@ lstrcmpW(
             //
 #ifdef LCOMPATA
             return ( strcmp(lpString1, lpString2) );
-#else  // LCOMPATA
+#else
             return ( wcscmp(lpString1, lpString2) );
 #endif // LCOMPATA
         }
@@ -124,7 +124,7 @@ lstrcmpiA(
     LPCSTR lpString1,
     LPCSTR lpString2
     )
-#else  // LCOMPATA
+#else
 lstrcmpiW(
     LPCWSTR lpString1,
     LPCWSTR lpString2
@@ -177,7 +177,7 @@ lstrcmpiW(
             //
 #ifdef LCOMPATA
             return ( _stricmp(lpString1, lpString2) );
-#else  // LCOMPATA
+#else
             return ( _wcsicmp(lpString1, lpString2) );
 #endif // LCOMPATA
         }
@@ -206,7 +206,7 @@ lstrcpyA(
     LPSTR lpString1,
     LPCSTR lpString2
     )
-#else  // LCOMPATA
+#else
 LPWSTR
 APIENTRY
 lstrcpyW(
@@ -218,7 +218,7 @@ lstrcpyW(
     RXDK_SEH_TRY {
 #ifdef LCOMPATA
         return strcpy(lpString1, lpString2);
-#else  // LCOMPATA
+#else
         return wcscpy(lpString1, lpString2);
 #endif // LCOMPATA
     }
@@ -235,7 +235,7 @@ lstrcpynA(
     LPCSTR lpString2,
     int iMaxLength
     )
-#else  // LCOMPATA
+#else
 LPWSTR
 APIENTRY
 lstrcpynW(
@@ -247,14 +247,14 @@ lstrcpynW(
 {
 #ifdef LCOMPATA
     LPSTR src,dst;
-#else  // LCOMPATA
+#else
     LPWSTR src,dst;
 #endif // LCOMPATA
 
     RXDK_SEH_TRY {
 #ifdef LCOMPATA
         src = (LPSTR)lpString2;
-#else  // LCOMPATA
+#else
         src = (LPWSTR)lpString2;
 #endif // LCOMPATA
         dst = lpString1;
@@ -267,7 +267,7 @@ lstrcpynW(
             if ( iMaxLength ) {
 #ifdef LCOMPATA
                 *dst = '\0';
-#else  // LCOMPATA
+#else
                 *dst = L'\0';
 #endif // LCOMPATA
                 }
@@ -275,7 +275,7 @@ lstrcpynW(
                 dst--;
 #ifdef LCOMPATA
                 *dst = '\0';
-#else  // LCOMPATA
+#else
                 *dst = L'\0';
 #endif // LCOMPATA
                 }
@@ -295,7 +295,7 @@ lstrcatA(
     LPSTR lpString1,
     LPCSTR lpString2
     )
-#else  // LCOMPATA
+#else
 LPWSTR
 APIENTRY
 lstrcatW(
@@ -307,7 +307,7 @@ lstrcatW(
     RXDK_SEH_TRY {
 #ifdef LCOMPATA
         return strcat(lpString1, lpString2);
-#else  // LCOMPATA
+#else
         return wcscat(lpString1, lpString2);
 #endif // LCOMPATA
     }
@@ -322,7 +322,7 @@ APIENTRY
 lstrlenA(
     LPCSTR lpString
     )
-#else  // LCOMPATA
+#else
 lstrlenW(
     LPCWSTR lpString
     )
@@ -333,7 +333,7 @@ lstrlenW(
     RXDK_SEH_TRY {
 #ifdef LCOMPATA
         return strlen(lpString);
-#else  // LCOMPATA
+#else
         return wcslen(lpString);
 #endif // LCOMPATA
     }

@@ -27,7 +27,7 @@ extern CRITICAL_SECTION XapiMountMUCriticalSection;
 extern ULONG g_XapiCurrentUserDevices;
 #endif
 
-#else  // XAPILIBP
+#else
 
 INITIALIZED_CRITICAL_SECTION(XapiMountMUCriticalSection);
 

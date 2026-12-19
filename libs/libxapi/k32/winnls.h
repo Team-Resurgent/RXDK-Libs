@@ -26,9 +26,6 @@ extern "C" {
 
 #ifndef NONLS
 
-#ifdef _MAC
-#include <macwin32.h>
-#endif
 
 
 
@@ -825,7 +822,7 @@ typedef BOOL (CALLBACK* TIMEFMT_ENUMPROCW)(LPWSTR);
 typedef BOOL (CALLBACK* CALINFO_ENUMPROCW)(LPWSTR);
 typedef BOOL (CALLBACK* CALINFO_ENUMPROCEXW)(LPWSTR, CALID);
 
-#else // !STRICT
+#else
 
 typedef FARPROC LANGUAGEGROUP_ENUMPROCA;
 typedef FARPROC LANGGROUPLOCALE_ENUMPROCA;

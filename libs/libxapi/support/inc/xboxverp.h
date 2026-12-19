@@ -42,9 +42,6 @@
 #define VER_WEB_YEAR_MONTH          02apr       // Format: YYmmm (Used for website URLs on xds.xbox.com for the current relnotes)
 
 /* Define the _XTL_VER constant that will end up in xtl.h */
-#if 0
-#define _XTL_VER                   6800        // xtl (inactive: nothing gates on this)
-#endif
 
 /* Define the minimum library version that we will approve (3911 == August Final). */
 #define MINIMUM_APPROVED_XTL_VER    3911
@@ -100,18 +97,9 @@
 #define VER_FILEFLAGS               (VER_PRERELEASE|VER_DEBUG|VER_PRIVATE)
 
 // @@BEGIN_DDKSPLIT
-#if 0
-// @@END_DDKSPLIT
-#define VER_COMPANYNAME_STR         "Windows (R) Xbox DDK provider"
-#define VER_PRODUCTNAME_STR         "Windows (R) Xbox DDK driver"
-#define VER_LEGALTRADEMARKS_STR     \
-"Windows (R) is a registered trademark of Microsoft Corporation."
-// @@BEGIN_DDKSPLIT
-#else
 
 #define VER_COMPANYNAME_STR         "Microsoft Corporation"
 #define VER_PRODUCTNAME_STR         "Microsoft(R) Xbox(TM)"
 #define VER_LEGALTRADEMARKS_STR     \
 "Microsoft(R) is a registered trademark of Microsoft Corporation. Xbox(TM) is a trademark of Microsoft Corporation."
-#endif
 // @@END_DDKSPLIT

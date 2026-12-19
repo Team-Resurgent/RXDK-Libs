@@ -36,61 +36,6 @@ INT CXnIp::IpQosListen(const XNKID * pxnkid, const BYTE * pb, UINT cb, DWORD dwB
 
     RaiseToDpc();
 
-#if 0
-    CKeyReg * pKeyReg = KeyRegLookup(pxnkid);
-
-    if (pKeyReg == NULL)
-    {
-        TraceSz1(qosWarn, "IpQosListen - XNKID %s is not registered",
-                 HexStr(pxnkid->ab, sizeof(pxnkid->ab)));
-        return(WSAEINVAL);
-    }
-
-    if (dwFlags & XNET_QOS_LISTEN_SET_DATA)
-    {
-        if (cb > (UINT)(cfgQosDataLimitDiv4 * 4))
-        {
-            TraceSz3(qosWarn, "IpQosListen - cb is %d bytes but cfgQosDataLimit is %d (%d bytes)",
-                     cb, cfgQosDataLimitDiv4, cfgQosDataLimitDiv4 * 4);
-            return(WSAEMSGSIZE);
-        }
-
-        BYTE * pbQos = NULL;
-
-        if (cb > 0)
-        {
-            pbQos = (BYTE *)SysAlloc(cb, PTAG_QosData);
-
-            if (pbQos == NULL)
-            {
-                TraceSz1(qosWarn, "IpSetListen - Out of memory allocating QosData (%d bytes)", cb);
-                return(WSAENOBUFS);
-            }
-
-            memcpy(pbQos, pb, cb);
-        }
-
-        SysFree(pKeyReg->_pbQos);
-
-        pKeyReg->_pbQos = pbQos;
-        pKeyReg->_cbQos = cb;
-    }
-
-    if (dwFlags & XNET_QOS_LISTEN_SET_BITSPERSEC)
-    {
-        //@@@ Implement me
-    }
-
-    if (dwFlags & XNET_QOS_LISTEN_ENABLE)
-    {
-        //@@@ Implement me
-    }
-
-    if (dwFlags & XNET_QOS_LISTEN_DISABLE)
-    {
-        //@@@ Implement me
-    }
-#endif
 
     return(0);
 }

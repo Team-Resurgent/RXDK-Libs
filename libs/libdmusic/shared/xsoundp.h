@@ -122,7 +122,7 @@ DECLARE_INTERFACE_(IDirectSoundPrivate, IUnknown)
 
 #if !defined(__cplusplus) || defined(CINTERFACE)
 #define IDirectSoundPrivate_AllocSink(p,a,b)            (p)->lpVtbl->AllocSink(p,a,b)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundPrivate_AllocSink(p,a,b)            (p)->AllocSink(a,b)
 #endif // !defined(__cplusplus) || defined(CINTERFACE)
 
@@ -160,7 +160,7 @@ DECLARE_INTERFACE_(IDirectSoundSynthSink, IUnknown)
 #define IDirectSoundSynthSink_SampleToRefTime(p,a,b)    (p)->lpVtbl->SampleToRefTime(p,a,b)
 #define IDirectSoundSynthSink_RefToSampleTime(p,a,b)    (p)->lpVtbl->RefToSampleTime(p,a,b)
 #define IDirectSoundSynthSink_GetFormat(p,a,b)          (p)->lpVtbl->GetFormat(p,a,b)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundSynthSink_GetLatencyClock(p,a)      (p)->GetLatencyClock(a)
 #define IDirectSoundSynthSink_Activate(p,a)             (p)->Activate(a)
 #define IDirectSoundSynthSink_SampleToRefTime(p,a,b)    (p)->SampleToRefTime(a,b)
@@ -214,7 +214,7 @@ DECLARE_INTERFACE_(IDirectSoundConnect, IUnknown)
 #define IDirectSoundConnect_GetBusIDs(p,a,b,c)                  (p)->lpVtbl->GetBusIDs(p,a,b,c)
 #define IDirectSoundConnect_GetFunctionalID(p,a,b)              (p)->lpVtbl->GetFunctionalID(p,a,b)
 #define IDirectSoundConnect_GetSoundBufferBusIDs(p,a,b,c,d)     (p)->lpVtbl->GetSoundBufferBusIDs(p,a,b,c,d)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundConnect_AddSource(p,a)                      (p)->AddSource(a)
 #define IDirectSoundConnect_RemoveSource(p,a)                   (p)->RemoveSource(a)
 #define IDirectSoundConnect_SetMasterClock(p,a)                 (p)->SetMasterClock(a)
@@ -254,7 +254,7 @@ DECLARE_INTERFACE_(IDirectSoundSinkSync, IUnknown)
 
 #if !defined(__cplusplus) || defined(CINTERFACE)
 #define IDirectSoundSinkSync_SetClockOffset(p,a)    (p)->lpVtbl->SetClockOffset(p,a)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundSinkSync_SetClockOffset(p,a)    (p)->SetClockOffset(a)
 #endif // !defined(__cplusplus) || defined(CINTERFACE)
 
@@ -292,7 +292,7 @@ DECLARE_INTERFACE_(IDirectSoundSource, IUnknown)
 #define IDirectSoundSource_Seek(p,a)                (p)->lpVtbl->Seek(p,a)
 #define IDirectSoundSource_Read(p,a,b,c,d,e)        (p)->lpVtbl->Read(p,a,b,c,d,e)
 #define IDirectSoundSource_GetSize(p,a)             (p)->lpVtbl->GetSize(p,a)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundSource_SetSink(p,a)             (p)->SetSink(a)
 #define IDirectSoundSource_GetFormat(p,a,b)         (p)->GetFormat(a,b)
 #define IDirectSoundSource_Seek(p,a)                (p)->Seek(a)
@@ -333,7 +333,7 @@ DECLARE_INTERFACE_(IDirectSoundWave, IUnknown)
 #define IDirectSoundWave_CreateSource(p,a,b,c)      (p)->lpVtbl->CreateSource(p,a,b,c)
 #define IDirectSoundWave_GetFormat(p,a,b)           (p)->lpVtbl->GetFormat(p,a,b)
 #define IDirectSoundWave_GetStreamingParms(p,a,b)   (p)->lpVtbl->GetStreamingParms(p,a,b)
-#else // !defined(__cplusplus) || defined(CINTERFACE)
+#else
 #define IDirectSoundWave_CreateSource(p,a,b,c)      (p)->CreateSource(a,b,c)
 #define IDirectSoundWave_GetFormat(p,a,b)           (p)->GetFormat(a,b)
 #define IDirectSoundWave_GetStreamingParms(p,a,b)   (p)->GetStreamingParms(a,b)

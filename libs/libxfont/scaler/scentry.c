@@ -985,7 +985,7 @@ FS_PUBLIC int32 fsc_CalcGrayMap(
 	return NO_ERR;
 }
 
-#else                                   /* if grayscale is disabled */
+#else
 
 FS_PUBLIC int32 fsc_OverScaleOutline( 
 		ContourList* pclContour,        /* glyph outline */

@@ -196,7 +196,7 @@
 #define GSA0    pLocalGS
 #define GSA     pLocalGS,
 #define LocalGS (*pLocalGS)
-#else 
+#else
 #define GSP0    void
 #define GSP
 #define GSA0
@@ -1368,7 +1368,7 @@ void PUSH_CHECK (F26Dot6* stackPtr)
 				(localGS).inSubPixelDirection = RunningSubPixel((localGS).globalGS) && InSubPixelDirection(localGS);							\
 				par->RoundValue = itrp_RoundFunction[(localGS).inSubPixelDirection && (Tuned4SubPixel((localGS).globalGS) || (localGS).globalGS->pgmIndex != PREPROGRAM)][par->roundState];	\
 			}
-	#else
+#else
 		#define UpdateRoundFunctionByProjectionVector(localGS)											\
 			{																							\
 				fnt_ParameterBlock *par = &(localGS).globalGS->localParBlock;							\
@@ -5278,7 +5278,7 @@ FS_PRIVATE uint8* itrp_NPUSHW (IPARAM)
 	return pbyInst;
   }
 
-#else           /* debug */
+#else
 
   FS_PRIVATE uint8* itrp_DEBUG (IPARAM)
   {
@@ -6228,7 +6228,7 @@ FS_PRIVATE uint8* itrp_MIRP (IPARAM)
 					// round off respects cvt cut-in, but native sp fonts do cvt cut-in test in the usual place
 					CVTCI(pb,fxMoveDist,fxOutlineDist,CVT_CUT_IN_OVERSCALE);
 				}
-#else			
+#else
 				// round off doesn't respect cvt cut-in, hence cvt cut-in test in the usual place
 				CVTCI(pb,fxMoveDist,fxOutlineDist,CVT_CUT_IN_OVERSCALE);
 #endif				
@@ -6290,7 +6290,7 @@ FS_PRIVATE uint8* itrp_MIRP (IPARAM)
 					// round off respects cvt cut-in, but native sp fonts do cvt cut-in test in the usual place
 					CVTCI(pb,fxMoveDist,fxOutlineDist,CVT_CUT_IN_OVERSCALE);
 				}
-#else			
+#else
 				// round off doesn't respect cvt cut-in, hence cvt cut-in test in the usual place
 				CVTCI(pb,fxMoveDist,fxOutlineDist,CVT_CUT_IN_OVERSCALE);
 #endif				

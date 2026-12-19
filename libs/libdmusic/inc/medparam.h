@@ -234,7 +234,7 @@ EXTERN_C const IID IID_IMediaParamInfo;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IMediaParamInfoVtbl
     {
@@ -446,7 +446,7 @@ EXTERN_C const IID IID_IMediaParams;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IMediaParamsVtbl
     {
@@ -636,7 +636,7 @@ EXTERN_C const IID IID_IMediaParamsRecordNotify;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IMediaParamsRecordNotifyVtbl
     {
@@ -807,7 +807,7 @@ EXTERN_C const IID IID_IMediaParamsRecord;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IMediaParamsRecordVtbl
     {

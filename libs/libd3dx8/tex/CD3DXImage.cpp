@@ -279,10 +279,6 @@ HRESULT CD3DXImage::LoadDIB(LPCVOID pvData, DWORD cbData)
             break;
 
         case 24:
-#if 0
-            Format = D3DFMT_R8G8B8;
-            break;
-#endif
         case 32:
             Format = D3DFMT_X8R8G8B8;
             break;
@@ -318,19 +314,11 @@ HRESULT CD3DXImage::LoadDIB(LPCVOID pvData, DWORD cbData)
 
             else if(dwB == 0x000f && dwG == 0x00f0 && dwR == 0x0f00 && dwA == 0xf000)
                 Format = D3DFMT_A4R4G4B4;
-#if 0
-            else if(dwB == 0x0003 && dwG == 0x001c && dwR == 0x00e0 && dwA == 0xff00)
-                Format = D3DFMT_A8R3G3B2;
-#endif
             break;
 
         case 24:
             if(dwB == 0x0000ff && dwG == 0x00ff00 && dwR == 0xff0000 && dwA == 0x000000)
-#if 0                
-                Format = D3DFMT_R8G8B8;
-#else
                 Format = D3DFMT_X8R8G8B8;
-#endif
             break;
 
         case 32:
@@ -419,7 +407,6 @@ HRESULT CD3DXImage::LoadDIB(LPCVOID pvData, DWORD cbData)
     m_Rect.top    = 0;
     m_Rect.right  = (DWORD)dwWidth;
     m_Rect.bottom = (DWORD)dwHeight;
-#if 1
     if (pIH->biBitCount == 24 && Format == D3DFMT_X8R8G8B8)
     {
         UNALIGNED BYTE* pbSrc;
@@ -465,7 +452,6 @@ HRESULT CD3DXImage::LoadDIB(LPCVOID pvData, DWORD cbData)
 
         return S_OK;
     }
-#endif
     if(pIH->biHeight < 0 && pIH->biBitCount >= 8)
     {
         // The data is in the correct format already in the file..
@@ -1798,10 +1784,6 @@ HRESULT CD3DXImage::LoadDDS(LPCVOID pvData, DWORD cbData)
 
 		    case D3DFMT_DXT2:
 		    case D3DFMT_DXT4:
-#if 0
-		    case D3DFMT_DXT3:
-		    case D3DFMT_DXT5:
-#endif
                 cbPitch = ((Rect.right + 3) >> 2) * 16;
                 cbArea = cbPitch * ((Rect.bottom + 3) >> 2);
                 break;

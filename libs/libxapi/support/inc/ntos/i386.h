@@ -1246,7 +1246,6 @@ InterlockedCompareExchange(
 
 #pragma warning(disable:4035)               // wdm re-enable below
 
-#if !defined(MIDL_PASS) // wdm
 
 #if !defined(NO_INTERLOCKED_INTRINSICS)
 #if defined(NT_UP)
@@ -1427,7 +1426,6 @@ InterlockedCompareExchange(
     (PVOID)InterlockedCompareExchange((PLONG)Destination, (LONG)ExChange, (LONG)Comperand)
 
 #endif      // wdm
-#endif
 #endif
 
 #pragma warning(default:4035)   // wdm

@@ -363,14 +363,6 @@ HRESULT CD3DXBlt::BltBox2D()
 
         switch(m_pSrc->m_Format)
         {
-#if 0
-        case D3DFMT_R8G8B8:   hr = BltBox2D_R8G8B8();   break;
-        case D3DFMT_R3G3B2:   hr = BltBox2D_R3G3B2();   break;
-        case D3DFMT_A8R3G3B2: hr = BltBox2D_A8R3G3B2(); break;
-        case D3DFMT_X4R4G4B4: hr = BltBox2D_X4R4G4B4(); break;
-        case D3DFMT_A8P8:     hr = BltBox2D_A8P8();     break;
-        case D3DFMT_A4L4:     hr = BltBox2D_A4L4();     break;
-#endif
         case D3DFMT_A8R8G8B8: hr = BltBox2D_A8R8G8B8(); break;
         case D3DFMT_X8R8G8B8: hr = BltBox2D_X8R8G8B8(); break;
         case D3DFMT_R5G6B5:   hr = BltBox2D_R5G6B5();   break;
@@ -1585,16 +1577,10 @@ HRESULT CD3DXBlt::BltSame_DXTn()
         break;
 
     case D3DFMT_DXT2:
-#if 0
-    case D3DFMT_DXT3:
-#endif
         cbBlock = sizeof(S3TCBlockAlpha4);
         break;
 
     case D3DFMT_DXT4:
-#if 0
-    case D3DFMT_DXT5:
-#endif
         cbBlock = sizeof(S3TCBlockAlpha3);
         break;
 
@@ -1850,35 +1836,6 @@ CD3DXBlt::BltBox2D_A4R4G4B4()
 HRESULT 
 CD3DXBlt::BltBox2D_R3G3B2() 
 {
-#if 0
-    UINT8 *pubDest   = (UINT8 *) m_pDest->m_pbData;
-    UINT8 *pubSrc    = (UINT8 *) m_pSrc->m_pbData;
-    UINT8 *pubSrcLim = (UINT8 *) (m_pSrc->m_pbData + m_pSrc->m_uPitch * m_pSrc->m_uHeight);
-
-    while(pubSrc < pubSrcLim)
-    {
-        UINT8 *pub     = pubDest;
-        UINT8 *pubA    = pubSrc;
-        UINT8 *pubB    = (UINT8 *) ((BYTE *) pubA + m_pSrc->m_uPitch);
-        UINT8 *pubALim = pubA + m_pSrc->m_uWidth;
-
-        while(pubA < pubALim)
-        {
-            *pub++ = (UINT8) ((((((UINT32) pubA[0] & 0xe3) + ((UINT32) pubA[1] & 0xe3) + 
-                                 ((UINT32) pubB[0] & 0xe3) + ((UINT32) pubB[1] & 0xe3) + 0x42) & (0xe3 << 2)) |
-
-                               ((((UINT32) pubA[0] & 0x1c) + ((UINT32) pubA[1] & 0x1c) + 
-                                 ((UINT32) pubB[0] & 0x1c) + ((UINT32) pubB[1] & 0x1c) + 0x08) & (0x1c << 2))) >> 2);
-
-            pubA += 2;
-            pubB += 2;
-        }
-
-        pubDest = (UINT8 *) ((BYTE *) pubDest + m_pDest->m_uPitch);
-        pubSrc  = (UINT8 *) ((BYTE *) pubSrc + m_pSrc->m_uPitch + m_pSrc->m_uPitch);
-    }
-    return S_OK;
-#endif
     return E_NOTIMPL;
 }
 
@@ -1917,35 +1874,6 @@ CD3DXBlt::BltBox2D_A8()
 HRESULT 
 CD3DXBlt::BltBox2D_A8R3G3B2()
 {
-#if 0
-    UINT16 *pusDest   = (UINT16 *) m_pDest->m_pbData;
-    UINT16 *pusSrc    = (UINT16 *) m_pSrc->m_pbData;
-    UINT16 *pusSrcLim = (UINT16 *) (m_pSrc->m_pbData + m_pSrc->m_uPitch * m_pSrc->m_uHeight);
-
-    while(pusSrc < pusSrcLim)
-    {
-        UINT16 *pus     = pusDest;
-        UINT16 *pusA    = pusSrc;
-        UINT16 *pusB    = (UINT16 *) ((BYTE *) pusA + m_pSrc->m_uPitch);
-        UINT16 *pusALim = pusA + m_pSrc->m_uWidth;
-
-        while(pusA < pusALim)
-        {
-            *pus++ = (UINT16) ((((((UINT32) pusA[0] & 0x00e3) + ((UINT32) pusA[1] & 0x00e3) + 
-                                  ((UINT32) pusB[0] & 0x00e3) + ((UINT32) pusB[1] & 0x00e3) + 0x0042) & (0x00e3 << 2)) |
-
-                                ((((UINT32) pusA[0] & 0xff1c) + ((UINT32) pusA[1] & 0xff1c) + 
-                                  ((UINT32) pusB[0] & 0xff1c) + ((UINT32) pusB[1] & 0xff1c) + 0x0208) & (0xff1c << 2))) >> 2);
-
-            pusA += 2;
-            pusB += 2;
-        }
-
-        pusDest = (UINT16 *) ((BYTE *) pusDest + m_pDest->m_uPitch);
-        pusSrc  = (UINT16 *) ((BYTE *) pusSrc + m_pSrc->m_uPitch + m_pSrc->m_uPitch);
-    }
-    return S_OK;
-#endif
     return E_NOTIMPL;
 }
 
@@ -1953,35 +1881,6 @@ CD3DXBlt::BltBox2D_A8R3G3B2()
 HRESULT 
 CD3DXBlt::BltBox2D_X4R4G4B4()
 {
-#if 0
-    UINT16 *pusDest   = (UINT16 *) m_pDest->m_pbData;
-    UINT16 *pusSrc    = (UINT16 *) m_pSrc->m_pbData;
-    UINT16 *pusSrcLim = (UINT16 *) (m_pSrc->m_pbData + m_pSrc->m_uPitch * m_pSrc->m_uHeight);
-
-    while(pusSrc < pusSrcLim)
-    {
-        UINT16 *pus     = pusDest;
-        UINT16 *pusA    = pusSrc;
-        UINT16 *pusB    = (UINT16 *) ((BYTE *) pusA + m_pSrc->m_uPitch);
-        UINT16 *pusALim = pusA + m_pSrc->m_uWidth;
-
-        while(pusA < pusALim)
-        {
-            *pus++ = (UINT16) ((((((UINT32) pusA[0] & 0x0f0f) + ((UINT32) pusA[1] & 0x0f0f) + 
-                                  ((UINT32) pusB[0] & 0x0f0f) + ((UINT32) pusB[1] & 0x0f0f) + 0x0202) & (0x0f0f << 2)) |
-
-                                ((((UINT32) pusA[0] & 0x00f0) + ((UINT32) pusA[1] & 0x00f0) + 
-                                  ((UINT32) pusB[0] & 0x00f0) + ((UINT32) pusB[1] & 0x00f0) + 0x0020) & (0x00f0 << 2))) >> 2);
-
-            pusA += 2;
-            pusB += 2;
-        }
-
-        pusDest = (UINT16 *) ((BYTE *) pusDest + m_pDest->m_uPitch);
-        pusSrc  = (UINT16 *) ((BYTE *) pusSrc + m_pSrc->m_uPitch + m_pSrc->m_uPitch);
-    }
-    return S_OK;
-#endif
     return E_NOTIMPL;
 }
 
@@ -2037,35 +1936,6 @@ CD3DXBlt::BltBox2D_A8L8()
 HRESULT 
 CD3DXBlt::BltBox2D_A4L4()
 {
-#if 0
-    UINT8 *pubDest   = (UINT8 *) m_pDest->m_pbData;
-    UINT8 *pubSrc    = (UINT8 *) m_pSrc->m_pbData;
-    UINT8 *pubSrcLim = (UINT8 *) (m_pSrc->m_pbData + m_pSrc->m_uPitch * m_pSrc->m_uHeight);
-
-    while(pubSrc < pubSrcLim)
-    {
-        UINT8 *pub     = pubDest;
-        UINT8 *pubA    = pubSrc;
-        UINT8 *pubB    = (UINT8 *) ((BYTE *) pubA + m_pSrc->m_uPitch);
-        UINT8 *pubALim = pubA + m_pSrc->m_uWidth;
-
-        while(pubA < pubALim)
-        {
-            *pub++ = (UINT8) ((((((UINT32) pubA[0] & 0x0f) + ((UINT32) pubA[1] & 0x0f) + 
-                                 ((UINT32) pubB[0] & 0x0f) + ((UINT32) pubB[1] & 0x0f) + 0x02) & (0x0f << 2)) |
-
-                               ((((UINT32) pubA[0] & 0xf0) + ((UINT32) pubA[1] & 0xf0) + 
-                                 ((UINT32) pubB[0] & 0xf0) + ((UINT32) pubB[1] & 0xf0) + 0x20) & (0xf0 << 2))) >> 2);
-
-            pubA += 2;
-            pubB += 2;
-        }
-
-        pubDest = (UINT8 *) ((BYTE *) pubDest + m_pDest->m_uPitch);
-        pubSrc  = (UINT8 *) ((BYTE *) pubSrc + m_pSrc->m_uPitch + m_pSrc->m_uPitch);
-    }
-    return S_OK;
-#endif
     return E_NOTIMPL;
 }
 

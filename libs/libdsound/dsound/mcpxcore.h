@@ -76,14 +76,14 @@ DEFINETYPE(MCPX_VOICE_HANDLE, WORD);
 
 #ifdef MCPX_LOG_APU_WRITES
 #define DPF_MCPX_APU_WRITE DPF_ABSOLUTE
-#else // MCPX_LOG_APU_WRITES
+#else
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DPF_MCPX_APU_WRITE(...)
 #endif // MCPX_LOG_APU_WRITES
 
 #ifdef MCPX_LOG_APU_READS
 #define DPF_MCPX_APU_READ DPF_ABSOLUTE
-#else // MCPX_LOG_APU_READS
+#else
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DPF_MCPX_APU_READ(...)
 #endif // MCPX_LOG_APU_READS
@@ -112,7 +112,7 @@ DEFINETYPE(MCPX_VOICE_HANDLE, WORD);
 
 #ifdef MCPX_LOG_VP_WRITES
 #define DPF_MCPX_VP_WRITE DPF_ABSOLUTE
-#else // MCPX_LOG_VP_WRITES
+#else
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DPF_MCPX_VP_WRITE(...)
 #endif // MCPX_LOG_VP_WRITES
@@ -150,14 +150,14 @@ DEFINETYPE(MCPX_VOICE_HANDLE, WORD);
 
 #ifdef MCPX_LOG_VOICE_STRUCT_READS
 #define DPF_MCPX_VOICE_STRUCT_READ DPF_ABSOLUTE
-#else // MCPX_LOG_VOICE_STRUCT_READS
+#else
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DPF_MCPX_VOICE_STRUCT_READ(...)
 #endif // MCPX_LOG_VOICE_STRUCT_READS
 
 #ifdef MCPX_LOG_VOICE_STRUCT_WRITES
 #define DPF_MCPX_VOICE_STRUCT_WRITE DPF_ABSOLUTE
-#else // MCPX_LOG_VOICE_STRUCT_WRITES
+#else
 /* RXDK: variadic no-op; clang errors on extra args to a 0-arity macro (MSVC C4002). */
 #define DPF_MCPX_VOICE_STRUCT_WRITE(...)
 #endif // MCPX_LOG_VOICE_STRUCT_WRITES

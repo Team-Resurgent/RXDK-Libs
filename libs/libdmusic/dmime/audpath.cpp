@@ -570,7 +570,7 @@ HRESULT CBufferManager::CreateBuffer(CBufferConfig *pConfig, CBufferConfig ** pp
                         Trace(1,"Error: Failed creation of buffer defined in audio path configuration file.\n");
                     }
                 }
-#else   // XBOX
+#else
                 // Predefined buffer type?
                 if (pConfig->m_BufferHeader.dwFlags & DMUS_BUFFERF_DEFINED)
                 {
@@ -934,7 +934,7 @@ HRESULT CBufferConfig::Load(IStream *pStream)
         }
     }
     return hr;
-#else // XBOX
+#else
     Trace(1,"Error: Attempt to load an effects configuration within an AudioPath. XBOX does not support these yet. File load will fail.\n");
 	return E_FAIL;
 #endif
@@ -1782,7 +1782,7 @@ STDMETHODIMP CAudioPath::GetObjectInPath( DWORD dwPChannel,DWORD dwStage,
                                                 hr = pBuffer8->GetObjectInPath(guidObject,dwIndex,iidInterface,ppObject);
                                                 pBuffer8->Release();
                                             }
-#else // XBOX
+#else
 											hr = E_FAIL; // TODO: What's the right thing to do here?
 #endif // XBOX
                                         }
@@ -1841,7 +1841,7 @@ STDMETHODIMP CAudioPath::GetObjectInPath( DWORD dwPChannel,DWORD dwStage,
                                     hr = pBuffer8->GetObjectInPath(guidObject,dwIndex,iidInterface,ppObject);
                                     pBuffer8->Release();
                                 }
-#else // XBOX
+#else
 								hr = E_FAIL; // TODO: What's the right thing to do here?
 #endif // XBOX
                             }

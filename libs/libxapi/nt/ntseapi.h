@@ -239,11 +239,7 @@ typedef struct _SID {
    UCHAR Revision;
    UCHAR SubAuthorityCount;
    SID_IDENTIFIER_AUTHORITY IdentifierAuthority;
-#ifdef MIDL_PASS
-   [size_is(SubAuthorityCount)] ULONG SubAuthority[*];
-#else // MIDL_PASS
    ULONG SubAuthority[ANYSIZE_ARRAY];
-#endif // MIDL_PASS
 } SID, *PISID;
 #endif
 

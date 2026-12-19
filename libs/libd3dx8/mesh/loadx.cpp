@@ -480,7 +480,6 @@ HRESULT LoadMeshes
 
         cVertices = ptmMeshNew->GetNumVertices();
 
-#if 1
         for (iVert = 0; iVert < cVertices; iVert++)
         {
             pvPoint = cfvf.GetArrayElem(pvPoints, iVert);
@@ -497,7 +496,6 @@ HRESULT LoadMeshes
                 D3DXVec3Normalize(pvVertexCur, pvVertexCur);
             }
         }
-#endif
         pVertexBuffer->Unlock();
         pvPoints = NULL;
         GXRELEASE(pVertexBuffer);
@@ -618,15 +616,6 @@ HRESULT WINAPI D3DXLoadMeshFromX
     if (pcmatOut == NULL)
         pcmatOut = &cmatDummy;
 
-#if 0
-    // Create Xfile parser
-    if(!(hXof = (HINSTANCE) GetModuleHandle("d3dxof.dll")) &&
-       !(hXof = (HINSTANCE) LoadLibrary("d3dxof.dll")))
-    {
-        hr = HRESULT_FROM_WIN32(GetLastError());
-        goto e_Exit;
-    }
-#endif
     if(!(pfnDirectXFileCreate = (LPDIRECTXFILECREATE)DirectXFileCreate))
     {
         hr = HRESULT_FROM_WIN32(GetLastError());
@@ -1241,27 +1230,13 @@ HRESULT WINAPI D3DXLoadMeshFromXofEx
                         goto e_Exit;
                     }
 
-#if 1
                     for (iTriangle = 0; iTriangle < cTriangles; iTriangle++)
                     {
                         rglfFaces[iTriangle].m_attr = rglfFaces[iTriangle].m_matid;
 
                         rglfFaces[iTriangle].m_bAttributeSpecified = true;
                     }
-#endif
 
-#if 0
-                    // UNDONE UNDONE - should make an options
-                    // GXASSERT(0);
-                    //   copy the material color to the face color
-                    for (iTriangle = 0; iTriangle < cTriangles; iTriangle++)
-                    {
-                        rglfFaces[iTriangle].m_colorFace =
-                            *(D3DXCOLOR*)&(rgmatMaterials[rglfFaces[iTriangle].m_matid].MatD3D.Diffuse);
-
-                        rglfFaces[iTriangle].m_bColorSpecified = true;
-                    }
-#endif
                 }
             }
             else if ((*type == DXFILEOBJ_PMInfo) && (ppbPMData != NULL))
@@ -1527,15 +1502,6 @@ HRESULT WINAPI
         hr = D3DERR_INVALIDCALL;
         goto e_Exit;
     }
-#if 0
-    // Create Xfile parser
-    if(!(hXof = (HINSTANCE) GetModuleHandle("d3dxof.dll")) &&
-       !(hXof = (HINSTANCE) LoadLibrary("d3dxof.dll")))
-    {
-        hr = HRESULT_FROM_WIN32(GetLastError());
-        goto e_Exit;
-    }
-#endif
     if(!(pfnDirectXFileCreate = (LPDIRECTXFILECREATE)DirectXFileCreate))
     {
         hr = HRESULT_FROM_WIN32(GetLastError());

@@ -65,17 +65,6 @@ RegisterServer(HMODULE hModule,
 	lr |= RegSetDefValue(szProgID, NULL, NULL, szFriendlyName);
     lr |= RegSetDefValue(szProgID, g_szCLSID, NULL, szCLSID);
 
-#if 0 
-    if (lr) {
-        UnregisterServer(clsid,
-                         szFriendlyName,
-                         szVerIndProgID,
-                         szProgID);
-        // ???
-        //
-        return S_OK;
-    }
-#endif
 
     return S_OK;
 }

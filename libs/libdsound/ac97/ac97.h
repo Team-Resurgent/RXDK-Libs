@@ -181,7 +181,7 @@ namespace DirectSound
         // faults on HW (and trips xemu's nabm_readb assert). See PeekRegister32.
         return *(volatile BYTE *)dwRegister;
 
-    #else // AC97_USE_MIO
+#else
 
         return (BYTE)_inp((WORD)dwRegister);
 
@@ -196,7 +196,7 @@ namespace DirectSound
 
         *(volatile BYTE *)dwRegister = bValue;
 
-    #else // AC97_USE_MIO
+#else
 
         _outp((WORD)dwRegister, bValue);
 
@@ -211,7 +211,7 @@ namespace DirectSound
 
         return *(volatile WORD *)dwRegister;
 
-    #else // AC97_USE_MIO
+#else
 
         return _inpw((WORD)dwRegister);
 
@@ -226,7 +226,7 @@ namespace DirectSound
 
         *(volatile WORD *)dwRegister = wValue;
 
-    #else // AC97_USE_MIO
+#else
 
         _outpw((WORD)dwRegister, wValue);
 
@@ -241,7 +241,7 @@ namespace DirectSound
 
         return *(volatile DWORD *)dwRegister;
 
-    #else // AC97_USE_MIO
+#else
 
         return _inpd((WORD)dwRegister);
 
@@ -256,7 +256,7 @@ namespace DirectSound
 
         *(volatile DWORD *)dwRegister = dwValue;
 
-    #else // AC97_USE_MIO
+#else
 
         _outpd((WORD)dwRegister, dwValue);
 

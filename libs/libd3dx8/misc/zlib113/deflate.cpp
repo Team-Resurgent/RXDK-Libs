@@ -812,7 +812,7 @@ local uInt longest_match(
         len = (MAX_MATCH - 1) - (int)(strend-scan);
         scan = strend - (MAX_MATCH-1);
 
-#else /* UNALIGNED_OK */
+#else
 
         if (match[best_len]   != scan_end  ||
             match[best_len-1] != scan_end1 ||
@@ -863,7 +863,7 @@ local uInt longest_match(
     return s->lookahead;
 }
 
-#else /* FASTEST */
+#else
 /* ---------------------------------------------------------------------------
  * Optimized version for level == 1 only
  */

@@ -101,7 +101,7 @@ jround_up (long a, long b)
 #ifndef NEED_FAR_POINTERS	/* normal case, same as regular macros */
 #define FMEMCOPY(dest,src,size)	MEMCOPY(dest,src,size)
 #define FMEMZERO(target,size)	MEMZERO(target,size)
-#else				/* 80x86 case, define if we can */
+#else
 #ifdef USE_FMEM
 #define FMEMCOPY(dest,src,size)	_fmemcpy((void FAR *)(dest), (const void FAR *)(src), (size_t)(size))
 #define FMEMZERO(target,size)	_fmemset((void FAR *)(target), 0, (size_t)(size))

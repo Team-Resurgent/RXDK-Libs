@@ -355,10 +355,6 @@ void CPShaderValidator::IsCurrInstTexOp()
     case D3DSIO_TEXREG2AR:
     case D3DSIO_TEXREG2GB:
     case D3DSIO_TEXBRDF:
-#if 0 // Doesn't seem to be defined in Xbox
-    case D3DSIO_TEXDP3:
-    case D3DSIO_TEXREG2RGB:
-#endif
         _CURR_PS_INST->m_bTexOp = TRUE;
         break;
     }
@@ -370,9 +366,6 @@ void CPShaderValidator::IsCurrInstTexOp()
     case D3DSIO_TEXM3x2DEPTH:
     case D3DSIO_TEXCOORD:
     case D3DSIO_TEXKILL:
-#if 0 // Doesn't seem to be defined in Xbox
-    case D3DSIO_TEXDP3:
-#endif
         _CURR_PS_INST->m_bTexOpThatReadsTexture = FALSE;
         break;
     case D3DSIO_TEX:
@@ -388,9 +381,6 @@ void CPShaderValidator::IsCurrInstTexOp()
     case D3DSIO_TEXREG2AR:
     case D3DSIO_TEXREG2GB:
     case D3DSIO_TEXBRDF:
-#if 0 // Doesn't seem to be defined in Xbox
-    case D3DSIO_TEXREG2RGB:
-#endif
         _CURR_PS_INST->m_bTexOpThatReadsTexture = TRUE;
         break;
     }
@@ -615,10 +605,6 @@ BOOL CPShaderValidator::Rule_InstructionRecognized()
     case D3DSIO_XDD:
     case D3DSIO_TEXM3x2DEPTH:
     case D3DSIO_TEXBRDF:
-#if 0 // Not on Xbox
-    case D3DSIO_TEXDP3:
-    case D3DSIO_TEXREG2RGB:
-#endif
     case D3DSIO_DP4:
         return TRUE; // instruction recognized - ok.
 
@@ -2644,10 +2630,6 @@ BOOL CPShaderValidator::Rule_ValidInstructionCount()
     case D3DSIO_TEXKILL:
     case D3DSIO_TEXM3x2DEPTH:
     case D3DSIO_TEXBRDF:
-#if 0 // Not on XBox
-    case D3DSIO_TEXDP3:
-    case D3DSIO_TEXREG2RGB:
-#endif
         m_TexOpCount++;
         m_TotalOpCount++;
         break;
@@ -2744,16 +2726,6 @@ HRESULT WINAPI ValidatePixelShader( const DWORD* pCode,
                                     XD3DXErrorLog* pLog)
 {
     CPShaderValidator Validator(pCode,pCaps,Flags, pLog);
-#if 0
-    if( ppBuf )
-    {
-        *ppBuf = (char*)HeapAlloc(GetProcessHeap(), 0, Validator.GetRequiredLogBufferSize());
-        if( NULL == *ppBuf )
-            OutputDebugString("Out of memory.\n");
-        else
-            Validator.WriteLogToBuffer(*ppBuf);
-    }
-#endif
     return Validator.GetStatus();
 }
 

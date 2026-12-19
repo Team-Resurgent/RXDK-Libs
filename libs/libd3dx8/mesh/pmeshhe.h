@@ -372,21 +372,6 @@ private:
 
 // currently defined in pmesh.h, but if we remove the old pmesh stuff it will
 //   need to be reenabled here
-#if 0
-static const int x_rgmod3[6]={0,1,2,0,1,2};
-inline int MOD3(int j)
-{
-    GXASSERT(j>=0 && j<6);
-    return x_rgmod3[j];
-}
-
-// Pointer checking
-#if DBG
-inline BOOL DWORD_PTR_OK(DWORD *p) {return !IsBadWritePtr(p, sizeof(DWORD));}
-#else
-inline BOOL DWORD_PTR_OK(DWORD *p) {return (p? TRUE:FALSE);}
-#endif
-#endif
 
 #include "pmeshhe.inl"
 

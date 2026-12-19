@@ -36,7 +36,7 @@ extern "C"
             _asm { int 3 };     \
         }
 
-#else !DBG
+#else
 
     #define ERROR(x) {}
 
@@ -98,7 +98,7 @@ static __forceinline void XMETAL_DebugVerifyPhysical(
     }
 }
 
-#else !DBG
+#else
 
 static __forceinline void XMETAL_DebugVerifyContiguous(void *pv) { }
 static __forceinline void XMETAL_DebugVerifyPhysical(DWORD offset) { }
@@ -238,7 +238,7 @@ PPUSH WINAPI XMETAL_StartPushCount(XMETAL_PushBuffer *pPushBuffer, DWORD count);
 
 void WINAPI XMETAL_EndPush(XMETAL_PushBuffer *pPushBuffer, PPUSH pPush);
 
-#else !DBG
+#else
 
 static __forceinline void XMETAL_EndPush(XMETAL_PushBuffer *pPushBuffer, PPUSH pPush)
 {
@@ -397,7 +397,7 @@ static __forceinline VOID XMETAL_PushCount(
     pPush[0] = XMETAL_PUSHER_METHOD(method, count);
 }
 
-#else DBG
+#else
 
 //----------------------------------------------------------------------------
 // For debug, we have out-of-line routines which do a bunch of extra checks:

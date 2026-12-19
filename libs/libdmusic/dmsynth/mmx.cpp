@@ -67,7 +67,7 @@ BOOL MultiMediaInstructionsSupported()
     return TRUE;
 }
 
-#else // rest of file
+#else
 
 typedef unsigned __int64 QWORD;
 
@@ -290,7 +290,6 @@ NotPastEndOfSample2:
 	//if (dwI < dwLength)
 	//{
 StoreOne:		
-#if 1
 		// Linearly interpolate between points and store only one value.
 		// combine dwFract Values.
 	
@@ -369,7 +368,6 @@ StoreOne:
 		mov		word ptr[edi-2], 0x8000
 no_oflowr1:		
 	//}
-#endif 
 done:
 
 	mov		edx, this                       // get address of class object
@@ -378,10 +376,6 @@ done:
     //vfLastVolume[1] = vfVolume;
 	// need to shift volume back down to 12 bits before storing
 	psrld	mm2, 3
-#if 0 
-	movd	[edx]this.m_vfLastVolume[0], mm2	
-	movd	[edx]this.m_vfLastVolume[1], mm2
-#endif
 	movd	vfLastVolume[0], mm2	
 	movd	vfLastVolume[1], mm2
 	
@@ -631,7 +625,6 @@ NotPastEndOfSample2:
 	//if (dwI < dwLength)
 	//{
 StoreOne:		
-#if 1
 		// Linearly interpolate between points and store only one value.
 		// combine dwFract Values.
 	
@@ -731,7 +724,6 @@ no_oflowr1:
 		paddsw	mm7, mm5
 		movd	dword ptr[edi-4], mm7
 	//}
-#endif 
 done:
 
 	mov		edx, this                       // get address of class object
@@ -739,12 +731,6 @@ done:
     //vfLastVolume[0] = vfLVolume;
     //vfLastVolume[1] = vfRVolume;
 	// need to shift volume back down to 12 bits before storing
-#if 0
-	psrld	mm2, 3
-	movd	[edx]this.m_vfLastVolume[0], mm2
-	psrlq	mm2, 32
-	movd	[edx]this.m_vfLastVolume[1], mm2
-#endif
 	psrld	mm2, 3
 	movd	vfLastVolume[0], mm2
 	psrlq	mm2, 32
@@ -976,7 +962,6 @@ NotPastEndOfSample2:
 	//if (dwI < dwLength)
 	//{
 StoreOne:		
-#if 1
 		// Linearly interpolate between points and store only one value.
 		// combine dwFract Values.
 	
@@ -1050,7 +1035,6 @@ StoreOne:
 		mov		word ptr[edi-2], 0x8000
 no_oflowr1:		
 	//}
-#endif 
 done:
 
 	mov		edx, this                       // get address of class object
@@ -1059,10 +1043,6 @@ done:
     //vfLastVolume[1] = vfVolume;
 	// need to shift volume back down to 12 bits before storing
 	psrld	mm2, 3
-#if 0
-	movd	[edx]this.m_vfLastVolume[0], mm2	
-	movd	[edx]this.m_vfLastVolume[1], mm2
-#endif
 	movd	vfLastVolume[0], mm2	
 	movd	vfLastVolume[1], mm2
 	
@@ -1300,7 +1280,6 @@ NotPastEndOfSample2:
 	//if (dwI < dwLength)
 	//{
 StoreOne:		
-#if 1
 		// Linearly interpolate between points and store only one value.
 		// combine dwFract Values.
 	
@@ -1397,7 +1376,6 @@ no_oflowr1:
 		paddsw	mm7, mm5
 		movd	dword ptr[edi-4], mm7
 	//}
-#endif 
 done:
 
 	mov		edx, this                       // get address of class object
@@ -1405,12 +1383,6 @@ done:
     //vfLastVolume[0] = vfLVolume;
     //vfLastVolume[1] = vfRVolume;
 	// need to shift volume back down to 12 bits before storing
-#if 0
-	psrld	mm2, 3
-	movd	[edx]this.vfLastVolume[0], mm2
-	psrlq	mm2, 32
-	movd	[edx]this.vfLastVolume[1], mm2
-#endif 
 	psrld	mm2, 3
 	movd	vfLastVolume[0], mm2
 	psrlq	mm2, 32
@@ -1433,7 +1405,7 @@ static BOOL MMXDisabled()
 {
 #ifdef XBOX
     return FALSE;
-#else // XBOX
+#else
     ULONG ulValue = FALSE;
 
     if (!GetRegValueDword(

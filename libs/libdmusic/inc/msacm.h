@@ -19,22 +19,16 @@
 #endif
 
 #if !defined(_INC_MMREG) || (_INC_MMREG < 142)
-#ifndef RC_INVOKED
 #error MMREG.H version 142 or greater to be included first
-#endif
 #endif
 
 #if defined(WIN32) && !defined(_WIN32)
-#ifndef RC_INVOKED
 #pragma message("MSACM.H: defining _WIN32 because application defined WIN32")
-#endif
 #define _WIN32
 #endif
 
 #if defined(UNICODE) && !defined(_UNICODE)
-#ifndef RC_INVOKED
 #pragma message("MSACM.H: defining _UNICODE because application defined UNICODE")
-#endif
 #define _UNICODE
 #endif
 

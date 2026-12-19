@@ -15,9 +15,6 @@
 #define _WINGDI_
 
 
-#ifdef _MAC
-#include <macwin32.h>
-#endif
 //
 // Define API decoration for direct importing of DLL references.
 //
@@ -2316,9 +2313,6 @@ typedef struct _ABCFLOAT {
 
 #ifndef NOTEXTMETRIC
 
-#ifdef _MAC
-#include "pshpack4.h"
-#endif
 typedef struct _OUTLINETEXTMETRICA {
     UINT    otmSize;
     TEXTMETRICA otmTextMetrics;
@@ -2399,9 +2393,6 @@ typedef NPOUTLINETEXTMETRICA NPOUTLINETEXTMETRIC;
 typedef LPOUTLINETEXTMETRICA LPOUTLINETEXTMETRIC;
 #endif // UNICODE
 
-#ifdef _MAC
-#include "poppack.h"
-#endif
 
 #endif /* NOTEXTMETRIC */
 
@@ -2439,13 +2430,8 @@ typedef LPPOLYTEXTA LPPOLYTEXT;
 #endif // UNICODE
 
 typedef struct _FIXED {
-#ifndef _MAC
     WORD    fract;
     short   value;
-#else
-    short   value;
-    WORD    fract;
-#endif
 } FIXED;
 
 
@@ -3831,11 +3817,7 @@ WINGDIAPI BOOL        WINAPI ColorCorrectPalette( IN HDC, IN HPALETTE, IN DWORD,
 
 // Enhanced metafile constants.
 
-#ifndef _MAC
 #define ENHMETA_SIGNATURE       0x464D4520
-#else
-#define ENHMETA_SIGNATURE       0x20454D46
-#endif
 
 // Stock object flag used in the object handle index in the enhanced
 // metafile records.

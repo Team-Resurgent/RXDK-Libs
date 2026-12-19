@@ -83,17 +83,14 @@ extern const char *z_errmsg[10]; /* indexed by 2-zlib_error */
        /* Allow compilation with ANSI keywords only enabled */
        void _Cdecl farfree( void *block );
        void *_Cdecl farmalloc( unsigned long nbytes );
-#    else
+#else
 #     include <alloc.h>
 #    endif
-#  else /* MSC or DJGPP */
+#else
 #    include <malloc.h>
 #  endif
 #endif
 
-#ifdef OS2
-#  define OS_CODE  0x06
-#endif
 
 #ifdef WIN32 /* Window 95 & Windows NT */
 #  define OS_CODE  0x0b
@@ -117,7 +114,7 @@ extern const char *z_errmsg[10]; /* indexed by 2-zlib_error */
 #  define OS_CODE  0x07
 #  if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
 #    include <unix.h> /* for fdopen */
-#  else
+#else
 #    ifndef fdopen
 #      define fdopen(fd,mode) NULL /* No fdopen() */
 #    endif
@@ -178,7 +175,7 @@ extern const char *z_errmsg[10]; /* indexed by 2-zlib_error */
 #    define zmemcpy _fmemcpy
 #    define zmemcmp _fmemcmp
 #    define zmemzero(dest, len) _fmemset(dest, 0, len)
-#  else
+#else
 #    define zmemcpy memcpy
 #    define zmemcmp memcmp
 #    define zmemzero(dest, len) memset(dest, 0, len)

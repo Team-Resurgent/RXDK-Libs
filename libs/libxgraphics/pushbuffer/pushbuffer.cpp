@@ -16,7 +16,7 @@
 
 #if XBOX
     #include "xtl.h"
-#else 
+#else
     #include "windows.h"
     #include "d3d8-xbox.h"
 #endif

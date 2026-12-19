@@ -65,7 +65,7 @@ UCHAR CheckHeapFillPattern[ CHECK_HEAP_TAIL_SIZE ];
 #define DEBUG_HEAP(F)      FALSE
 #define SET_LAST_STATUS(S) NOTHING;
 
-#else // #ifdef NTOS_KERNEL_ROUTINE
+#else
 
 #define HEAP_DEBUG_FLAGS   (HEAP_VALIDATE_PARAMETERS_ENABLED | \
                             HEAP_VALIDATE_ALL_ENABLED        | \
@@ -90,7 +90,7 @@ UCHAR CheckHeapFillPattern[ CHECK_HEAP_TAIL_SIZE ];
 
 #define HeapDebugBreak( _x_ ) {if (KdDebuggerEnabled) DbgBreakPoint();}
 
-#else // #ifdef NTOS_KERNEL_ROUTINE
+#else
 
 #define HeapDebugPrint( _x_ )                                   \
 {                                                               \
@@ -114,7 +114,7 @@ UCHAR CheckHeapFillPattern[ CHECK_HEAP_TAIL_SIZE ];
 
 #endif // #ifdef NTOS_KERNEL_RUNTIME
 
-#else  // DBG
+#else
 
 #define HeapDebugPrint( _x_ )
 
@@ -356,7 +356,7 @@ RtlpValidateHeapHeaders(
     InsertTailList( _HEAD, &(FB)->FreeList );                             \
 }
 
-#else  // DBG
+#else
 
 #define RtlpInsertFreeBlockDirect( H, FB, SIZE )                          \
 {                                                                         \

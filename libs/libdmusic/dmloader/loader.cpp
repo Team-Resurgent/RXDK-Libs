@@ -64,7 +64,6 @@ static HRESULT GetRegStringW( HKEY hKey, WCHAR* lpSubKey, WCHAR* lpValueName, WC
 		}
 		else
 		{
-#ifndef UNDER_CE		
 			if( dwType == REG_EXPAND_SZ )
 			{
 				WCHAR wzTemp[MAX_PATH];
@@ -78,7 +77,6 @@ static HRESULT GetRegStringW( HKEY hKey, WCHAR* lpSubKey, WCHAR* lpValueName, WC
 				}
 			}
 			else
-#endif
 			if( dwType != REG_SZ )
 			{
 				lpwzString[0] = L'\0';
@@ -90,7 +88,6 @@ static HRESULT GetRegStringW( HKEY hKey, WCHAR* lpSubKey, WCHAR* lpValueName, WC
 }
 #endif // XBOX
 
-#ifndef UNDER_CE
 #ifndef XBOX
 static HRESULT GetRegStringA( HKEY hKey, LPCSTR lpSubKey, LPSTR lpValueName, LPSTR lpszString )
 {
@@ -133,31 +130,25 @@ static HRESULT GetRegStringA( HKEY hKey, LPCSTR lpSubKey, LPSTR lpValueName, LPS
     return lResult;
 }
 #endif // XBOX
-#endif
 
 HRESULT CLoader::Init()
 
 {
 	HRESULT hr;
 #ifndef XBOX
-#ifndef UNDER_CE
 	char szPath[MAX_PATH];
 	char szGMFile[MAX_PATH];
-#endif	
 	WCHAR wzPath[MAX_PATH];
 	WCHAR wzGMFile[MAX_PATH];
 	// First, get the GM path from the registry, if it exists.
 	HRESULT hr;
-#ifndef UNDER_CE	
 	if( g_fIsUnicode )
-#endif
 	{
 		hr = GetRegStringW( HKEY_LOCAL_MACHINE,
 			  L"Software\\Microsoft\\DirectMusic",
 			  L"GMFilePath",
 			  wzGMFile );
 	}
-#ifndef UNDER_CE
 	else
 	{
 		hr = GetRegStringA( HKEY_LOCAL_MACHINE,
@@ -166,7 +157,6 @@ HRESULT CLoader::Init()
 			  szGMFile );
 		mbstowcs(wzGMFile,szGMFile,MAX_PATH);
 	}
-#endif	
 	if (hr == S_OK)
 	{
 		DMUS_OBJECTDESC DESC;					// Descriptor to use to find it.

@@ -394,16 +394,9 @@ jpeg_idct_ifast (j_decompress_ptr cinfo, jpeg_component_info * compptr,
   JSAMPLE *range_limit = IDCT_range_limit(cinfo);
   short aworkspace[DCTSIZE2+8] ;
 
-#ifndef _WIN64
   // ensure that the temporary working space is quad aligned
   wsptr = (short *)((INT32)(aworkspace) + 0x8) ;
   wsptr = (short *)((INT32)(wsptr) & 0xfffffff8) ;
-#else
-  // The alignment code above is broken for systems w/o 32-bit pointers.
-  // When building for Win64, we'll trust the compiler to provide the proper
-  // pointer alignment.
-  wsptr = aworkspace;
-#endif // !_WIN64
 
 
   quantptr = (short *) compptr->dct_table;

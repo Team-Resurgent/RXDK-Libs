@@ -139,28 +139,8 @@ HRESULT CD3DXSkinMesh::Init(DWORD numBones)
     if (hr != S_OK)
         return hr;
 
-#if 0
-    D3DDEVICE_CREATION_PARAMETERS cparams;
-    hr = m_pMesh->m_pD3DDevice->GetCreationParameters(&cparams);
-    if (hr != S_OK)
-        return hr;
-    if (cparams.BehaviorFlags & (D3DCREATE_PUREDEVICE | D3DCREATE_HARDWARE_VERTEXPROCESSING))
-#endif
         m_faceClamp = caps.MaxVertexBlendMatrices;
 
-#if 0
-    if (cparams.BehaviorFlags & D3DCREATE_MIXED_VERTEXPROCESSING)
-    {
-        m_faceClamp = caps.MaxVertexBlendMatrices;
-        m_bMixedDevice = TRUE;
-    }
-    if (m_faceClamp < 2) // minimum reqd for skinning
-    {
-        DPF(0, "This device does not support skinning");
-        DPF(0, "Try using mixed or software vertex processing");
-        return D3DXERR_SKINNINGNOTSUPPORTED;
-    }
-#endif 0
     return S_OK;
 }
 
@@ -1120,29 +1100,6 @@ HRESULT CD3DXSkinMesh::ConvertToBlendedMesh(DWORD options, CONST LPDWORD pAdjace
 
     vertRemap1 = reinterpret_cast<DWORD*>(pVertRemapBuf1->GetBufferPointer());
 
-#if 0//DBG // This no longer works since pFacesNew is not yet initialized
-    // Verify the remap tables
-    m_pMesh->LockIB((PBYTE*)&pFaces);
-    for (i = 0; i < numFaces; ++i)
-    {
-        DWORD fold = faceRemap[i];
-        for (j = 0; j < 3; ++j)
-        {
-            DWORD vnew = pFacesNew[i][j];
-            if (vertRemap1[vnew] != pFaces[fold][j])
-            {
-                DPF(1, "Remap inconsistency:");
-                DPF(1, "    NewFace[%d][%d] = %d", i, j, vnew);
-                DPF(1, "    vertRemap1[%d] = %d, faceRemap[%d] = %d", vnew,
-                    vertRemap1[vnew], i, fold);
-                DPF(1, "    OldFace[%d][%d] = %d (!= %d)", fold, j, pFaces[fold][j], vertRemap1[vnew]);
-            }
-        }
-    }
-    // Done with original mesh's faces
-    m_pMesh->UnlockIB();
-    pFaces = NULL;
-#endif
 
     // Get the new mesh's attribute table
     numAttrib = pNewMesh1->m_caeAttributeTable;
@@ -1315,42 +1272,7 @@ HRESULT CD3DXSkinMesh::ConvertToBlendedMesh(DWORD options, CONST LPDWORD pAdjace
                 {
                     GXASSERT(fabs(sum - 1.f) < 0.001);
 					DPF(1, "Weights of vertex %d (orig. %d) do not add up (sum is %f)", i + attrTable[j].VertexStart, v, sum);
-#if 0 // This no longer works since we have 2 face remap tables
-                    // Find the faces referring to the offending vertex
-                    for (DWORD k = 0; k < attrTable[j].FaceCount; ++k)
-                    {
-                        for (DWORD l = 0; l < 3; ++l)
-                        {
-                            if (pFacesNew[k + attrTable[j].FaceStart][l] == i + attrTable[j].VertexStart)
-                                DPF(1, "Face %d (orig. %d) uses vertex %d", k + attrTable[j].FaceStart, 
-                                    faceRemap[k + attrTable[j].FaceStart], i + attrTable[j].VertexStart);
-                        }
-                    }
-#endif
                 }
-#if 0 // This verification is dangerous. It reads back from the dest VB which could be in vid mem
-                for (DWORD l = 0; l < m_vertInfl[v]; ++l)
-                {
-                    for (k = 0; k < cMaxFaceInfl; ++k)
-                    {
-                        DWORD mat = (attrTable[j].AttribId >> (k * m_matidShift)) & matidMask;
-			            if (mat)
-                        {
-                            if (m_vertMatId[v * m_maxVertInfl + l] == mat - 1)
-                            {
-                                if (k == cMaxFaceInfl - 1)
-                                {
-                                    GXASSERT(m_vertMatWeight[v * m_maxVertInfl + l] == lastweight);
-                                }
-                                else
-                                {
-                                    GXASSERT(m_vertMatWeight[v * m_maxVertInfl + l] == ((float*)(pOut + sizeof(D3DVECTOR)))[k]);
-                                }
-                            }
-                        }
-                    }
-                }
-#endif // 0
 #endif // DBG
             }
         }
@@ -1418,7 +1340,6 @@ HRESULT CD3DXSkinMesh::ConvertToBlendedMesh(DWORD options, CONST LPDWORD pAdjace
 
 
 
-#if 1
         // MINIMIZE BONE ID & ATTRIBUTE CHANGES
 
 
@@ -1832,72 +1753,12 @@ e_ExitTSP:      // TSP stands for "Traveling Salesman Problem", which is essenti
 
         GXRELEASE(pNewMesh3);
 
-#endif
 
 
 
 
 
 
-#if 0 // DBG this check no longer works
-    
-        // Verify replicated vertices have the same matrix & weights so that there are no cracks during skinning
-        // This is a concern when truncating weights
-        for (j = 0; j < *pNumBoneCombinations; ++j) // Cycle tru vertices via bone combination table
-            for (i = 0; i < pBoneCombination[j].VertexCount; ++i) // For each vertex of a particular bone combination
-            {
-                DWORD v = i + pBoneCombination[j].VertexStart;
-                if (pointRep[v] != v)
-                {
-                    // Find the table entry k of the representative vertex
-                    for (DWORD k = 0; k < *pNumBoneCombinations; ++k)
-                    {
-                        if (pointRep[v] >= pBoneCombination[k].VertexStart && 
-                            pointRep[v] < pBoneCombination[k].VertexStart + pBoneCombination[k].VertexCount)
-                            break;
-                    }
-                    GXASSERT(k < *pNumBoneCombinations); // Must find k
-
-                    LPBYTE pVert1 = (LPBYTE)cfvfout.GetArrayElem(pVertOut, v);
-                    LPBYTE pVert2 = (LPBYTE)cfvfout.GetArrayElem(pVertOut, pointRep[v]);
-                    for (DWORD l = 0; l < cMaxFaceInfl; ++l) // For each non-zero weight
-                    {
-                        float w1, w2;
-                        if (l == cMaxFaceInfl - 1)
-                        {
-                            w1 = 1.0f;
-                            for (DWORD m = 0; m < l; ++m)
-                                w1 -= ((float*)(pVert1 + sizeof(D3DVECTOR)))[m];
-                        }
-                        else
-                            w1 = ((float*)(pVert1 + sizeof(D3DVECTOR)))[l];
-                        if (w1 > 0.0001f)
-                        {
-                            for (DWORD m = 0; m < cMaxFaceInfl; ++m) // Find a match in the representative vertex
-                            {
-                                if (pBoneCombination[j].BoneId[l] == pBoneCombination[k].BoneId[m])
-                                {
-                                    if (m == cMaxFaceInfl - 1)
-                                    {
-                                        w2 = 1.0f;
-                                        for (DWORD n = 0; n < m; ++n)
-                                            w2 -= ((float*)(pVert2 + sizeof(D3DVECTOR)))[n];
-                                    }
-                                    else
-                                        w2 = ((float*)(pVert2 + sizeof(D3DVECTOR)))[m];
-                                    if (fabs(w1 - w2) > 0.1)
-                                        DPF(1, "Vert %d & Vert[Prep[%d]=%d] differ", v, v, pointRep[v]);
-                                    break;
-                                }
-                            }
-                            GXASSERT(m < cMaxFaceInfl); // Must find m that matches
-                        }
-                    }
-                }
-            }
-        delete [] pointRep;
-        pointRep = NULL;
-#endif
 
     }
     // Free remap data

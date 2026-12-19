@@ -216,7 +216,7 @@ Routine Description:
         hostControllerIndex++;
     }
 }
-#else //!SILVER
+#else
 VOID
 HCD_EnumHardware()
 /*++

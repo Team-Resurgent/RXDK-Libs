@@ -61,7 +61,7 @@ FS_PRIVATE uint32 aulStopBits[MASKSIZE];        /* such as:  1110000 */
 FS_PRIVATE uint32 aulBitMask[MASKSIZE];         /* such as:  0001000 */
 
 
-#else                           /* if using bitmask shift */
+#else
 
 #define START_MASK(x)   (ALL_ONES >> (x))
 #define STOP_MASK(x)    (ALL_ONES << ((MASKSIZE - 1) - (x)))

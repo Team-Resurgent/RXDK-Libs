@@ -32,7 +32,7 @@ namespace DirectSound
     class CAc97MediaObject
         : public XAc97MediaObject, CValidObject<'AC97'>, public CRefCount
 
-#else // VALIDATE_PARAMETERS
+#else
 
     class CAc97MediaObject
         : public XAc97MediaObject, public CRefCount

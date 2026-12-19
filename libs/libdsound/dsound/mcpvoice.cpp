@@ -1665,7 +1665,7 @@ CMcpxVoiceClient::DeactivateVoice
                 MCPX_VOICE_WRITE(VoiceRelease, m_ahVoices[i]);
             }
 
-#else // MCPX_NO_VOICE_OFF
+#else
 
             MCPX_CHECK_VOICE_FIFO(3 * m_bVoiceCount);
         
@@ -2281,7 +2281,7 @@ CMcpxVoiceClient::CheckStuckVoice
 
     static const REFERENCE_TIME rtTimeout   = 5000i64 * 10000i64;  // 5000ms
 
-#else // MCPX_DEBUG_STUCK_VOICES
+#else
 
     static const REFERENCE_TIME rtTimeout   = 500i64 * 10000i64;   // 500ms
 

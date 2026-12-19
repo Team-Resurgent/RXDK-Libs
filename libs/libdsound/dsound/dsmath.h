@@ -169,7 +169,7 @@ namespace DirectSound
             }
         }
 
-#else // DEBUG
+#else
 
         static unsigned int __fastcall lsb(unsigned int x)
         {

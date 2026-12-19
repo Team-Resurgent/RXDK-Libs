@@ -1489,11 +1489,6 @@ Return Value:
     // We ignore any data that's sent in the initial SYN segment.
     // Not sure if this case actually happens in real-life.
     // In any case, the sender should retransmit the data.
-#if 0
-    if (ISTCPSEG(tcphdr, SYN) && cbData > 0) {
-        TraceSz(Warning, "Ignoring data in SYN segment.");
-    }
-#endif
 
     // Use default values if no options are present
     opts->mss = TCP_DEFAULT_MSS;

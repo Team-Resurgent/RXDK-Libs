@@ -64,7 +64,7 @@ extern "C" {
 #include <xboxp.h>
 #include <dsoundp.h>
 
-#else // _XBOX
+#else
 
 #include <windows.h>
 #include <commctrl.h>

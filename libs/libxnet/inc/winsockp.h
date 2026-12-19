@@ -311,7 +311,7 @@ public:
         __forceinline CXNet(char * pszXbox = NULL) {}
         #define GetAchXbox() NULL
         #define _WSAAPI_ WSAAPI
-    #else
+#else
         __forceinline CXNet(char * pszXbox = NULL) { _pXn = NULL; SetAchXbox(pszXbox); }
         __forceinline char *    GetAchXbox() { return(_achXbox); }
         __forceinline void      SetAchXbox(char * pszXbox) { _achXbox[sizeof(_achXbox) - 1] = 0; strncpy(_achXbox, pszXbox ? pszXbox : "xb1@Lan", sizeof(_achXbox) - 1); }
@@ -331,7 +331,7 @@ public:
         #define XNETAPI(ret, fname, arglist, paramlist) __forceinline ret fname arglist { return(::fname paramlist); }
         #define XNETAPI_(ret, fname, arglist, paramlist) __forceinline ret fname arglist { return(::fname paramlist); }
         #define HALAPI(ret, fname, arglist, paramlist) __forceinline ret fname arglist { return(::fname paramlist); }
-    #else
+#else
         #define XNETAPI(ret, fname, arglist, paramlist) ret fname arglist;
         #define XNETAPI_(ret, fname, arglist, paramlist) ret fname arglist;
         #define HALAPI(ret, fname, arglist, paramlist)  __forceinline ret fname arglist { return(Hal##fname paramlist); }

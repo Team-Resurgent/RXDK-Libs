@@ -45,51 +45,6 @@ BOOL APIENTRY SetRect(
     return TRUE;
 }
 
-#if 0
-
-/************************************************************************\
-* CopyInflateRect (API)
-*
-* This function copies the rect from prcSrc to prcDst, and inflates it.
-*
-* History:
-* 12-16-93  FritzS
-\************************************************************************/
-
-BOOL APIENTRY CopyInflateRect(
-    LPRECT prcDst,
-    CONST RECT *prcSrc,
-    int cx, int cy)
-{
-    prcDst->left   = prcSrc->left   - cx;
-    prcDst->right  = prcSrc->right  + cx;
-    prcDst->top    = prcSrc->top    - cy;
-    prcDst->bottom = prcSrc->bottom + cy;
-    return TRUE;
-}
-
-/************************************************************************\
-* CopyOffsetRect (API)
-*
-* This function copies the rect from prcSrc to prcDst, and offsets it.
-*
-* History:
-* 01-03-94  FritzS
-\************************************************************************/
-
-BOOL APIENTRY CopyOffsetRect(
-    LPRECT prcDst,
-    CONST RECT *prcSrc,
-    int cx, int cy)
-{
-    prcDst->left   = prcSrc->left   + cx;
-    prcDst->right  = prcSrc->right  + cx;
-    prcDst->top    = prcSrc->top    + cy;
-    prcDst->bottom = prcSrc->bottom + cy;
-    return TRUE;
-}
-
-#endif // 0
 
 /************************************************************************\
 * IsRectEmpty (API)
@@ -443,44 +398,4 @@ BOOL APIENTRY SetRectEmpty(
 }
 
 
-#if 0
-
-/***************************************************************************\
-* RECTFromSIZERECT
-*
-* This function converts a SIZERECT to a RECT.
-*
-* History:
-* 24-Sep-1996 adams     Created.
-\***************************************************************************/
-
-void
-RECTFromSIZERECT(PRECT prc, PCSIZERECT psrc)
-{
-    prc->left = psrc->x;
-    prc->top = psrc->y;
-    prc->right = psrc->x + psrc->cx;
-    prc->bottom = psrc->y + psrc->cy;
-}
-
-
-/***************************************************************************\
-* SIZERECTFromRECT
-* 
-* Converts a RECT to a SIZERECT.
-* 
-* History:
-* 09-May-1997 adams     Created.
-\***************************************************************************/
-
-void
-SIZERECTFromRECT(PSIZERECT psrc, LPCRECT prc)
-{
-    psrc->x = prc->left;
-    psrc->y = prc->top;
-    psrc->cx = prc->right - prc->left;
-    psrc->cy = prc->bottom - prc->top;
-}
-
-#endif // 0
 

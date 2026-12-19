@@ -132,13 +132,8 @@ int xCompareStringW(DWORD dwCmpFlags, LPCWSTR pstr1, int cch1, LPCWSTR pstr2, in
         // w1, w2   -- Track the character codes
         // UNDONE-ERR: Need to figure out how I'm going to handle the table for >256 and then
         //             modify these lines appropriately.
-#if 1   // def COMPSTRA
         w1 = (WORD)((BYTE)*pstr1);
         w2 = (WORD)((BYTE)*pstr2);
-#else
-        w1 = (WORD)(*pstr1);
-        w2 = (WORD)(*pstr2);
-#endif
 
         // dw1, dw2 -- Track character code or'ed in with bucket describing the 'type' of the char.
         dw1 = g_rgdwLoc[w1];

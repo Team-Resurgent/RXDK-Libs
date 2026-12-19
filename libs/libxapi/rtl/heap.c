@@ -33,7 +33,7 @@ SIZE_T MmHeapSegmentCommit = PAGE_SIZE * 2;
 SIZE_T MmHeapDeCommitTotalFreeThreshold = 64 * 1024;
 SIZE_T MmHeapDeCommitFreeBlockThreshold = PAGE_SIZE;
 
-#else  // NTOS_KERNEL_RUNTIME
+#else
 
 ULONG RtlpDisableHeapLookaside = 0;
 
@@ -484,7 +484,7 @@ Return Value:
 
         Parameters->DeCommitTotalFreeThreshold = Peb->HeapDeCommitTotalFreeThreshold;
     }
-#else // NTOS_KERNEL_RUNTIME
+#else
 
     //
     //  In the kernel case Mm has some global variables that we set
@@ -4345,7 +4345,7 @@ Return Value:
                                                              &FreeSize,
                                                              FALSE );
 
-    #else // NTOS_KERNEL_RUNTIME
+#else
 
             if (!(Heap->Flags & HEAP_DISABLE_COALESCE_ON_FREE)) {
 
@@ -8366,15 +8366,6 @@ Return Value:
     PLIST_ENTRY Next, Head;
     PHEAP_VIRTUAL_ALLOC_ENTRY VirtualAllocBlock;
 
-#if 0
-    //
-    //  Check if we should be using the guard page verion of heap
-    //
-
-    IF_DEBUG_PAGE_HEAP_THEN_RETURN( HeapHandle,
-                                    RtlpDebugPageHeapWalk( HeapHandle, Entry ));
-                                    
-#endif // 0
 
     //
     //  If this is the debug version of heap then validate the heap
@@ -8900,16 +8891,6 @@ Return Value:
 
     RTL_PAGED_CODE();
 
-#if 0
-
-    //
-    //  Check for the heap protected by guard pages
-    //
-
-    IF_DEBUG_PAGE_HEAP_THEN_RETURN( HeapHandle,
-                                    RtlpDebugPageHeapLock( HeapHandle ));
-
-#endif // 0
 
     //
     //  Validate that HeapAddress points to a HEAP structure.
@@ -8971,16 +8952,6 @@ Return Value:
 
     RTL_PAGED_CODE();
 
-#if 0
-
-    //
-    //  Check for the heap protected by guard pages
-    //
-
-    IF_DEBUG_PAGE_HEAP_THEN_RETURN( HeapHandle,
-                                    RtlpDebugPageHeapUnlock( HeapHandle ));
-
-#endif // 0
 
     //
     //  Validate that HeapAddress points to a HEAP structure.
@@ -9052,18 +9023,6 @@ Return Value:
 
         try {
 
-#if 0
-            //
-            //  Check for the guard page version of heap
-            //
-
-            if ( IS_DEBUG_PAGE_HEAP_HANDLE( HeapHandle )) {
-
-                Result = RtlpDebugPageHeapValidate( HeapHandle, Flags, BaseAddress );
-
-            } else
-            
-#endif // 0
 
             {
 
@@ -9337,12 +9296,6 @@ Return Value:
     BOOLEAN LockAcquired = FALSE;
     SIZE_T LargestFreeSize;
 
-#if 0
-
-    IF_DEBUG_PAGE_HEAP_THEN_RETURN( HeapHandle,
-                                    RtlpDebugPageHeapCompact( HeapHandle, Flags ));
-
-#endif // 0
 
     LargestFreeSize = 0;
 

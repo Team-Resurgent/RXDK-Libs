@@ -75,20 +75,6 @@ public:
     virtual HRESULT GetFile(LPVOID *ppvFile, LPDWORD pcbFile);
 };
 
-#if 0 // Memory mapped file IO is not currently supported
-
-class XSrcFile : public XSrcMemory
-{
-    HANDLE m_hFile;
-    HANDLE m_hMapFile;
-    LPVOID m_pMapFile;
-
-public:
-    XSrcFile(HANDLE hFile, HANDLE m_hMapFile, LPVOID pvFile, DWORD cbFile);
-    virtual ~XSrcFile();
-};
-
-#endif 0
 
 class XStreamRead
 {

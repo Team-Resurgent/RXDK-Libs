@@ -14,7 +14,7 @@
 
 #ifdef XBOX
 #include <xtl.h>
-#else // XBOX
+#else
 #include <windows.h>
 #endif // XBOX
 
@@ -321,7 +321,6 @@ BOOL __inline GetMLong( LPSTREAM pStream, DWORD& dw )
 	return FALSE;
     }
 
-#ifndef _MAC
     // swap bytes
     ch = u.buf[0];
     u.buf[0] = u.buf[3];
@@ -330,7 +329,6 @@ BOOL __inline GetMLong( LPSTREAM pStream, DWORD& dw )
     ch = u.buf[1];
     u.buf[1] = u.buf[2];
     u.buf[2] = ch;
-#endif
 
     dw = u.dw;
     return TRUE;
@@ -352,12 +350,10 @@ BOOL __inline GetMShort( LPSTREAM pStream, short& n )
 	return FALSE;
     }
 
-#ifndef _MAC
     // swap bytes
     ch = u.buf[0];
     u.buf[0] = u.buf[1];
     u.buf[1] = ch;
-#endif
 
     n = u.n;
     return TRUE;
@@ -402,19 +398,6 @@ static WORD GetVarLength( LPSTREAM pStream, DWORD& rfdwValue )
     return wBytes;
 }
 
-#ifdef _MAC
-static DWORD ConvertTime( DWORD dwTime )
-{
-	wide d;
-	long l;  // storage for the remainder
-
-	if( snPPQN == DMUS_PPQ )  {
-		return dwTime;
-	}
-	WideMultiply( dwTime, DMUS_PPQ, &d );
-	return WideDivide( &d, snPPQN, &l );
-}
-#else
 static DWORD ConvertTime( DWORD dwTime )
 {
     __int64 d;
@@ -428,7 +411,6 @@ static DWORD ConvertTime( DWORD dwTime )
     d /= snPPQN;
     return (DWORD)d;
 }
-#endif
 
 static FullSeqEvent* ScanForDuplicatePBends( FullSeqEvent* lstEvent )
 {

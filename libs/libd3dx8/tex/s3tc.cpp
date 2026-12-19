@@ -62,11 +62,6 @@ typedef	struct	{
 #define	GRN_SHIFT	(PRIMARY_BITS-GRN_BITS)
 #define	BLU_SHIFT	(PRIMARY_BITS-BLU_BITS)
 
-#if 0
-#define	RED_MASK	0xf8
-#define	GRN_MASK	0xfc
-#define	BLU_MASK	0xf8
-#endif
 
 // Weighting for each primary based on NTSC luminance
 static	float	wtPrimary[NUM_PRIMARIES] = {

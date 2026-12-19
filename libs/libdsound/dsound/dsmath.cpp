@@ -317,7 +317,7 @@ sincosf(float angle, float *psin, float *pcos)
         fstp DWORD ptr [eax]
     }
 #undef fsincos
-#else //!_X86_
+#else
     *psin = sinf(angle);
     *pcos = cosf(angle);
 #endif //!_X86_
@@ -410,7 +410,7 @@ Math::Vec3Transform
         addps   xmm2, xmm3
         movups  [eax], xmm2             // Output result
     }
-#else // !_X86_
+#else
     XGVECTOR4 v;
 
     v.x = pV->x * pM->_11 + pV->y * pM->_21 + pV->z * pM->_31 + pM->_41;

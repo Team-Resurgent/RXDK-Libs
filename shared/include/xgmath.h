@@ -132,7 +132,7 @@ typedef struct XGVECTOR3 : public D3DVECTOR {
 
 } XGVECTOR3, *LPXGVECTOR3;
 
-#else //!__cplusplus
+#else
 typedef struct _D3DVECTOR XGVECTOR3, *LPXGVECTOR3;
 #endif //!__cplusplus
 
@@ -229,7 +229,7 @@ typedef __declspec(align(16)) struct XGMATRIX : public D3DMATRIX {
 
 } XGMATRIX;
 
-#else //!__cplusplus
+#else
 typedef __declspec(align(16)) struct _D3DMATRIX XGMATRIX;
 #endif //!__cplusplus
 

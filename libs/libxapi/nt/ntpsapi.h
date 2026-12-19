@@ -75,9 +75,6 @@ extern "C" {
 //
 // Process Environment Block
 //
-#ifdef _MAC
-#pragma warning( disable : 4121)
-#endif
 
 typedef struct _PEB_LDR_DATA {
     ULONG Length;
@@ -88,9 +85,6 @@ typedef struct _PEB_LDR_DATA {
     LIST_ENTRY InInitializationOrderModuleList;
 } PEB_LDR_DATA, *PPEB_LDR_DATA;
 
-#ifdef _MAC
-#pragma warning( default : 4121 )
-#endif
 //
 // Handle tag bits for Peb Stdio File Handles
 //

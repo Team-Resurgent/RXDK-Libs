@@ -106,7 +106,7 @@ __forceinline void ComputeRecoveryKey (
     }
 }
 
-#else // _XBOX
+#else
 
 #include <sha.h>
 

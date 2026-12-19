@@ -105,7 +105,6 @@ typedef struct PKERB_PREAUTH_DATA_LIST_s KERB_PREAUTH_DATA_LIST, *PKERB_PREAUTH_
 typedef KERB_TICKET_FLAGS *PKERB_TICKET_FLAGS;
 typedef KERB_PA_PAC_REQUEST *PKERB_PA_PAC_REQUEST;
 
-#ifndef MIDL_PASS
 
 typedef struct KERB_PRINCIPAL_NAME_name_string_s KERB_PRINCIPAL_NAME_ELEM, *PKERB_PRINCIPAL_NAME_ELEM;
 typedef struct KERB_KDC_REQUEST_BODY_encryption_type_s KERB_CRYPT_LIST, *PKERB_CRYPT_LIST;
@@ -118,7 +117,6 @@ typedef struct KERB_PA_PK_AS_REQ2_user_certs_s KERB_CERTIFICATE_LIST, *PKERB_CER
 typedef struct KERB_PA_PK_AS_REQ2_trusted_certifiers_s KERB_CERTIFIER_LIST, *PKERB_CERTIFIER_LIST;
 typedef struct KERB_KDC_ISSUED_AUTH_DATA_elements_s KERB_KDC_AUTH_DATA_LIST, *PKERB_KDC_AUTH_DATA_LIST;
 
-#endif // MIDL_PASS
 
 typedef KERB_KDC_ISSUED_AUTH_DATA *PKERB_KDC_ISSUED_AUTH_DATA;
 typedef struct PKERB_IF_RELEVANT_AUTH_DATA_ KERB_IF_RELEVANT_AUTH_DATA;
@@ -3424,7 +3422,7 @@ KerbConvertGeneralizedTimeToLargeInt(
             &TimeFields,
             TimeStamp
             );
-#else // TIMESTAMPISINT64
+#else
         LARGE_INTEGER TempTimeStamp;
         RtlTimeFieldsToTime(
             &TimeFields,
@@ -3531,7 +3529,7 @@ KerbConvertLargeIntToGeneralizedTime(
 
 #ifndef TIMESTAMPISINT64
             *ClientUsec = (TimeStamp->LowPart / 10) % 1000000;
-#else // TIMESTAMPISINT64
+#else
             *ClientUsec = (int) ((*TimeStamp / 10) % 1000000);
 #endif // TIMESTAMPISINT64
         }

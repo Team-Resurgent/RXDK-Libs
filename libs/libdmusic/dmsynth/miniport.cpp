@@ -206,36 +206,6 @@ PKSDATARANGE PinDataRangePointersStream[] =
     PKSDATARANGE(&PinDataRangesStream[0])
 };
 
-#if 0
-// ==============================================================================
-// PinDataRangesBridge
-// Structures indicating range of valid format values for bridge pins.
-// ==============================================================================
-static
-KSDATARANGE PinDataRangesBridge[] =
-{
-   {
-      sizeof(KSDATARANGE),
-      0,
-      0,
-      0,
-      STATICGUIDOF(KSDATAFORMAT_TYPE_MUSIC),
-      STATICGUIDOF(KSDATAFORMAT_SUBTYPE_MIDI_BUS),
-      STATICGUIDOF(KSDATAFORMAT_SPECIFIER_NONE)
-   }
-};
-
-// ==============================================================================
-// PinDataRangePointersBridge
-// List of pointers to structures indicating range of valid format values
-// for bridge pins.
-// ==============================================================================
-static
-PKSDATARANGE PinDataRangePointersBridge[] =
-{
-    &PinDataRangesBridge[0]
-};
-#endif
 
 // ==============================================================================
 // PinDataRangesAudio
@@ -418,25 +388,6 @@ MiniportPins[] =
             0                                           // Reserved
         }
     },
-#if 0 
-    {
-        0,0,0,  // InstanceCount
-        NULL,   // AutomationTable
-        {       // KsPinDescriptor
-            0,                                          // InterfacesCount
-            NULL,                                       // Interfaces
-            0,                                          // MediumsCount
-            NULL,                                       // Mediums
-            SIZEOF_ARRAY(PinDataRangePointersBridge),   // DataRangesCount
-            PinDataRangePointersBridge,                 // DataRanges
-            KSPIN_DATAFLOW_OUT,                         // DataFlow
-            KSPIN_COMMUNICATION_NONE,                   // Communication
-            (GUID *) &KSCATEGORY_AUDIO,                          // Category
-            NULL,                                       // Name
-            0                                           // Reserved
-        }
-    }
-#else
     {
         1,1,1,  // InstanceCount
         NULL,   // AutomationTable
@@ -454,7 +405,6 @@ MiniportPins[] =
             0                                           // Reserved
         }
     }
-#endif
 };
 
 // ==============================================================================

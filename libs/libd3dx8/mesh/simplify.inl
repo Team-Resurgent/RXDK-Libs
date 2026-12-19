@@ -312,24 +312,6 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::ReduceVertices
     if (FAILED(hr))
         goto e_Exit;
 
-#if 0
-    if (0)
-    {
-        m_pheapCosts->DebugDump(m_tmTriMesh.m_rgpniNeighbors);
-    }
-
-    if (0)
-    {
-        delete []m_rgfeiEdges;
-        m_rgfeiEdges = NULL;
-        delete m_pheapCosts;
-        m_pheapCosts = NULL;
-
-        hr = CreateHeap();
-        if (FAILED(hr))
-            goto e_Exit;
-    }
-#endif
 
     // can't increase the number of vertices, so just return if asked to go back up
     if (cVertices >= m_cCurrentWedges)
@@ -349,9 +331,6 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::ReduceVertices
     // collapsed edges until the number of vertices is correct
     while (m_cCurrentWedges > cVertices)
     {
-#if 0
-        DWORD cWedgesBefore = m_cCurrentWedges;
-#endif
         peiInfo = m_pheapCosts->PeiExtractMin();
 
         if (peiInfo == NULL)
@@ -361,14 +340,6 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::ReduceVertices
         if (FAILED(hr))
             goto e_Exit;
 
-#if 0
-        if (cWedgesBefore != m_cCurrentWedges)
-        {
-            hr = ResetHeap();
-            if (FAILED(hr))
-                goto e_Exit;
-        }
-#endif
     }
     
     GXASSERT(BValid());
@@ -2192,7 +2163,6 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::DefragmentWedges()
 
     memset(m_rgbVertexSeen, 0, m_tmTriMesh.m_cVertices * sizeof(BYTE));
 
-#if 1
     for (iFace = 0; iFace < cFaces; iFace++)
     {
         if (m_tmTriMesh.m_pFaces[iFace].m_wIndices[0] == UNUSED)
@@ -2320,7 +2290,6 @@ AttrChangeDuringRemap:
         }
     }
 
-#endif
     // if wedges were added to defragment, then change the size of the array to match
     //   this doesn't have to be done in the loop above because it is only referenced
     //   by point representative, which in this case must be less than the original cbVertexSeen
@@ -3507,11 +3476,6 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::CalcEdgeQEMS_Plane
 
         fFaceArea = D3DXVec3Length(&vNormal) / 2;
 
-#if 0 //def DEBUG
-        dFaceError = D3DXPlaneDotCoord(&planeFace, pvPosWedge1);
-        double dTest = fabs((double)fabs(fDist) - fabs(dFaceError));
-        GXASSERT(dTest < 1.0e-3f);
-#endif
 
         dError = fFaceArea * m_AttributeWeights.Position * (fDist * fDist);
 
@@ -3693,25 +3657,21 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::CollapseEdge
     if (!BValidEdgeCollapse(ecc, pvPoints))
         goto e_Exit;  // NOTE: this exit is taken FREQUENTLY
 
-#if 1
     // calculate thew new vsplit record, or at least as much as can be calculated at this time
     hr = CalculateVSplitRecord(ecc, pvPoints);
     if (FAILED(hr))
         goto e_Exit;
-#endif
 
     // now actually perform the edge collapse
     hr = PerformEdgeCollapse(ecc, pvPoints);
     if (FAILED(hr))
         goto e_Exit;
 
-#if 1
     // update the information used for fixing up vsplit records
     //   NOTE: must happen before m_cCurrentFaces is updated (or at least changed if so)
     hr = UpdateVSplitAdjustments(ecc);
     if (FAILED(hr))
         goto e_Exit;
-#endif
 
     // removed a logical vertex
     m_cLogicalVertices -= 1;
@@ -3882,12 +3842,10 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::BValidEdgeCollapse
 
     // if doing half edge collapses and there is no iFlclw, then
     //   disallow the collapse, removing a case for code simplicity later
-#if 1
     if ((ecc.iNFace12 == UNUSED))
     {
         goto e_Exit;
     }
-#endif
 
     // Condition 0 - must still be manifold
     if ((ecc.iNFace12 != UNUSED) && (ecc.iNFace11 != UNUSED))
@@ -5012,11 +4970,8 @@ GXSimplifyMesh<UINT_IDX,b16BitIndex,UNUSED>::UpdateErrorMeasurements
         }
 
         RecalcEdgeQEMS_GH(ecc.iPoint1, ecc.iPoint2, iFacePresent, iWedgePresent, ecc.vPositionNew, pvPoints);
-#elif 1
-        RecalcEdgeQEMS_Plane(iFacePresent, iWedgePresent, pvPoints);
 #else
-        // hmmm Broken on flatsurf.m
-        RecalcEdgeQEMS_MemoryLess(ecc.iPoint1, ecc.iPoint2, iFacePresent, ecc.vPositionNew, pvPoints);
+        RecalcEdgeQEMS_Plane(iFacePresent, iWedgePresent, pvPoints);
 #endif
     }
 

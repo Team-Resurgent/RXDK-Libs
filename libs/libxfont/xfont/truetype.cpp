@@ -26,7 +26,7 @@
 #include "xfont.h"
 #include "xfontformat.h"
 
-#else 
+#else
 
 #include <windows.h>
 #include "xfont-pc.h"

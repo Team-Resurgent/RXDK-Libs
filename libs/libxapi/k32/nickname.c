@@ -242,7 +242,7 @@ GetNextNickname(
             // (so we can validate that the nickfile doesn't have duplicates with
             // the same title id)
             //
-#else  // DBG
+#else
             //
             // If we're searching all title's, we need to check for previous matches
             // so that we don't return duplicate names (the same name can appear

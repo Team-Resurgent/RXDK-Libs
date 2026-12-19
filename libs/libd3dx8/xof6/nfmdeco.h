@@ -52,7 +52,7 @@ typedef unsigned long  ULONG;
 #ifndef UNALIGNED
 #ifdef  NEEDS_ALIGNMENT
 #define UNALIGNED __unaligned
-#else   /* !NEEDS_ALIGNMENT */
+#else
 #define UNALIGNED
 #endif  /* NEEDS_ALIGNMENT */
 #endif  /* UNALIGNED */

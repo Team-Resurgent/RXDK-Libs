@@ -45,7 +45,7 @@
     #define DPF D3DXDebugPrintf
     #define DPFHR D3DXDebugPrintfHR
 
-#else // !DBG
+#else
 
     #pragma warning(disable:4002)
     /* RXDK: MSVC tolerated calling these 0-arg macros with arguments (warning
@@ -69,7 +69,7 @@
     #define D3DXASSERT(condition) \
         do { if(!(condition) && D3DXDebugAssert(__FILE__, __LINE__, #condition)) DebugBreak(); } while(0)
 
-#else // !DBG
+#else
 
     #define D3DXASSERT(condition) 0
 
@@ -93,7 +93,7 @@
 
 #define new new(__LINE__, __FILE__)
 
-#else // !DBG
+#else
 
     BOOL WINAPI D3DXDumpUnfreedMemoryInfo();
 

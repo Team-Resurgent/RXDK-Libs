@@ -79,7 +79,7 @@ int ff_fft_init(FFTContext *s, int nbits, int inverse)
                 s->imdct_calc = ff_imdct_calc_sse;
                 s->fft_calc = ff_fft_calc_sse;
             }
-#else /* HAVE_MMX */
+#else
             if (has_vectors & MM_ALTIVEC)
                 s->fft_calc = ff_fft_calc_altivec;
 #endif

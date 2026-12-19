@@ -139,7 +139,7 @@ StateVars;
 #define ASTATE0     pState
 #define STATE       (*pState)
 
-#else 
+#else
 
 #define PSTATE
 #define PSTATE0     void

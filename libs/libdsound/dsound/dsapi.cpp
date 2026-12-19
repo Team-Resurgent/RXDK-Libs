@@ -171,7 +171,7 @@ STDAPI IDirectSound_DownloadEffectsImage(LPDIRECTSOUND pDirectSound, LPCVOID pvI
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EFFECTS
+#else
 
     return ((CDirectSound *)pDirectSound)->DownloadEffectsImage(pvImageBuffer, dwImageSize, pImageLoc, ppImageDesc);
 
@@ -189,7 +189,7 @@ STDAPI IDirectSound_GetEffectData(LPDIRECTSOUND pDirectSound, DWORD dwEffectInde
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EFFECTS
+#else
 
     return ((CDirectSound *)pDirectSound)->GetEffectData(dwEffectIndex, dwOffset, pvData, dwDataSize);
 
@@ -204,7 +204,7 @@ STDAPI IDirectSound_SetEffectData(LPDIRECTSOUND pDirectSound, DWORD dwEffectInde
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EFFECTS
+#else
 
     return ((CDirectSound *)pDirectSound)->SetEffectData(dwEffectIndex, dwOffset, pvData, dwDataSize, dwFlags);
 
@@ -219,7 +219,7 @@ STDAPI IDirectSound_CommitEffectData(LPDIRECTSOUND pDirectSound)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EFFECTS
+#else
 
     return ((CDirectSound *)pDirectSound)->CommitEffectData();
 
@@ -250,7 +250,7 @@ STDAPI IDirectSound_SetAllParameters(LPDIRECTSOUND pDirectSound, LPCDS3DLISTENER
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetAllParameters(pds3dl, dwFlags);
 
@@ -265,7 +265,7 @@ STDAPI IDirectSound_SetDistanceFactor(LPDIRECTSOUND pDirectSound, FLOAT flDistan
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetDistanceFactor(flDistanceFactor, dwFlags);
 
@@ -280,7 +280,7 @@ STDAPI IDirectSound_SetDopplerFactor(LPDIRECTSOUND pDirectSound, FLOAT flDoppler
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetDopplerFactor(flDopplerFactor, dwFlags);
 
@@ -295,7 +295,7 @@ STDAPI IDirectSound_SetOrientation(LPDIRECTSOUND pDirectSound, FLOAT xFront, FLO
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetOrientation(xFront, yFront, zFront, xTop, yTop, zTop, dwFlags);
 
@@ -310,7 +310,7 @@ STDAPI IDirectSound_SetPosition(LPDIRECTSOUND pDirectSound, FLOAT x, FLOAT y, FL
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetPosition(x, y, z, dwFlags);
 
@@ -325,7 +325,7 @@ STDAPI IDirectSound_SetRolloffFactor(LPDIRECTSOUND pDirectSound, FLOAT flRolloff
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetRolloffFactor(flRolloffFactor, dwFlags);
 
@@ -340,7 +340,7 @@ STDAPI IDirectSound_SetVelocity(LPDIRECTSOUND pDirectSound, FLOAT x, FLOAT y, FL
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetVelocity(x, y, z, dwFlags);
 
@@ -355,7 +355,7 @@ STDAPI IDirectSound_CommitDeferredSettings(LPDIRECTSOUND pDirectSound)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->CommitDeferredSettings();
 
@@ -370,7 +370,7 @@ STDAPI IDirectSound_SetI3DL2Listener(LPDIRECTSOUND pDirectSound, LPCDSI3DL2LISTE
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LISTENER
+#else
 
     return ((CDirectSound *)pDirectSound)->SetI3DL2Listener(pds3dl, dwFlags);
 
@@ -446,7 +446,7 @@ STDAPI IDirectSoundBuffer_SetFrequency(LPDIRECTSOUNDBUFFER pBuffer, DWORD dwFreq
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_PITCH
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetFrequency(dwFrequency);
 
@@ -461,7 +461,7 @@ STDAPI IDirectSoundBuffer_SetVolume(LPDIRECTSOUNDBUFFER pBuffer, LONG lVolume)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetVolume(lVolume);
 
@@ -476,7 +476,7 @@ STDAPI IDirectSoundBuffer_SetPitch(LPDIRECTSOUNDBUFFER pBuffer, LONG lPitch)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_PITCH
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetPitch(lPitch);
 
@@ -491,7 +491,7 @@ STDAPI IDirectSoundBuffer_SetLFO(LPDIRECTSOUNDBUFFER pBuffer, LPCDSLFODESC pLFOD
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LFO
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetLFO(pLFODesc);
 
@@ -506,7 +506,7 @@ STDAPI IDirectSoundBuffer_SetEG(LPDIRECTSOUNDBUFFER pBuffer, LPCDSENVELOPEDESC p
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EG
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetEG(pEnvelopeDesc);
 
@@ -521,7 +521,7 @@ STDAPI IDirectSoundBuffer_SetFilter(LPDIRECTSOUNDBUFFER pBuffer, LPCDSFILTERDESC
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_FILTER
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetFilter(pFilter);
 
@@ -536,7 +536,7 @@ STDAPI IDirectSoundBuffer_SetHeadroom(LPDIRECTSOUNDBUFFER pBuffer, DWORD dwHeadr
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetHeadroom(dwHeadroom);
 
@@ -551,7 +551,7 @@ STDAPI IDirectSoundBuffer_SetOutputBuffer(LPDIRECTSOUNDBUFFER pBuffer, LPDIRECTS
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_SUBMIX
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetOutputBuffer(pOutputBuffer);
 
@@ -566,7 +566,7 @@ STDAPI IDirectSoundBuffer_SetMixBins(LPDIRECTSOUNDBUFFER pBuffer, LPCDSMIXBINS p
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_MIXBINS
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetMixBins(pMixBins);
 
@@ -581,7 +581,7 @@ STDAPI IDirectSoundBuffer_SetMixBinVolumes(LPDIRECTSOUNDBUFFER pBuffer, LPCDSMIX
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetMixBinVolumes(pMixBins);
 
@@ -598,7 +598,7 @@ STDAPI IDirectSoundBuffer_SetAllParameters(LPDIRECTSOUNDBUFFER pBuffer, LPCDS3DB
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetAllParameters(pds3db, dwFlags);
 
@@ -613,7 +613,7 @@ STDAPI IDirectSoundBuffer_SetConeAngles(LPDIRECTSOUNDBUFFER pBuffer, DWORD dwIns
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetConeAngles(dwInsideConeAngle, dwOutsideConeAngle, dwFlags);
 
@@ -628,7 +628,7 @@ STDAPI IDirectSoundBuffer_SetConeOrientation(LPDIRECTSOUNDBUFFER pBuffer, FLOAT 
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetConeOrientation(x, y, z, dwFlags);
 
@@ -643,7 +643,7 @@ STDAPI IDirectSoundBuffer_SetConeOutsideVolume(LPDIRECTSOUNDBUFFER pBuffer, LONG
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetConeOutsideVolume(lConeOutsideVolume, dwFlags);
 
@@ -658,7 +658,7 @@ STDAPI IDirectSoundBuffer_SetMaxDistance(LPDIRECTSOUNDBUFFER pBuffer, FLOAT flMa
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetMaxDistance(flMaxDistance, dwFlags);
 
@@ -673,7 +673,7 @@ STDAPI IDirectSoundBuffer_SetMinDistance(LPDIRECTSOUNDBUFFER pBuffer, FLOAT flMi
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetMinDistance(flMinDistance, dwFlags);
 
@@ -688,7 +688,7 @@ STDAPI IDirectSoundBuffer_SetMode(LPDIRECTSOUNDBUFFER pBuffer, DWORD dwMode, DWO
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetMode(dwMode, dwFlags);
 
@@ -703,7 +703,7 @@ STDAPI IDirectSoundBuffer_SetPosition(LPDIRECTSOUNDBUFFER pBuffer, FLOAT x, FLOA
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetPosition(x, y, z, dwFlags);
 
@@ -718,7 +718,7 @@ STDAPI IDirectSoundBuffer_SetVelocity(LPDIRECTSOUNDBUFFER pBuffer, FLOAT x, FLOA
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetVelocity(x, y, z, dwFlags);
 
@@ -733,7 +733,7 @@ STDAPI IDirectSoundBuffer_SetDistanceFactor(LPDIRECTSOUNDBUFFER pBuffer, FLOAT f
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetDistanceFactor(flDistanceFactor, dwFlags);
 
@@ -748,7 +748,7 @@ STDAPI IDirectSoundBuffer_SetDopplerFactor(LPDIRECTSOUNDBUFFER pBuffer, FLOAT fl
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetDopplerFactor(flDopplerFactor, dwFlags);
 
@@ -763,7 +763,7 @@ STDAPI IDirectSoundBuffer_SetRolloffFactor(LPDIRECTSOUNDBUFFER pBuffer, FLOAT fl
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetRolloffFactor(flRolloffFactor, dwFlags);
 
@@ -778,7 +778,7 @@ STDAPI IDirectSoundBuffer_SetRolloffCurve(LPDIRECTSOUNDBUFFER pBuffer, const FLO
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetRolloffCurve(pflPoints, dwPointCount, dwFlags);
 
@@ -793,7 +793,7 @@ STDAPI IDirectSoundBuffer_SetI3DL2Source(LPDIRECTSOUNDBUFFER pBuffer, LPCDSI3DL2
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundBuffer *)pBuffer)->SetI3DL2Source(pds3db, dwFlags);
 
@@ -921,7 +921,7 @@ STDAPI IDirectSoundStream_SetFrequency(LPDIRECTSOUNDSTREAM pStream, DWORD dwFreq
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_PITCH
+#else
 
     return ((CDirectSoundStream *)pStream)->SetFrequency(dwFrequency);
 
@@ -936,7 +936,7 @@ STDAPI IDirectSoundStream_SetVolume(LPDIRECTSOUNDSTREAM pStream, LONG lVolume)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundStream *)pStream)->SetVolume(lVolume);
 
@@ -951,7 +951,7 @@ STDAPI IDirectSoundStream_SetPitch(LPDIRECTSOUNDSTREAM pStream, LONG lPitch)
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_PITCH
+#else
 
     return ((CDirectSoundStream *)pStream)->SetPitch(lPitch);
 
@@ -966,7 +966,7 @@ STDAPI IDirectSoundStream_SetLFO(LPDIRECTSOUNDSTREAM pStream, LPCDSLFODESC pLFOD
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_LFO
+#else
 
     return ((CDirectSoundStream *)pStream)->SetLFO(pLFODesc);
 
@@ -981,7 +981,7 @@ STDAPI IDirectSoundStream_SetEG(LPDIRECTSOUNDSTREAM pStream, LPCDSENVELOPEDESC p
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_EG
+#else
 
     return ((CDirectSoundStream *)pStream)->SetEG(pEnvelopeDesc);
 
@@ -996,7 +996,7 @@ STDAPI IDirectSoundStream_SetFilter(LPDIRECTSOUNDSTREAM pStream, LPCDSFILTERDESC
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_FILTER
+#else
 
     return ((CDirectSoundStream *)pStream)->SetFilter(pFilter);
 
@@ -1011,7 +1011,7 @@ STDAPI IDirectSoundStream_SetHeadroom(LPDIRECTSOUNDSTREAM pStream, DWORD dwHeadr
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundStream *)pStream)->SetHeadroom(dwHeadroom);
 
@@ -1026,7 +1026,7 @@ STDAPI IDirectSoundStream_SetOutputBuffer(LPDIRECTSOUNDSTREAM pStream, LPDIRECTS
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_SUBMIX
+#else
 
     return ((CDirectSoundStream *)pStream)->SetOutputBuffer(pOutputBuffer);
 
@@ -1041,7 +1041,7 @@ STDAPI IDirectSoundStream_SetMixBins(LPDIRECTSOUNDSTREAM pStream, LPCDSMIXBINS p
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_MIXBINS
+#else
 
     return ((CDirectSoundStream *)pStream)->SetMixBins(pMixBins);
 
@@ -1056,7 +1056,7 @@ STDAPI IDirectSoundStream_SetMixBinVolumes(LPDIRECTSOUNDSTREAM pStream, LPCDSMIX
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_VOLUME
+#else
 
     return ((CDirectSoundStream *)pStream)->SetMixBinVolumes(pMixBins);
 
@@ -1071,7 +1071,7 @@ STDAPI IDirectSoundStream_SetAllParameters(LPDIRECTSOUNDSTREAM pStream, LPCDS3DB
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetAllParameters(pds3db, dwFlags);
 
@@ -1086,7 +1086,7 @@ STDAPI IDirectSoundStream_SetConeAngles(LPDIRECTSOUNDSTREAM pStream, DWORD dwIns
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetConeAngles(dwInsideConeAngle, dwOutsideConeAngle, dwFlags);
 
@@ -1101,7 +1101,7 @@ STDAPI IDirectSoundStream_SetConeOrientation(LPDIRECTSOUNDSTREAM pStream, FLOAT 
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetConeOrientation(x, y, z, dwFlags);
 
@@ -1116,7 +1116,7 @@ STDAPI IDirectSoundStream_SetConeOutsideVolume(LPDIRECTSOUNDSTREAM pStream, LONG
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetConeOutsideVolume(lConeOutsideVolume, dwFlags);
 
@@ -1131,7 +1131,7 @@ STDAPI IDirectSoundStream_SetMaxDistance(LPDIRECTSOUNDSTREAM pStream, FLOAT flMa
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetMaxDistance(flMaxDistance, dwFlags);
 
@@ -1146,7 +1146,7 @@ STDAPI IDirectSoundStream_SetMinDistance(LPDIRECTSOUNDSTREAM pStream, FLOAT flMi
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetMinDistance(flMinDistance, dwFlags);
 
@@ -1161,7 +1161,7 @@ STDAPI IDirectSoundStream_SetMode(LPDIRECTSOUNDSTREAM pStream, DWORD dwMode, DWO
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetMode(dwMode, dwFlags);
 
@@ -1176,7 +1176,7 @@ STDAPI IDirectSoundStream_SetPosition(LPDIRECTSOUNDSTREAM pStream, FLOAT x, FLOA
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetPosition(x, y, z, dwFlags);
 
@@ -1191,7 +1191,7 @@ STDAPI IDirectSoundStream_SetVelocity(LPDIRECTSOUNDSTREAM pStream, FLOAT x, FLOA
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetVelocity(x, y, z, dwFlags);
 
@@ -1206,7 +1206,7 @@ STDAPI IDirectSoundStream_SetDistanceFactor(LPDIRECTSOUNDSTREAM pStream, FLOAT f
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetDistanceFactor(flDistanceFactor, dwFlags);
 
@@ -1221,7 +1221,7 @@ STDAPI IDirectSoundStream_SetDopplerFactor(LPDIRECTSOUNDSTREAM pStream, FLOAT fl
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetDopplerFactor(flDopplerFactor, dwFlags);
 
@@ -1236,7 +1236,7 @@ STDAPI IDirectSoundStream_SetRolloffFactor(LPDIRECTSOUNDSTREAM pStream, FLOAT fl
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetRolloffFactor(flRolloffFactor, dwFlags);
 
@@ -1251,7 +1251,7 @@ STDAPI IDirectSoundStream_SetRolloffCurve(LPDIRECTSOUNDSTREAM pStream, const FLO
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetRolloffCurve(pflPoints, dwPointCount, dwFlags);
 
@@ -1266,7 +1266,7 @@ STDAPI IDirectSoundStream_SetI3DL2Source(LPDIRECTSOUNDSTREAM pStream, LPCDSI3DL2
 
     return DS_OK;
 
-#else // DSAPI_DISABLE_3DSOURCE
+#else
 
     return ((CDirectSoundStream *)pStream)->SetI3DL2Source(pds3db, dwFlags);
 
@@ -1818,50 +1818,6 @@ DirectSoundUseLightHRTF
  *
  ****************************************************************************/
 
-#if 0
-
-#undef DPF_FNAME
-#define DPF_FNAME "DirectSoundUsePan3D"
-
-void
-DirectSoundUsePan3D
-(
-    void
-)
-{
-    DPF_ENTER();
-    ENTER_EXTERNAL_FUNCTION();
-
-#ifndef DS3D_ALLOW_ALGORITHM_SWAP
-
-    if(CHrtfSource::IsValidAlgorithm())
-    {
-        DPF_ERROR("3D algorithms can't be changed once set");
-    }
-    else
-
-#endif // DS3D_ALLOW_ALGORITHM_SWAP
-
-    {
-        DPF_ABSOLUTE("Using pan 3D algorithm");
-    
-        CHrtfSource::SetAlgorithm_Pan();
-
-#ifdef DS3D_ALLOW_ALGORITHM_SWAP
-
-        if(CDirectSound::m_pDirectSound)
-        {
-            CDirectSound::m_pDirectSound->Force3dRecalc();
-        }
-
-#endif // DS3D_ALLOW_ALGORITHM_SWAP
-
-    }
-
-    DPF_LEAVE_VOID();
-}
-
-#endif
 
 
 /****************************************************************************
@@ -2954,7 +2910,7 @@ CDirectSoundSettings::CDirectSoundSettings
         m_dwSpeakerConfig = XAudioGetSpeakerConfig();
     }
 
-#else // MCPX_BOOT_LIB
+#else
 
     m_dwSpeakerConfig = DSSPEAKER_STEREO;
 

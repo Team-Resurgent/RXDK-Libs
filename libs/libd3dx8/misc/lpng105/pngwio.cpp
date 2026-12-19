@@ -201,7 +201,7 @@ void *png_far_to_near(png_structp png_ptr,png_voidp ptr, int check)
          png_error(png_ptr,"segment lost in conversion");
    return(near_ptr);
 }
-#  else
+#else
 void *png_far_to_near(png_structp png_ptr,png_voidp ptr, int check)
 {
    void *near_ptr;

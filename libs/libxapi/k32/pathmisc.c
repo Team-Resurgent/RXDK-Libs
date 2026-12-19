@@ -41,7 +41,7 @@ static COBJECT_STRING XDrive           = CONSTANT_OBJECT_STRING( OTEXT("\\??\\X:
 
 extern XAPI_MU_INFO XapiMuInfo;
 
-#else  // XAPILIBP
+#else
 
 XAPI_MU_INFO XapiMuInfo = {0};
 #if DBG

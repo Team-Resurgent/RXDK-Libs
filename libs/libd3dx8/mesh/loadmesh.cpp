@@ -19,100 +19,6 @@
 
 #include "loadutil.h"
 
-#if 0
-/*
- * Template routine to handle dynamic allocation, based on Heap* Win32 APIs.
- *
- *  T **ppBase: base of array.
- *  const T& obj: object to add to end of array.
- *  UINT *pcNum: number of objects in array.
- *  UINT *pcMax: max. number of objects in array.
- *
- * ppBase, pcNum and pcMax point to values that usually get modified
- * by the call. The only case when they are not updated is if there
- * is insufficient memory for the initial allocation (if *pBase is NULL)
- * or a second allocation if *pcNum==*pcMax.
- *
- * Return value: TRUE if allocation was successful
- *               FALSE if there was insufficient memory
- *      FALSE means nothing was added to the array, but nothing
- *        was lost either. No weird realloc semantics allowed!
- */
-template<class T>
-BOOL
-AddToDynamicArray( T **ppBase, const T& obj, UINT *pcNum, UINT *pcMax )
-{
-    T *pBase = *ppBase;
-    if ( ! pBase )
-    {
-        HeapValidate( GetProcessHeap(), 0, NULL );
-        pBase = new T[2];
-        *pcNum = 0;
-        *pcMax = 2;
-    }
-    if ( *pcNum == *pcMax )
-    {
-        UINT cNewMax = *pcMax*2;
-        T *newarr = new T[cNewMax];
-        if ( ! newarr )
-            return FALSE;
-        for (UINT i = 0; i < *pcNum; i++)
-            newarr[i] = pBase[i];
-        *pcMax = cNewMax;
-        delete []pBase;
-        pBase = newarr;
-    }
-    pBase[ (*pcNum)++ ] = obj;
-    *ppBase = pBase;
-    return TRUE;
-}
-
-
-class GXColorAttributeBundle : public IGXAttributeBundle
-{
-public:
-
-    virtual HRESULT STDMETHODCALLTYPE QueryInterface(
-        /* [in] */ REFIID riid,
-        /* [iid_is][out] */ void __RPC_FAR *__RPC_FAR *ppvObject)
-    {
-        return E_FAIL;
-    };
-
-    virtual ULONG STDMETHODCALLTYPE AddRef( void) { return 1; }
-
-    virtual ULONG STDMETHODCALLTYPE Release( void) { return 1; };
-
-    // punch attribute set to device
-    virtual HRESULT SetAttributesToDevice( LPDIRECT3DDEVICE8 pD3DDevice )
-    {
-        return pD3DDevice->SetMaterial(&m_mtrlColor);
-    }
-
-    // user defined data
-    virtual HRESULT SetUserData( PVOID pvUserData ) { return E_NOTIMPL; };
-    virtual HRESULT GetUserData( PVOID *ppvUserData ) { return E_NOTIMPL; };
-
-    // user defined sort index for preferred order to draw attribute bundle sets in
-    virtual HRESULT SetSortIndex( DWORD dwSortIndex ) { return S_OK; };
-    virtual HRESULT GetSortIndex( PDWORD pdwSortIndex ) { *pdwSortIndex = 0; return S_OK;};
-
-    GXColorAttributeBundle(D3DXCOLOR &color)
-    {
-        ZeroMemory( &m_mtrlColor, sizeof(D3DMATERIAL8) );
-        m_mtrlColor.dcvDiffuse.r = m_mtrlColor.dcvAmbient.r = color.r;
-        m_mtrlColor.dcvDiffuse.g = m_mtrlColor.dcvAmbient.g = color.g;
-        m_mtrlColor.dcvDiffuse.b = m_mtrlColor.dcvAmbient.b = color.b;
-        m_mtrlColor.dcvDiffuse.a = m_mtrlColor.dcvAmbient.a = 1.0f;
-        m_mtrlColor.dcvEmissive.r = 0;
-        m_mtrlColor.dcvEmissive.g = 0;
-        m_mtrlColor.dcvEmissive.b = 0;
-    }
-
-private:
-    D3DMATERIAL8 m_mtrlColor;
-};
-#endif
 
 // identifier was truncated to '255' characters in the browser information
 #pragma warning(disable: 4786)
@@ -880,17 +786,6 @@ LoadMeshFromM(IStream *pstream, DWORD options, DWORD fvf,
 
     char rgchBuf[256];
 
-#if 0 // color attribute bundle testing
-    //IGXAttributeBundle *pattrColor;
-    //IGXAttributeBundle **rgBundles = NULL;
-    UINT cBundles = 0;
-    UINT cBundlesMax = 0;
-    D3DXCOLOR *rgColors = NULL;
-    UINT cColors = 0;
-    UINT cColorsMax = 0;
-    UINT iColor;
-    const D3DXCOLOR colorGrey(0.5f, 0.5f, 0.5f, 0.0f);
-#endif
 
     if ((ppMesh == NULL) || (pstream == NULL))
     {
@@ -981,63 +876,6 @@ LoadMeshFromM(IStream *pstream, DWORD options, DWORD fvf,
 
     // test materials by generating materials for colors
 
-#if 0
-    for (iFace = 0; iFace < cFaces; iFace++)
-    {
-        if (rglfFaces[iFace].m_bColorSpecified)
-        {
-            for (iColor = 0; iColor < cColors; iColor++)
-            {
-                if (rgColors[iColor] == rglfFaces[iFace].m_colorFace)
-                    break;
-            }
-
-            if (iColor == cColors)
-            {
-                if ( ! AddToDynamicArray( &rgColors, rglfFaces[iFace].m_colorFace, &cColors, &cColorsMax ) )
-                {
-                    hr = E_OUTOFMEMORY;
-                    goto e_Exit;
-                }
-            }
-
-#if 0
-            if (iColor < cColors)
-            {
-                pattrColor = rgBundles[iColor];
-            }
-            else
-            {
-                if ( ! AddToDynamicArray( &rgColors, rglfFaces[iFace].m_colorFace, &cColors, &cColorsMax ) )
-                {
-                    hr = E_OUTOFMEMORY;
-                    goto e_Exit;
-                }
-
-                pattrColor = new GXColorAttributeBundle(rglfFaces[iFace].m_colorFace);
-                if (pattrColor == NULL)
-                {
-                    hr = E_OUTOFMEMORY;
-                    goto e_Exit;
-                }
-
-                if ( ! AddToDynamicArray( &rgBundles, pattrColor, &cBundles, &cBundlesMax ) )
-                {
-                    hr = E_OUTOFMEMORY;
-                    goto e_Exit;
-                }
-            }
-#endif
-
-            //rglfFaces[iFace].m_pattr = pattrColor;
-            rglfFaces[iFace].m_attr = iColor;
-            rglfFaces[iFace].m_bAttributeSpecified = true;
-
-            rglfFaces[iFace].m_colorFace = colorGrey;
-            //rglfFaces[iFace].m_bColorSpecified = false;
-        }
-    }
-#endif
 
 
     hr = SetMesh(rglfFaces, cFaces, rglvLoaded, cVertices, rgCorners, cCorners, NULL, FALSE,

@@ -171,7 +171,7 @@ typedef void (*FntMoveFunc)(struct fnt_LocalGraphicStateType*, fnt_ElementType*,
 typedef F26Dot6 (*FntProject)(struct fnt_LocalGraphicStateType*, F26Dot6, F26Dot6);
 typedef void (*InterpreterFunc)(struct fnt_LocalGraphicStateType*, uint8*, uint8*);
 typedef F26Dot6 (*FntRoundFunc)(struct fnt_LocalGraphicStateType*, F26Dot6, F26Dot6);
-#else 
+#else
 typedef uint8* (*FntFunc)(uint8*, int32);
 typedef void (*FntMoveFunc)(fnt_ElementType*, int32, F26Dot6);
 typedef F26Dot6 (*FntProject)(F26Dot6 x, F26Dot6 y);
@@ -338,7 +338,7 @@ typedef struct fnt_LocalGraphicStateType {
 #ifdef FSCFG_REENTRANT
 		F26Dot6 (*GetCVTEntry) (struct fnt_LocalGraphicStateType*,int32);
 		F26Dot6 (*GetSingleWidth) (struct fnt_LocalGraphicStateType*);
-#else 
+#else
 		F26Dot6 (*GetCVTEntry) (int32 n);
 		F26Dot6 (*GetSingleWidth) (void);
 #endif 

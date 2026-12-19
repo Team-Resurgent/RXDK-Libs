@@ -190,7 +190,7 @@ public:
 #define IDirectSoundSequencerBuffer_SetVelocity(p, a, b, c, d, e)        p->SetVelocity(a, b, c, d, e)
 #define IDirectSoundSequencerBuffer_SetNotificationPositions(p, a, b, c) p->SetNotificationPositions(a, b, c)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define IDirectSoundSequencerBuffer_Clear(p)                             p->lpVtbl->Clear()
 #define IDirectSoundSequencerBuffer_ClearAtOrAfter(p, a)                 p->lpVtbl->ClearAtOrAfter(a)
@@ -334,7 +334,7 @@ public:
 #define IDirectSoundSequencerStream_SetVelocity(p, a, b, c, d, e)        p->SetVelocity(a, b, c, d, e)
 #define IDirectSoundSequencerStream_SetNotificationPositions(p, a, b, c) p->SetNotificationPositions(a, b, c)
 
-#else // defined(__cplusplus) && !defined(CINTERFACE)
+#else
 
 #define IDirectSoundSequencerStream_Clear(p)                             p->lpVtbl->Clear()
 #define IDirectSoundSequencerStream_ClearAtOrAfter(p)                    p->lpVtbl->ClearAtOrAfter(p, a)

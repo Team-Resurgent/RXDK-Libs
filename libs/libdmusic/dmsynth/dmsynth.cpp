@@ -60,11 +60,6 @@
 #include "..\shared\validate.h"
 #include "..\shared\dmusiccp.h"
 
-#if 0 // The following section will only take effect in the DDK sample.
-// @@END_DDKSPLIT
-#include "validate.h"
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
 
 
@@ -91,17 +86,6 @@ TCHAR g_szSynthProgID[]          = TEXT("Microsoft.DirectMusicSynth.1");
 TCHAR g_szSinkFriendlyName[]    = TEXT("DirectMusicSynthSink");
 TCHAR g_szSinkVerIndProgID[]    = TEXT("Microsoft.DirectMusicSynthSink");
 TCHAR g_szSinkProgID[]          = TEXT("Microsoft.DirectMusicSynthSink.1");
-#if 0 // The following section will only take effect in the DDK sample.
-// @@END_DDKSPLIT
-
-TCHAR g_szMSSynthFriendlyName[]    = TEXT("Microsoft DDK Software Synthesizer");
-
-TCHAR g_szSynthFriendlyName[]    = TEXT("DDKSynth");
-TCHAR g_szSynthVerIndProgID[]    = TEXT("Microsoft.DDKSynth");
-TCHAR g_szSynthProgID[]          = TEXT("Microsoft.DDKSynth.1");
-
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
 
 #ifndef XBOX
@@ -115,7 +99,7 @@ HMODULE g_hModule = NULL;
 long g_cComponent = 0;
 long g_cLock = 0;
 
-#else // XBOX
+#else
 
 extern long g_cLock;
 
@@ -377,11 +361,6 @@ STDAPI DllGetClassObject(const CLSID& clsid,
 
 // @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.  See ddkreadme.txt for more info.
         if(clsid == CLSID_DirectMusicSynth)
-#if 0 // The following section will only take effect in the DDK sample.
-// @@END_DDKSPLIT
-        if(clsid == CLSID_DDKSynth)
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
         {
 
@@ -478,11 +457,6 @@ STDAPI DllUnregisterServer()
 {
 // @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.  See ddkreadme.txt for more info.
     UnregisterServer(CLSID_DirectMusicSynth,
-#if 0 // The following section will only take affect in the DDK sample.
-// @@END_DDKSPLIT
-    UnregisterServer(CLSID_DDKSynth,
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
                      g_szSynthFriendlyName,
                      g_szSynthVerIndProgID,
@@ -505,11 +479,6 @@ STDAPI DllRegisterServer()
     RegisterServer(g_hModule,
 // @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.  See ddkreadme.txt for more info.
                    CLSID_DirectMusicSynth,
-#if 0 // The following section will only take affect in the DDK sample.
-// @@END_DDKSPLIT
-                   CLSID_DDKSynth,
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
                    g_szSynthFriendlyName,
                    g_szSynthVerIndProgID,
@@ -525,11 +494,6 @@ STDAPI DllRegisterServer()
 
 // @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.  See ddkreadme.txt for more info.
     RegisterSynth(CLSID_DirectMusicSynth, g_szMSSynthFriendlyName);
-#if 0 // The following section will only take affect in the DDK sample.
-// @@END_DDKSPLIT
-    RegisterSynth(CLSID_DDKSynth, g_szMSSynthFriendlyName);
-// @@BEGIN_DDKSPLIT -- This section will be removed in the DDK sample.
-#endif
 // @@END_DDKSPLIT
 
 

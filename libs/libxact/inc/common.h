@@ -79,7 +79,7 @@ namespace XACT {
 #define NEW_A(type, count) \
     new(__FILE__, __LINE__, #type) type [count]
 
-#else // TRACK_MEMORY_USAGE
+#else
 
 #define NEW(type) \
     new type

@@ -142,7 +142,7 @@ typedef struct D3DXVECTOR3 : public D3DVECTOR {
 
 } D3DXVECTOR3, *LPD3DXVECTOR3;
 
-#else //!__cplusplus
+#else
 typedef struct _D3DVECTOR D3DXVECTOR3, *LPD3DXVECTOR3;
 #endif //!__cplusplus
 
@@ -242,7 +242,7 @@ typedef struct D3DXMATRIX : public D3DMATRIX {
 
 } D3DXMATRIX, *LPD3DXMATRIX;
 
-#else //!__cplusplus
+#else
 typedef struct _D3DMATRIX D3DXMATRIX, *LPD3DXMATRIX;
 #endif //!__cplusplus
 

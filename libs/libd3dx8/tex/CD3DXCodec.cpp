@@ -56,17 +56,6 @@ CD3DXCodec* CD3DXCodec::Create(D3DX_BLT *pBlt)
     switch(pBlt->Format)
     {
     CASE_FORMAT(R8G8B8);
-#if 0
-    CASE_FORMAT(R3G3B2);
-    CASE_FORMAT(A8R3G3B2);
-    CASE_FORMAT(X4R4G4B4);
-    CASE_FORMAT(A8P8);
-    CASE_FORMAT(A4L4);
-    CASE_FORMAT(X8L8V8U8);
-    CASE_FORMAT(W11V11U10);
-    CASE_FORMAT(DXT3);
-    CASE_FORMAT(DXT5);
-#endif
     CASE_LFORMAT(A8R8G8B8);
     CASE_LFORMAT(X8R8G8B8);
     CASE_LFORMAT(R5G6B5);
@@ -1490,17 +1479,11 @@ HRESULT CD3DXCodecDXT::Commit()
             break;
 
         case D3DFMT_DXT2:
-#if 0
-        case D3DFMT_DXT3:
-#endif
             pCell = m_pbData + m_CacheBox.Front * m_uSlice + (m_CacheBox.Top >> 2) * m_uPitch + (uLeft >> 2) * sizeof(S3TCBlockAlpha4);
             EncodeBlockAlpha4((S3TC_COLOR *) &ulBlock[0], (S3TCBlockAlpha4 *) pCell);
             break;
 
         case D3DFMT_DXT4:
-#if 0
-        case D3DFMT_DXT5:
-#endif
             pCell = m_pbData + m_CacheBox.Front * m_uSlice + (m_CacheBox.Top >> 2) * m_uPitch + (uLeft >> 2) * sizeof(S3TCBlockAlpha3);
             EncodeBlockAlpha3((S3TC_COLOR *) &ulBlock[0], (S3TCBlockAlpha3 *) pCell);
             pCell = pCell;
@@ -1565,17 +1548,11 @@ HRESULT CD3DXCodecDXT::Fetch(UINT uRow, UINT uSlice, BOOL bRead)
             break;
 
         case D3DFMT_DXT2:
-#if 0
-        case D3DFMT_DXT3:
-#endif
             pCell = m_pbData + uSlice * m_uSlice + (uRow >> 2) * m_uPitch + (uLeft >> 2) * sizeof(S3TCBlockAlpha4);
             DecodeBlockAlpha4((S3TCBlockAlpha4 *) pCell, (S3TC_COLOR *) &ulBlock[0]);
             break;
 
         case D3DFMT_DXT4:
-#if 0
-        case D3DFMT_DXT5:
-#endif
             pCell = m_pbData + uSlice * m_uSlice + (uRow >> 2) * m_uPitch + (uLeft >> 2) * sizeof(S3TCBlockAlpha3);
             DecodeBlockAlpha3((S3TCBlockAlpha3 *) pCell, (S3TC_COLOR *) &ulBlock[0]);
             break;

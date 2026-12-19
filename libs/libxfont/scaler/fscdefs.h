@@ -313,7 +313,7 @@ typedef struct {
 		#define VISUAL_OVERSCALE				2  // between 1.7 and 3, corresponding to the visually experienced resolution relative to the physical resolution.
 												   // for our purposes, the exact value is not particularly crucial (cf. ENGINE_COMP_OVERSCALE, MIN_DIST_OVERSCALE,
 												   // in interp.c) hence we set it to 2 for efficiency
-	#else
+#else
 		#define RunningSubPixel(globalGS)		false
 		#define CompatibleWidthSP(globalGS)		false
 		#define VerticalSPDirection(globalGS)	false

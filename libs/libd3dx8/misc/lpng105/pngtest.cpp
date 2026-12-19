@@ -454,9 +454,6 @@ png_debug_free(png_structp png_ptr, png_voidp ptr)
    if (png_ptr == NULL)
       fprintf(STDERR, "NULL pointer to png_debug_free.\n");
    if (ptr == 0) {
-#if 0 /* This happens all the time. */
-      fprintf(STDERR, "WARNING: freeing NULL pointer\n");
-#endif
       return;
    }
 

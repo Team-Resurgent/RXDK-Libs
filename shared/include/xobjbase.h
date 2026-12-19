@@ -347,7 +347,7 @@ IUnknown
     END_INTERFACE
 };
 } // extern C++
-#else // VC6 hack
+#else
 
 EXTERN_C const IID IID_IUnknown;
 
@@ -369,7 +369,7 @@ IUnknown
     END_INTERFACE
 };
 
-#else /* C style interface */
+#else
 
 typedef struct IUnknownVtbl {
     BEGIN_INTERFACE
@@ -452,7 +452,7 @@ ISequentialStream : public IUnknown
         /* [out] */ ULONG __RPC_FAR* pcbWritten) = 0;
 };
 
-#else /* C style interface */
+#else
 
 typedef struct ISequentialStreamVtbl {
     BEGIN_INTERFACE
@@ -607,7 +607,7 @@ IStream : public ISequentialStream
         /* [out] */ IStream __RPC_FAR * __RPC_FAR * ppstm) = 0;
 };
 
-#else /* C style interface */
+#else
 
 typedef struct IStreamVtbl {
     BEGIN_INTERFACE
@@ -777,7 +777,7 @@ IClassFactory : public IUnknown
         /* [in] */ BOOL fLock) = 0;
 };
 
-#else /* C style interface */
+#else
 
 typedef struct IClassFactoryVtbl {
     BEGIN_INTERFACE
@@ -867,7 +867,7 @@ IPersist : public IUnknown
         /* [out] */ CLSID __RPC_FAR * pClassID) = 0;
 };
 
-#else /* C style interface */
+#else
 
 typedef struct IPersistVtbl {
     BEGIN_INTERFACE
@@ -957,7 +957,7 @@ IPersistStream : public IPersist
         /* [out] */ ULARGE_INTEGER __RPC_FAR * pcbSize) = 0;
 };
 
-#else /* C style interface */
+#else
 
 typedef struct IPersistStreamVtbl {
     BEGIN_INTERFACE
@@ -1046,8 +1046,6 @@ interface IPersistStream
 #include <cguid.h>
 #endif
 
-#ifndef RC_INVOKED
 #include <poppack.h>
-#endif // RC_INVOKED
 
 #endif // _XOBJBASE_H_

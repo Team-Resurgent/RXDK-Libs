@@ -674,17 +674,6 @@ HRESULT CXo::xrlulsCompleted(PVOID pvxrlasync)
 //
 HRESULT CXo::xrlulsResponseHeaders(PVOID pvxrlasync)
 {
-#if 0
-	PXRL_ASYNC	pxrlasync = (PXRL_ASYNC)pvxrlasync;
-
-	if (pfAbortWithSuccess)
-		*pfAbortWithSuccess = FALSE;
-
-	// Hint an abort with success on 400 or 500 level HTTP server error
-	if (XONLINEUPLOAD_EXSTATUS_ANYERROR(pxrlasync->dwExtendedStatus) &&
-		pfAbortWithSuccess)
-		*pfAbortWithSuccess = TRUE;
-#endif	
     return(S_OK);
 }
 

@@ -18,9 +18,7 @@
  * Ensure structures are packed consistently.
  */
 
-#ifndef _WIN64
 #include <pshpack4.h>
-#endif
 
 /*
  * Default: include function prototypes, don't include function typedefs.
@@ -336,19 +334,11 @@ struct sockaddr_in {
 typedef struct WSAData {
         WORD                    wVersion;
         WORD                    wHighVersion;
-#ifdef _WIN64
-        unsigned short          iMaxSockets;
-        unsigned short          iMaxUdpDg;
-        char FAR *              lpVendorInfo;
-        char                    szDescription[WSADESCRIPTION_LEN+1];
-        char                    szSystemStatus[WSASYS_STATUS_LEN+1];
-#else
         char                    szDescription[WSADESCRIPTION_LEN+1];
         char                    szSystemStatus[WSASYS_STATUS_LEN+1];
         unsigned short          iMaxSockets;
         unsigned short          iMaxUdpDg;
         char FAR *              lpVendorInfo;
-#endif
 } WSADATA, FAR * LPWSADATA;
 
 /*
@@ -594,45 +584,6 @@ struct  linger {
  * These are commented out in Windows NT to avoid conflicts with errno.h.
  * Use the WSA constants instead.
  */
-#if 0
-#define EWOULDBLOCK             WSAEWOULDBLOCK
-#define EINPROGRESS             WSAEINPROGRESS
-#define EALREADY                WSAEALREADY
-#define ENOTSOCK                WSAENOTSOCK
-#define EDESTADDRREQ            WSAEDESTADDRREQ
-#define EMSGSIZE                WSAEMSGSIZE
-#define EPROTOTYPE              WSAEPROTOTYPE
-#define ENOPROTOOPT             WSAENOPROTOOPT
-#define EPROTONOSUPPORT         WSAEPROTONOSUPPORT
-#define ESOCKTNOSUPPORT         WSAESOCKTNOSUPPORT
-#define EOPNOTSUPP              WSAEOPNOTSUPP
-#define EPFNOSUPPORT            WSAEPFNOSUPPORT
-#define EAFNOSUPPORT            WSAEAFNOSUPPORT
-#define EADDRINUSE              WSAEADDRINUSE
-#define EADDRNOTAVAIL           WSAEADDRNOTAVAIL
-#define ENETDOWN                WSAENETDOWN
-#define ENETUNREACH             WSAENETUNREACH
-#define ENETRESET               WSAENETRESET
-#define ECONNABORTED            WSAECONNABORTED
-#define ECONNRESET              WSAECONNRESET
-#define ENOBUFS                 WSAENOBUFS
-#define EISCONN                 WSAEISCONN
-#define ENOTCONN                WSAENOTCONN
-#define ESHUTDOWN               WSAESHUTDOWN
-#define ETOOMANYREFS            WSAETOOMANYREFS
-#define ETIMEDOUT               WSAETIMEDOUT
-#define ECONNREFUSED            WSAECONNREFUSED
-#define ELOOP                   WSAELOOP
-#define ENAMETOOLONG            WSAENAMETOOLONG
-#define EHOSTDOWN               WSAEHOSTDOWN
-#define EHOSTUNREACH            WSAEHOSTUNREACH
-#define ENOTEMPTY               WSAENOTEMPTY
-#define EPROCLIM                WSAEPROCLIM
-#define EUSERS                  WSAEUSERS
-#define EDQUOT                  WSAEDQUOT
-#define ESTALE                  WSAESTALE
-#define EREMOTE                 WSAEREMOTE
-#endif
 
 /*
  * WinSock 2 extension -- new error codes and type definition
@@ -661,7 +612,7 @@ typedef struct _OVERLAPPED *    LPWSAOVERLAPPED;
 #define WSA_WAIT_TIMEOUT        (WAIT_TIMEOUT)
 #define WSA_INFINITE            (INFINITE)
 
-#else /* WIN16 */
+#else
 
 #define WSAAPI                  FAR PASCAL
 typedef DWORD                   WSAEVENT, FAR * LPWSAEVENT;
@@ -1816,9 +1767,7 @@ INT WSAAPI WSACancelOverlappedIO(SOCKET s);
 }
 #endif
 
-#ifndef _WIN64
 #include <poppack.h>
-#endif
 
 #endif  /* _WINSOCK2API_ */
 

@@ -17,11 +17,7 @@
 class Strings
 {
 public:
-#ifdef _WIN64
-	typedef __int64 index; // use an index type. this would allow us to do type checking to ensure that the appropriate indices are used with the appropriate collections if we really wanted to. (in order to test this we'd need to make a class in order to create a "real" type, which a mere typedef doesn't do. )
-#else
 	typedef int index; // use an index type. this would allow us to do type checking to ensure that the appropriate indices are used with the appropriate collections if we really wanted to. (in order to test this we'd need to make a class in order to create a "real" type, which a mere typedef doesn't do. )
-#endif
 
 	Strings();
 	~Strings();
@@ -46,11 +42,7 @@ template<class T>
 class Slots
 {
 public:
-#ifdef _WIN64
-	typedef __int64 index; // use an index type. this would allow us to do type checking to ensure that the appropriate indices are used with the appropriate collections if we really wanted to. (in order to test this we'd need to make a class in order to create a "real" type, which a mere typedef doesn't do. )
-#else
 	typedef int index; // use an index type. this would allow us to do type checking to ensure that the appropriate indices are used with the appropriate collections if we really wanted to. (in order to test this we'd need to make a class in order to create a "real" type, which a mere typedef doesn't do. )
-#endif
 
 	index Next() { return m_v.size(); }
 	HRESULT Add(T t) { index i = m_v.size(); if (!m_v.AccessTo(i)) return E_OUTOFMEMORY; m_v[i] = t; return S_OK; }
@@ -64,11 +56,7 @@ private:
 class Lookup
 {
 public:
-#ifdef _WIN64
-	typedef __int64 slotindex; // don't want to have to template this on the kind of slot just for its index since it is just an int anyway
-#else
 	typedef int slotindex; // don't want to have to template this on the kind of slot just for its index since it is just an int anyway
-#endif
 
 	struct indices
 	{

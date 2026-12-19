@@ -45,7 +45,7 @@
 #if defined( KERNEL )
 # include <ntstatus.h>
 # include <stddef.h>
-#else  // !KERNEL
+#else
 # include <memory.h>
 # include <stdlib.h>
 # include <string.h>
@@ -94,7 +94,7 @@ void exInlineDebugOut2(unsigned long fDebugMask, char const *pszfmt, ...);
 
 #  define exDebugOut( x ) exInlineDebugOut2 x
 #  define exAssert( x ) Win4Assert( x )
-# else  // DBG == 0 && OFSDBG == 0
+#else
 #  define exDebugOut( x )
 #  define exAssert( x )
 # endif
@@ -103,7 +103,7 @@ void exInlineDebugOut2(unsigned long fDebugMask, char const *pszfmt, ...);
 // TEST ONLY -- TEST ONLY -- TEST ONLY -- TEST ONLY
 //
 
-#else // EXCEPT_TEST
+#else
    typedef unsigned long ULONG;
    typedef unsigned char BYTE;
 # define TRUE 1
@@ -144,7 +144,7 @@ inline void exInlineDebugOut( ULONG,
 # if !defined( KERNEL )
 #  include <windows.h>
 # endif  // !KERNEL
-#else   // !WIN32
+#else
 # include <setjmp.h>
 #endif  // WIN32
 
@@ -804,7 +804,7 @@ extern EXPORTDEF void APINOT ThrowException(const CException & ecE,
         ThrowDebugException(__LINE__,__FILE__,e);                 \
     }
 
-#else  // DBG == 0 && OFSDBG == 0 ++++++++++++++++++++++++++++++++++++++++++++
+#else
 
 #  define THROW(e)                                                \
     {                                                             \
@@ -834,7 +834,7 @@ extern EXPORTDEF void APINOT ThrowException(const CException & ecE,
         ExceptionReport(__LINE__,__FILE__,"Rethrowing Exception"); \
         ExRaiseStatus( EXCEPT_VULCAN );
 
-#  else  // DBG == 0  && OFSDBG == 0 ++++++++++++++++++++++++++++++++++++++++++++
+#else
 
 #    define RETHROW()                                   \
         ExRaiseStatus( EXCEPT_VULCAN );
@@ -842,12 +842,12 @@ extern EXPORTDEF void APINOT ThrowException(const CException & ecE,
 #  endif // DBG == 0  && OFSDBG == 0 ++++++++++++++++++++++++++++++++++++++++++++
 
 
-#else  // !KERNEL
+#else
 #  if DBG == 1  || OFSDBG == 1// +++++++++++++++++++++++++++++++++++++++++++++++
 #    define RETHROW()                                       \
         ExceptionReport(__LINE__,__FILE__,"Rethrowing Exception"); \
         RaiseException( EXCEPT_VULCAN, 0, 0, 0 );
-#  else  // DBG == 0 && OFSDBG == 0 ++++++++++++++++++++++++++++++++++++++++++++
+#else
 
 #    define RETHROW()                                   \
         RaiseException( EXCEPT_VULCAN, 0, 0, 0 );
@@ -882,7 +882,7 @@ EXPORTDEF ULONG APINOT Unwind( struct _EXCEPTION_POINTERS * pdisp,
                 ExceptionReport(__LINE__,__FILE__,"Catching Exception");    \
                 class & e = (class &)_exceptioncontext._exception;
 
-#else  // DBG == 0 ++++++++++++++++++++++++++++++++++++++++++++
+#else
 
 #define CATCH(class, e)                                                  \
         __except( Unwind( GetExceptionInformation(), &_trycontext ) )      \
@@ -909,7 +909,7 @@ EXPORTDEF ULONG APINOT Unwind( struct _EXCEPTION_POINTERS * pdisp,
         }                           \
     }
 
-#else  // NOT WIN32 -------------------------------------------------
+#else
 
 #define TRY                                             \
     {                                                   \
@@ -939,7 +939,7 @@ EXPORTDEF ULONG APINOT Unwind( struct _EXCEPTION_POINTERS * pdisp,
                 class & e = (class &)_exceptioncontext._exception;
 
 
-#else // DBG == 0 +++++++++++++++++++++++++++++++++++++++++++++
+#else
 
 #define CATCH(class, e)                                                 \
                                                                         \
@@ -1099,7 +1099,7 @@ EXPORTDEF ULONG APINOT Unwind( struct _EXCEPTION_POINTERS * pdisp,
                                                                             \
         __Check##class __check_except_##class;
 
-#else  // DBG == 0
+#else
 
 # define IMPLEMENT_UNWIND(class)                                            \
                                                                             \

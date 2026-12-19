@@ -111,7 +111,7 @@ typedef unsigned short USHORT;
 #define HASH_BITS 16    /* the two bytes */
 #define HASH_SIZE 256   /* table size for one-byte match heads */
 
-#else /* ifndef LGM: */
+#else
 
 #define HASH_BITS  15                       /* hash index size in bits */
 #define HASH_SIZE (USHORT)(1 << HASH_BITS)  /* # entries in hash table */
@@ -541,7 +541,7 @@ typedef struct _MSZIP_COMPRESS_CONTEXT
 #ifndef DEBUG
 #define send_code(context, c, tree) \
     send_bits(context, tree[c].Code, tree[c].Len)
-#else /* DEBUG */
+#else
 #define send_code(context, c, tree)                         \
     {                                                       \
         if (context->verbose > 1)                           \
@@ -2066,7 +2066,7 @@ static int longest_match(PMSZIP_COMPRESS_CONTEXT context, IPos cur_match)
         len = (USHORT) (scan - strend + (MAX_MATCH-1));
         scan = strend - (MAX_MATCH-1);
 
-#else /* UNALIGNED_OK */
+#else
 
         if ((match[best_len] != scan_end) ||
                 (match[best_len-1] != scan_end1) || (*match != *scan) ||
@@ -2255,7 +2255,7 @@ static ULONG deflate(PMSZIP_COMPRESS_CONTEXT context)
     return FLUSH_BLOCK(context,1);      /* eof */
 }
 
-#else /* LAZY */
+#else
 
 /*
  * Same as above, but achieves better compression. We use a lazy

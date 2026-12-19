@@ -43,7 +43,7 @@
     #ifndef NULL
       #define NULL 0   /* headers below use ((PVOID)0); void* -> T* is a C, not C++, conversion */
     #endif
-  #else
+#else
     #define __typeof__(x) int
   #endif
 #endif

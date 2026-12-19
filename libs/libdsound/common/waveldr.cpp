@@ -24,7 +24,7 @@
 #define DPF_ERROR DPF_INFO
 #define DPF_WARNING DPF_INFO
 
-#else // DEBUG
+#else
 
 #define DPF_ERROR(...)    /* RXDK: variadic (called with >1 arg; MSVC C4002) */
 #define DPF_WARNING(...)

@@ -3710,16 +3710,8 @@ static int bitmapBuild2DMipmaps(GLenum target, GLint internalFormat,
 
     retrieveStoreModes(&psm);
 
-#if 0
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxsize);
-    newwidth = nearestPower(width);
-    if (newwidth > maxsize) newwidth = maxsize;
-    newheight = nearestPower(height);
-    if (newheight > maxsize) newheight = maxsize;
-#else
     closestFit(target,width,height,internalFormat,format,type,
 	       &newwidth,&newheight);
-#endif
     levels = computeLog(newwidth);
     level = computeLog(newheight);
     if (level > levels) levels=level;
@@ -4612,157 +4604,6 @@ gluBuild2DMipmaps(GLenum target, GLint internalFormat,
 				     0,0,levels,data);
 }  /* gluBuild2DMipmaps() */
 
-#if 0
-/*
-** This routine is for the limited case in which
-**	type == GL_UNSIGNED_BYTE && format != index  &&
-**	unpack_alignment = 1 && unpack_swap_bytes == false
-**
-** so all of the work data can be kept as ubytes instead of shorts.
-*/
-static int fastBuild2DMipmaps(const PixelStorageModes *psm,
-		       GLenum target, GLint components, GLint width,
-		     GLint height, GLenum format,
-		     GLenum type, void *data)
-{
-    GLint newwidth, newheight;
-    GLint level, levels;
-    GLubyte *newImage;
-    GLint newImage_width;
-    GLint newImage_height;
-    GLubyte *otherImage;
-    GLubyte *imageTemp;
-    GLint memreq;
-    GLint cmpts;
-
-
-#if 0
-    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxsize);
-    newwidth = nearestPower(width);
-    if (newwidth > maxsize) newwidth = maxsize;
-    newheight = nearestPower(height);
-    if (newheight > maxsize) newheight = maxsize;
-#else
-    closestFit(target,width,height,components,format,type,
-	       &newwidth,&newheight);
-#endif
-    levels = computeLog(newwidth);
-    level = computeLog(newheight);
-    if (level > levels) levels=level;
-
-    cmpts = elements_per_group(format,type);
-
-    otherImage = NULL;
-    /**
-    ** No need to copy the user data if its in the packed correctly.
-    ** Make sure that later routines don't change that data.
-    */
-    if (psm->unpack_skip_rows == 0 && psm->unpack_skip_pixels == 0) {
-	newImage = (GLubyte *)data;
-	newImage_width = width;
-	newImage_height = height;
-    } else {
-	GLint rowsize;
-	GLint groups_per_line;
-	GLint elements_per_line;
-	const GLubyte *start;
-	const GLubyte *iter;
-	GLubyte *iter2;
-	GLint i, j;
-
-	newImage = (GLubyte *)
-	    malloc(image_size(width, height, format, GL_UNSIGNED_BYTE));
-	newImage_width = width;
-	newImage_height = height;
-	if (newImage == NULL) {
-	    return GLU_OUT_OF_MEMORY;
-	}
-
-	/*
-	** Abbreviated version of fill_image for this restricted case.
-	*/
-	if (psm->unpack_row_length > 0) {
-	    groups_per_line = psm->unpack_row_length;
-	} else {
-	    groups_per_line = width;
-	}
-	rowsize = groups_per_line * cmpts;
-	elements_per_line = width * cmpts;
-	start = (const GLubyte *) data + psm->unpack_skip_rows * rowsize +
-		psm->unpack_skip_pixels * cmpts;
-	iter2 = newImage;
-
-	for (i = 0; i < height; i++) {
-	    iter = start;
-	    for (j = 0; j < elements_per_line; j++) {
-		*iter2 = *iter;
-		iter++;
-		iter2++;
-	    }
-	    start += rowsize;
-	}
-    }
-
-
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-    glPixelStorei(GL_UNPACK_SWAP_BYTES, GL_FALSE);
-
-    for (level = 0; level <= levels; level++) {
-	if (newImage_width == newwidth && newImage_height == newheight) {
-	    /* Use newImage for this level */
-	    glTexImage2D(target, level, components, newImage_width,
-		    newImage_height, 0, format, GL_UNSIGNED_BYTE,
-		    (void *) newImage);
-	} else {
-	    if (otherImage == NULL) {
-		memreq =
-		    image_size(newwidth, newheight, format, GL_UNSIGNED_BYTE);
-		otherImage = (GLubyte *) malloc(memreq);
-		if (otherImage == NULL) {
-		    glPixelStorei(GL_UNPACK_ALIGNMENT, psm->unpack_alignment);
-		    glPixelStorei(GL_UNPACK_SKIP_ROWS, psm->unpack_skip_rows);
-		    glPixelStorei(GL_UNPACK_SKIP_PIXELS, psm->unpack_skip_pixels);
-		    glPixelStorei(GL_UNPACK_ROW_LENGTH,psm->unpack_row_length);
-		    glPixelStorei(GL_UNPACK_SWAP_BYTES,psm->unpack_swap_bytes);
-		    return GLU_OUT_OF_MEMORY;
-		}
-	    }
-/*
-	    scale_internal_ubyte(cmpts, newImage_width, newImage_height,
-		    newImage, newwidth, newheight, otherImage);
-*/
-	    /* Swap newImage and otherImage */
-	    imageTemp = otherImage;
-	    otherImage = newImage;
-	    newImage = imageTemp;
-
-	    newImage_width = newwidth;
-	    newImage_height = newheight;
-	    glTexImage2D(target, level, components, newImage_width,
-		    newImage_height, 0, format, GL_UNSIGNED_BYTE,
-		    (void *) newImage);
-	}
-	if (newwidth > 1) newwidth /= 2;
-	if (newheight > 1) newheight /= 2;
-    }
-    glPixelStorei(GL_UNPACK_ALIGNMENT, psm->unpack_alignment);
-    glPixelStorei(GL_UNPACK_SKIP_ROWS, psm->unpack_skip_rows);
-    glPixelStorei(GL_UNPACK_SKIP_PIXELS, psm->unpack_skip_pixels);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, psm->unpack_row_length);
-    glPixelStorei(GL_UNPACK_SWAP_BYTES, psm->unpack_swap_bytes);
-
-    if (newImage != (const GLubyte *)data) {
-	free((GLbyte *) newImage);
-    }
-    if (otherImage && otherImage != (const GLubyte *)data) {
-	free((GLbyte *) otherImage);
-    }
-    return 0;
-}
-#endif
 
 /*
  * Utility Routines
@@ -5110,12 +4951,10 @@ static void fill_image(const PixelStorageModes *psm,
 		iter += element_size;
 	    } /* for j */
 	    start += rowsize;
-#if 1
 	    /* want 'iter' pointing at start, not within, row for assertion
 	     * purposes
 	     */
 	    iter= start;        
-#endif
 	} /* for i */
 
        /* iterators should be one byte past end */
@@ -5452,12 +5291,10 @@ static void empty_image(const PixelStorageModes *psm,
 		iter += element_size;
 	    } /* for j */
 	    start += rowsize;
-#if 1
 	    /* want 'iter' pointing at start, not within, row for assertion
 	     * purposes
 	     */
 	    iter= start;        
-#endif
 	} /* for i */
 
 	/* iterators should be one byte past end */
@@ -6087,271 +5924,110 @@ static void scaleInternalPackedPixel(int components,
 		y_percent = 1-lowy_float;
 		temp = (const char *)dataIn + xindex + lowy_int * rowSizeInBytes;
 		percent = y_percent * (1-lowx_float);
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 		left = temp;
 		for(l = lowx_int+1; l < highx_int; l++) {
 		    temp += pixelSizeInBytes;
-#if 0
-		    for (k = 0, temp_index = temp; k < components;
-			 k++, temp_index += element_size) {
-			if (myswap_bytes) {
-			    totals[k] +=
-				 __GLU_SWAP_2_BYTES(temp_index) * y_percent;
-			} else {
-			    totals[k] += *(const GLushort*)temp_index * y_percent;
-			}
-		    }
-#else
 		    (*extractPackedPixel)(isSwap,temp,extractTotals);
 		    for (k = 0; k < components; k++) {
 		       totals[k]+= extractTotals[k] * y_percent;
 		    }
-#endif
 		}
 		temp += pixelSizeInBytes;
 		right = temp;
 		percent = y_percent * highx_float;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 
 		/* calculate the value for pixels in the last row */
 	        
 		y_percent = highy_float;
 		percent = y_percent * (1-lowx_float);
 		temp = (const char *)dataIn + xindex + highy_int * rowSizeInBytes;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 		for(l = lowx_int+1; l < highx_int; l++) {
 		    temp += pixelSizeInBytes;
-#if 0
-		    for (k = 0, temp_index = temp; k < components;
-			 k++, temp_index += element_size) {
-			if (myswap_bytes) {
-			    totals[k] +=
-				 __GLU_SWAP_2_BYTES(temp_index) * y_percent;
-			} else {
-			    totals[k] += *(const GLushort*)temp_index * y_percent;
-			}
-		    }
-#else
 		    (*extractPackedPixel)(isSwap,temp,extractTotals);
 		    for (k = 0; k < components; k++) {
 		       totals[k]+= extractTotals[k] * y_percent;
 		    }
-#endif
 
 		}
 		temp += pixelSizeInBytes;
 		percent = y_percent * highx_float;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 
 		/* calculate the value for pixels in the 1st and last column */
 		for(m = lowy_int+1; m < highy_int; m++) {
 		    left += rowSizeInBytes;
 		    right += rowSizeInBytes;
-#if 0
-		    for (k = 0; k < components;
-			 k++, left += element_size, right += element_size) {
-			if (myswap_bytes) {
-			    totals[k] +=
-				__GLU_SWAP_2_BYTES(left) * (1-lowx_float) +
-				__GLU_SWAP_2_BYTES(right) * highx_float;
-			} else {
-			    totals[k] += *(const GLushort*)left * (1-lowx_float)
-				       + *(const GLushort*)right * highx_float;
-			}
-		    }
-#else
 		    (*extractPackedPixel)(isSwap,left,extractTotals);
 		    (*extractPackedPixel)(isSwap,right,extractMoreTotals);
 		    for (k = 0; k < components; k++) {
 		       totals[k]+= (extractTotals[k]*(1-lowx_float) +
 				   extractMoreTotals[k]*highx_float);
 		    }
-#endif
 		}
 	    } else if (highy_int > lowy_int) {
 		x_percent = highx_float - lowx_float;
 		percent = (1-lowy_float)*x_percent;
 		temp = (const char *)dataIn + xindex + lowy_int*rowSizeInBytes;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 		for(m = lowy_int+1; m < highy_int; m++) {
 		    temp += rowSizeInBytes;
-#if 0
-		    for (k = 0, temp_index = temp; k < components;
-			 k++, temp_index += element_size) {
-			if (myswap_bytes) {
-			    totals[k] +=
-				__GLU_SWAP_2_BYTES(temp_index) * x_percent;
-			} else {
-			    totals[k] += *(const GLushort*)temp_index * x_percent;
-			}
-		    }
-#else
 		    (*extractPackedPixel)(isSwap,temp,extractTotals);
 		    for (k = 0; k < components; k++) {
 		       totals[k]+= extractTotals[k] * x_percent;
 		    }
-#endif
 		}
 		percent = x_percent * highy_float;
 		temp += rowSizeInBytes;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 	    } else if (highx_int > lowx_int) {
 		y_percent = highy_float - lowy_float;
 		percent = (1-lowx_float)*y_percent;
 		temp = (const char *)dataIn + xindex + lowy_int*rowSizeInBytes;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 		for (l = lowx_int+1; l < highx_int; l++) {
 		    temp += pixelSizeInBytes;
-#if 0
-		    for (k = 0, temp_index = temp; k < components;
-			 k++, temp_index += element_size) {
-			if (myswap_bytes) {
-			    totals[k] +=
-				__GLU_SWAP_2_BYTES(temp_index) * y_percent;
-			} else {
-			    totals[k] += *(const GLushort*)temp_index * y_percent;
-			}
-		    }
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * y_percent;
 		}
-#endif
 		}
 		temp += pixelSizeInBytes;
 		percent = y_percent * highx_float;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 	    } else {
 		percent = (highy_float-lowy_float)*(highx_float-lowx_float);
 		temp = (const char *)dataIn + xindex + lowy_int * rowSizeInBytes;
-#if 0
-		for (k = 0, temp_index = temp; k < components;
-		     k++, temp_index += element_size) {
-		    if (myswap_bytes) {
-			totals[k] += __GLU_SWAP_2_BYTES(temp_index) * percent;
-		    } else {
-			totals[k] += *(const GLushort*)temp_index * percent;
-		    }
-		}
-#else
 		(*extractPackedPixel)(isSwap,temp,extractTotals);
 		for (k = 0; k < components; k++) {
 		   totals[k]+= extractTotals[k] * percent;
 		}
-#endif
 	    }
 
 	    /* this is for the pixels in the body */
@@ -6359,38 +6035,20 @@ static void scaleInternalPackedPixel(int components,
 	    for (m = lowy_int+1; m < highy_int; m++) {
 		temp = temp0;
 		for(l = lowx_int+1; l < highx_int; l++) {
-#if 0
-		    for (k = 0, temp_index = temp; k < components;
-			 k++, temp_index += element_size) {
-			if (myswap_bytes) {
-			    totals[k] += __GLU_SWAP_2_BYTES(temp_index);
-			} else {
-			    totals[k] += *(const GLushort*)temp_index;
-			}
-		    }
-#else
 		    (*extractPackedPixel)(isSwap,temp,extractTotals);
 		    for (k = 0; k < components; k++) {
 		       totals[k]+= extractTotals[k];
 		    }
-#endif
 		    temp += pixelSizeInBytes;
 		}
 		temp0 += rowSizeInBytes;
 	    }
 
 	    outindex = (j + (i * widthOut)); /* * (components == 1) */
-#if 0
-	    for (k = 0; k < components; k++) {
-		dataout[outindex + k] = totals[k]/area;
-		/*printf("totals[%d] = %f\n", k, totals[k]);*/
-	    }
-#else
 	    for (k = 0; k < components; k++) {
 		shoveTotals[k]= totals[k]/area;
 	    }
 	    (*shovePackedPixel)(shoveTotals,outindex,(void *)dataOut);
-#endif
 	    lowx_int = highx_int;
 	    lowx_float = highx_float;
 	    highx_int += convx_int;

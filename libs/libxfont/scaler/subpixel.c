@@ -137,7 +137,7 @@ FS_PUBLIC void fsc_OverscaleToSubPixel (GlyphBitMap * OverscaledBitmap, boolean 
 	}
 }
 
-#else // !FSCFG_SUBPIXEL_STANDALONE
+#else
 
 
 #define CHAR_BIT      8         /* number of bits in a char */

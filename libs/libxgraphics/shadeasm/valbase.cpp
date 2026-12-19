@@ -81,48 +81,6 @@ void CBaseInstruction::GetSpewFileNameAndLineNumber(const char** pFileName, DWOR
     *pLineNumber =  m_pSpewLineNumber ? *m_pSpewLineNumber : 1;
 }
 
-#if 0
-
-//-----------------------------------------------------------------------------
-// CBaseInstruction::MakeInstructionLocatorString
-//
-// Don't forget to 'delete' the string returned.
-//-----------------------------------------------------------------------------
-char* CBaseInstruction::MakeInstructionLocatorString()
-{
-    
-    for(UINT Length = 128; Length < 65536; Length *= 2)
-    {
-        int BytesStored;
-        char *pBuffer = new char[Length];
-
-        if( !pBuffer )
-        {
-            DXGRIP("Out of memory.");
-            return NULL;
-        }
-
-        if( m_pSpewFileName )
-        {
-            BytesStored = _snprintf( pBuffer, Length, "%s(%d) : ", 
-                m_pSpewFileName, m_pSpewLineNumber ? *m_pSpewLineNumber : 1);
-        }
-        else
-        {
-            BytesStored = _snprintf( pBuffer, Length, "(Statement %d) ", 
-                m_SpewInstructionCount );
-        }
-
-
-        if( BytesStored >= 0 )
-            return pBuffer;
-
-        delete [] pBuffer;
-    }
-
-    return NULL;
-}
-#endif // 0
 
 //-----------------------------------------------------------------------------
 // CAccessHistoryNode::CAccessHistoryNode

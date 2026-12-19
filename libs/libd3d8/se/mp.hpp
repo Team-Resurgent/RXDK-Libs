@@ -686,7 +686,7 @@ public:
     BOOL CreateCtxDmaObject(ULONG Dma, ULONG ClassNum, PVOID Base, ULONG Limit, OBJECTINFO* Object);
     #if DBG && ENABLE_DMA_RANGE
     DWORD SetDmaRange(ULONG DmaContext, D3DSurface* pSurface);
-    #else
+#else
     DWORD SetDmaRange(ULONG DmaContext, D3DSurface* pSurface) { return 0; } // Do nothing 
     #endif
 
@@ -790,7 +790,7 @@ private:
 
     #if DBG
     VOID DumpClocks();
-    #else
+#else
     VOID DumpClocks() {}    // do nothing on retail builds
     #endif
     //

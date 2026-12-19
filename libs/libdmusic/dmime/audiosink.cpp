@@ -365,7 +365,7 @@ HRESULT CAudioSink::InitStream()
 
     HRESULT hr = DirectSoundCreateStream(NULL, &dssd, &m_pStream, NULL);
 
-#else // SILVER
+#else
 
 #ifdef XMIX
     HRESULT hr = S_OK;
@@ -419,7 +419,7 @@ void CAudioSink::DoWork(REFERENCE_TIME *prtWakeUp)
     m_MasterClock.GetTime(prtWakeUp);
     *prtWakeUp += PACKETDUR * 10000;
 
-#else // ndef XMIX
+#else
 
 #ifndef SILVER
     DirectSoundDoWork(); // Needed to make sure m_dwStatus is up-to-date if the stream has sarved.
@@ -464,7 +464,7 @@ HRESULT CAudioSink::StreamThread()
     Trace(-1,"CAudioSink::StreamThread - not implemented for XMIX.\n");
     return E_FAIL; // Not implemented for XMIX
 
-#else // ndef XMIX
+#else
 
     DWORD dwX;
     for (dwX = 0; dwX < PACKETCOUNT; dwX++)
@@ -502,7 +502,7 @@ HRESULT CAudioSink::StreamThread()
 
     HRESULT hr = DirectSoundCreateStream(NULL, &dssd, &m_pStream, NULL);
 
-#else // SILVER
+#else
 
     HRESULT hr = DirectSoundCreateStream(&dssd, &m_pStream);
 

@@ -22,118 +22,6 @@ typedef struct _D3DXBEZIERTRI
     DWORD rgiVertices[3];
 } D3DXBEZIERTRI, *LPD3DXBEZIERTRI;
 
-#if 0
-void
-EvalBezierTri
-(
-    LPD3DXVECTOR2 pPosition, 
-    LPD3DXBEZIERTRI pbtTri, 
-    LPD3DXVECTOR3 rgvControl, 
-    LPD3DXVECTOR3 rgvControlNormal, 
-    BOOL bLinearNormal,
-    PVOID pvVertices,
-    DXCrackFVF &cfvf,
-    PVOID pvOut
-    )
-{
-	float *pfTexCur0;
-	float *pfTexCur1;
-	float *pfTexCur2;
-	float *pfTexCurOut;
-	DWORD iTex;
-	DWORD cTexFloats;
-
-	float *pfWeightCur0;
-	float *pfWeightCur1;
-	float *pfWeightCur2;
-	float *pfWeightCurOut;
-	DWORD iWeight;
-
-	D3DXCOLOR colorOut;
-
-    D3DXVec3BaryCentric(cfvf.PvGetPosition(pvOut), 
-                                    &rgvControl[pbtTri->rgiControlPoints[0]],
-                                    &rgvControl[pbtTri->rgiControlPoints[3]],
-                                    &rgvControl[pbtTri->rgiControlPoints[6]],
-                                    pPosition->x, pPosition->y);
-
-    if (cfvf.CTexCoords() > 0)
-    {
-		cTexFloats = (cfvf.m_cBytesPerVertex - cfvf.m_oTex1) / sizeof(float);
-
-		pfTexCur0 = (float*)cfvf.PuvGetTex1(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[0]));
-		pfTexCur1 = (float*)cfvf.PuvGetTex1(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[1]));
-		pfTexCur2 = (float*)cfvf.PuvGetTex1(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[2]));
-		pfTexCurOut = (float*)cfvf.PuvGetTex1(pvOut);
-
-		for (iTex = 0; iTex < cTexFloats; iTex++)
-		{
-		    *pfTexCurOut = *pfTexCur0
-									+ pPosition->x * (*pfTexCur1 - *pfTexCur0) 
-									+ pPosition->y * (*pfTexCur2 - *pfTexCur0);
-
-			pfTexCurOut += 1;
-			pfTexCur0 += 1;
-			pfTexCur1 += 1;
-			pfTexCur2 += 1;
-		}
-    }
-
-	if (cfvf.CWeights() > 0)
-	{
-		pfWeightCur0 = cfvf.PfGetWeights(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[0]));
-		pfWeightCur1 = cfvf.PfGetWeights(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[1]));
-		pfWeightCur2 = cfvf.PfGetWeights(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[2]));
-		pfWeightCurOut = cfvf.PfGetWeights(pvOut);
-
-
-		for (iWeight = 0; iWeight < cfvf.CWeights(); iWeight++)
-		{
-		    *pfWeightCurOut = *pfWeightCur0
-									+ pPosition->x * (*pfWeightCur1 - *pfWeightCur0) 
-									+ pPosition->y * (*pfWeightCur2 - *pfWeightCur0);
-
-
-			pfWeightCur0 += 1;
-			pfWeightCur1 += 1;
-			pfWeightCur2 += 1;
-			pfWeightCurOut += 1;
-		}
-	}
-
-	if (cfvf.BDiffuse())
-	{
-		D3DXVec4BaryCentric((D3DXVECTOR4*)&colorOut,
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetDiffuse(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[0]))),
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetDiffuse(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[1]))),
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetDiffuse(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[2]))),
-								pPosition->x, pPosition->y);
-
-		cfvf.SetDiffuse(pvOut, (DWORD)colorOut);
-	}
-
-	if (cfvf.BSpecular())
-	{
-		D3DXVec4BaryCentric((D3DXVECTOR4*)&colorOut,
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetSpecular(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[0]))),
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetSpecular(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[1]))),
-								(D3DXVECTOR4*)&D3DXCOLOR(cfvf.ColorGetSpecular(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[2]))),
-								pPosition->x, pPosition->y);
-
-		cfvf.SetSpecular(pvOut, (DWORD)colorOut);
-	}
-
-    if (cfvf.BNormal())
-    {
-        D3DXVec3BaryCentric(cfvf.PvGetNormal(pvOut), 
-                                        cfvf.PvGetNormal(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[0])),
-                                        cfvf.PvGetNormal(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[1])),
-                                        cfvf.PvGetNormal(cfvf.GetArrayElem(pvVertices, pbtTri->rgiVertices[2])),
-                                        pPosition->x, pPosition->y);
-    }
-}
-
-#else
 void
 EvalBezierTri
 (
@@ -295,7 +183,6 @@ EvalBezierTri
         }
     }
 }
-#endif
 
 template <class UINT_IDX>
 struct SFaceTempStruct
@@ -566,93 +453,6 @@ HRESULT TesselateBTri
     return S_OK;
 }
 
-#if 0
-// -------------------------------------------------------------------------------
-//  method    D3DXTesselateBezierTri
-//
-//  devnote     Tesselates the given bezier triangle into a mesh
-//
-//  returns     S_OK if suceeded, else error code
-//
-HRESULT
-D3DXTesselateBezierTri
-(
-    LPD3DXBEZIERTRI pbtTri,             // bezier triangle to tesselate
-    LPD3DXVECTOR3 rgvControl,           // control point buffer (n control points, indexed by pbtTri)
-    PVOID pvVertices,                   // vertices (indexed by pbtTri)
-    DWORD cLevels,                       // number of levels of tesselation
-    DWORD dwFVF,                        // FVF both for the mesh and the pvVertices vertex array
-    DWORD dwOptions,                    // options to specify to the mesh
-    LPDIRECT3DDEVICE8 pD3DDevice,       // device for mesh
-    LPD3DXMESH *pptmMesh                  // output mesh for the tesselation
-)
-{
-    HRESULT hr = S_OK;
-    LPD3DXMESH ptmMesh = NULL;
-    LPDIRECT3DVERTEXBUFFER8 pVertexBuffer = NULL;
-    PVOID pvPoints = NULL;
-    DXCrackFVF cfvf(dwFVF);
-
-    DWORD cFacesOut;
-    DWORD cFacesPrev;
-    DWORD cVerticesOut;
-
-
-    // temporary data
-    SFaceTempStruct *rgwFaceTemp = NULL;
-    DWORD *rgattrTemp = NULL;
-
-
-    if ((rgvControl == NULL) || (pvVertices == NULL) || (dwOptions & D3DXMESH_32BIT))
-        return D3DERR_INVALIDCALL;
-
-    // get the number of faces and vertices generated
-    CalculateCounts(cLevels, &cFacesOut, &cVerticesOut);
-
-    rgwFaceTemp = new SFaceTempStruct[cFacesOut];
-    rgattrTemp = new DWORD[cFacesOut];
-    if ((rgwFaceTemp == NULL) || (rgattrTemp == NULL))
-    {
-        hr = E_OUTOFMEMORY;
-        goto e_Exit;
-    }
-
-    memset(rgattrTemp, 0, sizeof(DWORD) * cFacesOut);
-
-    hr = D3DXCreateMeshFVF(cFacesOut, cVerticesOut, dwOptions, dwFVF, pD3DDevice, &ptmMesh);
-    if (FAILED(hr))
-        goto e_Exit;
-
-
-    hr = ptmMesh->GetVertexBuffer(&pVertexBuffer);
-    if (FAILED(hr))
-        goto e_Exit;
-
-    hr = pVertexBuffer->Lock(0,0, (PBYTE*)&pvPoints, 0);
-    if (FAILED(hr))
-        goto e_Exit;
-
-    TesselateBTri(pbtTri, rgvControl, NULL, TRUE, pvVertices, cfvf, cLevels, cVerticesOut, 0, pvPoints, rgwFaceTemp);
-
-    ptmMesh->SetMesh(rgwFaceTemp, rgattrTemp);
-
-    *pptmMesh = ptmMesh;
-    ptmMesh = NULL;
-
-e_Exit:
-    GXRELEASE(ptmMesh);
-
-    delete []rgwFaceTemp;
-    delete []rgattrTemp;
-
-    if (pvPoints != NULL)
-    {
-        pVertexBuffer->Unlock();
-    }
-    GXRELEASE(pVertexBuffer);
-    return hr;
-}
-#endif
 
 // -------------------------------------------------------------------------------
 //  method    CalculateEdgeControlPoint
@@ -684,12 +484,6 @@ CalculateEdgeControlPoint
     *pvControl -= (D3DXVec3Dot(pvControl, pvNormal) * *pvNormal);
     vTangent = *pvControl;
 
-#if 0
-    fEdgeLen = D3DXVec3Length(&vEdge);
-    fTanLen = D3DXVec3Length(&vTangent);
-
-    fTension = ((2.0f / 3.0f) * (fEdgeLen / fTanLen)) / (1.0f + ( D3DXVec3Dot(&vEdge, &vTangent) / (fEdgeLen * fTanLen) ) );
-#endif
 
     *pvControl *= fTension;
 	*pvControl += *pvPos0;
@@ -858,10 +652,6 @@ GenerateControlPoints
     rgvControl[3] = *pvPos1;
     rgvControl[6] = *pvPos2;
 
-#if 0
-    if (cfvf.CTexCoords() <= 1)
-    {
-#endif
         CalculateEdgeControlPoint(pvPos1, pvPos0, pvNormal0, fTension, &rgvControl[1]);
 
         CalculateEdgeControlPoint(pvPos0, pvPos1, pvNormal1, fTension, &rgvControl[2]);
@@ -873,59 +663,6 @@ GenerateControlPoints
         CalculateEdgeControlPoint(pvPos0, pvPos2, pvNormal2, fTension, &rgvControl[7]);
 
         CalculateEdgeControlPoint(pvPos2, pvPos0, pvNormal0, fTension, &rgvControl[8]);
-#if 0  
-    }  // crease prototype
-    else
-    {
-        D3DXVECTOR3 *pvEdgeNormal0;
-        D3DXVECTOR3 *pvEdgeNormal1;
-        D3DXVECTOR3 *pvEdgeNormal2;
-
-        pvEdgeNormal0 = (D3DXVECTOR3*)cfvf.PuvGetTex1(pvPoint0);
-        pvEdgeNormal1 = (D3DXVECTOR3*)cfvf.PuvGetTex1(pvPoint1);
-        pvEdgeNormal2 = (D3DXVECTOR3*)cfvf.PuvGetTex1(pvPoint2);
-
-        if ((*pvEdgeNormal0 == *pvNormal0) || (*pvEdgeNormal1 == *pvNormal1))
-        {
-            CalculateEdgeControlPoint(pvPos1, pvPos0, pvNormal0, fTension, &rgvControl[1]);
-
-            CalculateEdgeControlPoint(pvPos0, pvPos1, pvNormal1, fTension, &rgvControl[2]);
-        }
-        else
-        {
-            CalculateEdgeControlPoint(pvPos1, pvPos0, pvEdgeNormal0, fTension, &rgvControl[1]);
-
-            CalculateEdgeControlPoint(pvPos0, pvPos1, pvEdgeNormal1, fTension, &rgvControl[2]);
-        }
-
-
-        if ((*pvEdgeNormal1 == *pvNormal1) || (*pvEdgeNormal2 == *pvNormal2))
-        {
-            CalculateEdgeControlPoint(pvPos2, pvPos1, pvNormal1, fTension, &rgvControl[4]);
-
-            CalculateEdgeControlPoint(pvPos1, pvPos2, pvNormal2, fTension, &rgvControl[5]);
-        }
-        else
-        {
-            CalculateEdgeControlPoint(pvPos2, pvPos1, pvEdgeNormal1, fTension, &rgvControl[4]);
-
-            CalculateEdgeControlPoint(pvPos1, pvPos2, pvEdgeNormal2, fTension, &rgvControl[5]);
-        }
-
-        if ((*pvEdgeNormal0 == *pvNormal0) || (*pvEdgeNormal2 == *pvNormal2))
-        {
-            CalculateEdgeControlPoint(pvPos0, pvPos2, pvNormal2, fTension, &rgvControl[7]);
-
-            CalculateEdgeControlPoint(pvPos2, pvPos0, pvNormal0, fTension, &rgvControl[8]);
-        }
-        else
-        {
-            CalculateEdgeControlPoint(pvPos0, pvPos2, pvEdgeNormal2, fTension, &rgvControl[7]);
-
-            CalculateEdgeControlPoint(pvPos2, pvPos0, pvEdgeNormal0, fTension, &rgvControl[8]);
-        }
-    }
-#endif
 
 	//Cv = (Cv01 + Cv02 + Cv12 + Cv10 + Cv21 + Cv20)/4.0;	// edge control pts
 	//Cv -= (v0 + v1 + v2 )/6.0;					// corner pts

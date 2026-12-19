@@ -19,7 +19,7 @@
 
 #ifdef XBOX
 #include <xtl.h>
-#else // XBOX
+#else
 #include <windows.h>
 #endif // XBOX
 
@@ -106,7 +106,6 @@ BOOL __inline GetMLong( LPSTREAM pStream, DWORD& dw )
         return FALSE;
     }
 
-#ifndef _MAC
     // swap bytes
     ch = u.buf[0];
     u.buf[0] = u.buf[3];
@@ -115,7 +114,6 @@ BOOL __inline GetMLong( LPSTREAM pStream, DWORD& dw )
     ch = u.buf[1];
     u.buf[1] = u.buf[2];
     u.buf[2] = ch;
-#endif
 
     dw = u.dw;
     return TRUE;

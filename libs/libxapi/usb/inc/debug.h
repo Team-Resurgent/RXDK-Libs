@@ -179,7 +179,7 @@ static PVOID pvAllocateTemp;
         ExFreePool(_block_)\
     )
 
-#else  //not defined USB_TRACE_MEMORY_ALLOCATE_FREE
+#else
 
 #define RTL_ALLOCATE_HEAP(_size_) ExAllocatePoolWithTag((_size_),MODULE_POOL_TAG)
 #define RTL_FREE_HEAP(_block_) ExFreePool(_block_)
@@ -192,7 +192,7 @@ static PVOID pvAllocateTemp;
 **
 */
 
-#else       // DBG=0
+#else
 
 #define USB_DBG_ENTRY_PRINT(__x__)
 #define USB_DBG_EXIT_PRINT(__x__)
@@ -248,7 +248,7 @@ static PVOID pvAllocateTemp;
         }
 
 
-#else //PERFORM_PROFILING
+#else
 
 //
 //  These are all NOPs

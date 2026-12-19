@@ -355,12 +355,6 @@ typedef struct _IO_STATUS_BLOCK {
     ULONG_PTR Information;
 } IO_STATUS_BLOCK, *PIO_STATUS_BLOCK;
 
-#if defined(_WIN64)
-typedef struct _IO_STATUS_BLOCK32 {
-    NTSTATUS Status;
-    ULONG Information;
-} IO_STATUS_BLOCK32, *PIO_STATUS_BLOCK32;
-#endif
 
 
 //
@@ -621,9 +615,6 @@ typedef struct _FILE_END_OF_FILE_INFORMATION {                  // ntddk nthal
     LARGE_INTEGER EndOfFile;                                    // ntddk nthal
 } FILE_END_OF_FILE_INFORMATION, *PFILE_END_OF_FILE_INFORMATION; // ntddk nthal
                                                                 // ntddk nthal
-#ifdef _MAC
-#pragma warning( disable : 4121)
-#endif
 
 typedef struct _FILE_LINK_INFORMATION {
     BOOLEAN ReplaceIfExists;
@@ -634,9 +625,6 @@ typedef struct _FILE_LINK_INFORMATION {
 
 // end_ntifs begin_ntsrv
 
-#ifdef _MAC
-#pragma warning( default : 4121 )
-#endif
 
 typedef struct _FILE_MOVE_CLUSTER_INFORMATION {
     ULONG ClusterCount;
@@ -645,9 +633,6 @@ typedef struct _FILE_MOVE_CLUSTER_INFORMATION {
     OCHAR FileName[1];
 } FILE_MOVE_CLUSTER_INFORMATION, *PFILE_MOVE_CLUSTER_INFORMATION;
 
-#ifdef _MAC
-#pragma warning( disable : 4121)
-#endif
 
 // begin_ntifs end_ntsrv
 
@@ -657,9 +642,6 @@ typedef struct _FILE_RENAME_INFORMATION {
     OBJECT_STRING FileName;
 } FILE_RENAME_INFORMATION, *PFILE_RENAME_INFORMATION;
 
-#ifdef _MAC
-#pragma warning( default : 4121 )
-#endif
 
 typedef struct _FILE_STREAM_INFORMATION {
     ULONG NextEntryOffset;

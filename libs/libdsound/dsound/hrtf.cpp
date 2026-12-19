@@ -382,7 +382,7 @@ CFullHrtfSource::Calculate3d
     pSource->m_3dVoiceData.dwMixBinChangeMask = pSource->m_3dVoiceData.dwMixBinValidMask;
     pSource->m_3dVoiceData.dwMixBinValidMask = 0;
 
-#else // DS3D_ALLOW_ALGORITHM_SWAP
+#else
 
     ASSERT(!pSource->m_3dVoiceData.dwMixBinChangeMask);
     ASSERT(!pSource->m_3dVoiceData.dwMixBinValidMask);
@@ -1233,7 +1233,7 @@ CLightHrtfSource::Calculate3d
     pSource->m_3dVoiceData.dwMixBinChangeMask = pSource->m_3dVoiceData.dwMixBinValidMask;
     pSource->m_3dVoiceData.dwMixBinValidMask = 0;
 
-#else // DS3D_ALLOW_ALGORITHM_SWAP
+#else
 
     ASSERT(!pSource->m_3dVoiceData.lConeVolume);
     ASSERT(!pSource->m_3dVoiceData.dwMixBinValidMask);
@@ -1676,7 +1676,7 @@ CPan3dSource::Calculate3d
         pSource->m_3dVoiceData.dwChangeMask |= MCPX_3DAPPLY_FILTERPAIR;
     }
 
-#else // DS3D_ALLOW_ALGORITHM_SWAP
+#else
 
     ASSERT(!pSource->m_3dVoiceData.lConeVolume);
     ASSERT(!pSource->m_3dVoiceData.lFrontVolume);
@@ -1772,19 +1772,6 @@ CPan3dSource::CalcPan
     {
 
         // alternate algorithm but more cpu intensive
-#if 0
-        vSpeakerNorm.x = (vNormPos.x - aSpeakers[i].vSpeakerPos.x);
-        vSpeakerNorm.y = (vNormPos.y - aSpeakers[i].vSpeakerPos.y);
-        vSpeakerNorm.z = (vNormPos.z - aSpeakers[i].vSpeakerPos.z);
-
-        flSpeakerMag = NormalizeVector3(&vSpeakerNorm);
-        flSpeakerFactor = 1.0f - (float)exp(-pow(2.0f, flSpeakerMag) * flAlpha);
-
-        ASSERT((flSpeakerFactor >= 0.0f) && (flSpeakerFactor <= 1.0f));
-        
-        lVolume = (long)(flSpeakerFactor * -flVolumeRange + flDCOffset);
-
-#else
         vSpeakerNorm.x = (vNormPos.x - aSpeakers[i].vSpeakerPos.x)/2;
         vSpeakerNorm.y = (vNormPos.y - aSpeakers[i].vSpeakerPos.y)/2;
         vSpeakerNorm.z = (vNormPos.z - aSpeakers[i].vSpeakerPos.z)/2;
@@ -1798,7 +1785,6 @@ CPan3dSource::CalcPan
         ASSERT((flSpeakerFactor >= 0.0f) && (flSpeakerFactor <= 1.0f));            
         lVolume = (long)(flSpeakerFactor * -flVolumeRange);
 
-#endif
 
         
         CHECKRANGE(lVolume, DSBVOLUME_MIN, DSBVOLUME_MAX);
@@ -1871,7 +1857,7 @@ CPan3dSource::GetHrtfFilterPair
         pSource->m_3dVoiceData.dwChangeMask |= MCPX_3DAPPLY_FILTERPAIR;
     }
 
-#else // DS3D_ALLOW_ALGORITHM_SWAP
+#else
     
     ASSERT(!pSource->m_3dVoiceData.FilterPair.pLeftFilter);
     ASSERT(!pSource->m_3dVoiceData.FilterPair.pRightFilter);

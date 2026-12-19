@@ -110,7 +110,7 @@ Return Value:
 
     #if (USB_HOST_CONTROLLER_CONFIGURATION==USB_SINGLE_HOST_CONTROLLER)
     rhObject->NumberOfPorts = 4;
-    #else
+#else
     rhObject->NumberOfPorts = 2;
     #endif
     USB_DBG_TRACE_PRINT(("  NumberDownstreamPorts     : %d", (ULONG)rhObject->NumberOfPorts));

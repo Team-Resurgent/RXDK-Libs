@@ -24,7 +24,7 @@
 
 extern const OBJECT_STRING XapiHardDisk;
 
-#else  // XAPILIBP
+#else
 
 const OBJECT_STRING XapiHardDisk = CONSTANT_OBJECT_STRING( OTEXT("\\Device\\Harddisk0\\partition0") );
 

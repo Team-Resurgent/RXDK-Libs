@@ -953,7 +953,7 @@ void IUsbDevice::SetExternalPortWithoutHub(IUsbDevice **pParentArray, UINT Devic
     return;
 }
 
-#else  //SetExternalPort for SILVER builds
+#else
 void IUsbDevice::SetExternalPort() 
 /*++
    This routine calculates the external port number.  The external

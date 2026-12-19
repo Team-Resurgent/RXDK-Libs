@@ -43,10 +43,10 @@ extern "C" {
 
        #if defined DEBUG_RETAIL && !defined DEBUG && !defined _DEBUG
         #define INLINE_BREAK
-       #else
+#else
         #if !defined _WIN32 || defined _X86_
          #define INLINE_BREAK _asm {int 3}
-        #else
+#else
          #define INLINE_BREAK DebugBreak()
         #endif
        #endif
@@ -89,7 +89,7 @@ extern "C" {
                }\
            }
 
-    #else // defined(DEBUG) || defined(_DEBUG)
+#else
                       
        #define AuxDebugEx  1 ? (void)0 :
        #define AuxDebugDump(a,b,c)
@@ -127,7 +127,7 @@ extern "C" {
        #define DPF5(n,sz,a,b,c,d,e) AuxDebugEx (DPF_CATEGORY | (n), DEBUGLINE sz "\r\n",(a),(b),(c),(d),(e))
        #define DPF6(n,sz,a,b,c,d,e,f) AuxDebugEx (DPF_CATEGORY | (n), DEBUGLINE sz "\r\n",(a),(b),(c),(d),(d),(f))
        #define DPF7(n,sz,a,b,c,d,e,f,g) AuxDebugEx (DPF_CATEGORY | (n), DEBUGLINE sz "\r\n",(a),(b),(c),(d),(d),(f),(g))
-   #else
+#else
        #define DUMP(n,a,b)
        #define RIP AuxRip
        #define AuxMMR(api,mmr)
@@ -338,7 +338,7 @@ static struct _mmerrors {
          {
         #ifdef DbgLog
          DbgOutString (psz); // from \quartz\sdk\classes\base\debug.cpp
-        #else
+#else
          OutputDebugString (psz);
         #endif
          }
@@ -355,7 +355,7 @@ static struct _mmerrors {
        {
       #ifdef WIN32
        char     szBuf[1024];
-      #else
+#else
        static char szBuf[1024];
       #endif
        int      cb;
@@ -416,7 +416,7 @@ static struct _mmerrors {
        {
       #ifdef WIN32
        char     szBuf[1024];
-      #else
+#else
        static char szBuf[1024];
       #endif
        va_list  va;
@@ -441,7 +441,7 @@ static struct _mmerrors {
           {
          #if !defined _WIN32 || defined _X86_
           _asm {int 3};
-         #else
+#else
           DebugBreak();
          #endif
           }
@@ -580,21 +580,6 @@ static struct _mmerrors {
            mmdebug.TakeFault = GetProfileInt("Debug", "FaultMask", 1);
 
            GetProfileString("Debug", "MMDebugTo", "", szFile, sizeof(szFile));
-#if 0
-           if (!lstrcmpi(szFile, "Console"))
-              {
-              mmdebug.hOut = GetStdHandle (STD_OUTPUT_HANDLE);
-              if (!mmdebug.hOut || mmdebug.hOut == INVALID_HANDLE_VALUE)
-                 {
-                 AllocConsole ();
-                 mmdebug.hOut = GetStdHandle (STD_OUTPUT_HANDLE);
-                 if (mmdebug.hOut == INVALID_HANDLE_VALUE)
-                    mmdebug.hOut = NULL;
-                 }
-              SetConsoleTitle (MODULE_DEBUG_PREFIX " Debug Output");
-              }
-           else
-#endif
            if (szFile[0] &&
                     lstrcmpi(szFile, "Debug") &&
                     lstrcmpi(szFile, "Debugger") &&

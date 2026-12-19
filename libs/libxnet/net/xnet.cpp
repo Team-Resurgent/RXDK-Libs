@@ -346,7 +346,7 @@ INT CXn::XNetDnsLookup(const char * pszHost, WSAEVENT hEvent, XNDNS ** ppxndns)
 
     #ifdef XNET_FEATURE_DNS
     INT err = IpDnsLookup(pszHost, hEvent, ppxndns);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 
@@ -360,7 +360,7 @@ INT CXn::XNetDnsRelease(XNDNS * pxndns)
 
     #ifdef XNET_FEATURE_DNS
     INT err = IpDnsRelease(pxndns);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 
@@ -378,7 +378,7 @@ INT CXn::XNetQosListen(const XNKID * pxnkid, const BYTE * pb, UINT cb, DWORD dwB
 
     #ifdef XNET_FEATURE_QOS
     INT err = IpQosListen(pxnkid, pb, cb, dwBitsPerSec, dwFlags);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 
@@ -392,7 +392,7 @@ INT CXn::XNetQosXnAddr(UINT cxnqos, const XNADDR * apxna[], const XNKID * apxnki
 
     #ifdef XNET_FEATURE_QOS
     INT err = IpQosXnAddr(cxnqos, apxna, apxnkid, apxnkey, dwFlags, hEvent, ppxnqos);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 
@@ -406,7 +406,7 @@ INT CXn::XNetQosServer(UINT cxnqos, const IN_ADDR aina[], const DWORD adwService
 
     #if defined(XNET_FEATURE_QOS) && defined(XNET_FEATURE_SG)
     INT err = IpQosServer(cxnqos, aina, adwServiceId, dwFlags, hEvent, ppxnqos);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 
@@ -420,7 +420,7 @@ INT CXn::XNetQosRelease(XNQOS * pxnqos)
 
     #ifdef XNET_FEATURE_QOS
     INT err = IpQosRelease(pxnqos);
-    #else
+#else
     INT err = WSAEACCES;
     #endif
 

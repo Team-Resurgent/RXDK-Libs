@@ -35,13 +35,7 @@
 //
 // for move macros
 //
-#ifdef _MAC
-#ifndef _INC_STRING
 #include <string.h>
-#endif /* _INC_STRING */
-#else
-#include <string.h>
-#endif // _MAC
 
 // end_ntddk end_wdm end_winnt end_ntifs end_nthal
 
@@ -1071,11 +1065,7 @@ RtlInt64ToUnicodeString (
     IN OUT PUNICODE_STRING String
     );
 
-#ifdef _WIN64
-#define RtlIntPtrToUnicodeString(Value, Base, String) RtlInt64ToUnicodeString(Value, Base, String)
-#else
 #define RtlIntPtrToUnicodeString(Value, Base, String) RtlIntegerToUnicodeString(Value, Base, String)
-#endif
 
 NTSYSAPI
 NTSTATUS
@@ -1627,7 +1617,7 @@ extern PRTL_FREE_STRING_ROUTINE RtlFreeStringRoutine;
         {
             return ((*(PLONGLONG)(&guid1) == *(PLONGLONG)(&guid2)) && (*((PLONGLONG)(&guid1) + 1) == *((PLONGLONG)(&guid2) + 1)));
         }
-    #else // !__cplusplus
+#else
         #define IsEqualGUIDAligned(guid1, guid2) \
             ((*(PLONGLONG)(guid1) == *(PLONGLONG)(guid2)) && (*((PLONGLONG)(guid1) + 1) == *((PLONGLONG)(guid2) + 1)))
     #endif // !__cplusplus
@@ -2104,7 +2094,6 @@ RtlImageNtHeader(
     PVOID Base
     );
 
-#if !defined(MIDL_PASS)
 __inline
 PIMAGE_NT_HEADERS
 NTAPI
@@ -2130,7 +2119,6 @@ Return Value:
 
 {
     PIMAGE_NT_HEADERS NtHeaders = NULL;
-#ifndef _MAC
     if (Base != NULL && Base != (PVOID)-1) {
         __try {
             if ((((PIMAGE_DOS_HEADER)Base)->e_magic == IMAGE_DOS_SIGNATURE) &&
@@ -2145,10 +2133,8 @@ Return Value:
             NtHeaders = NULL;
         }
     }
-#endif //_MAC
     return NtHeaders;
 }
-#endif
 
 PVOID
 NTAPI
@@ -2175,18 +2161,7 @@ RtlImageDirectoryEntryToData(
     PULONG Size
     );
 
-#if defined(_WIN64)
-NTSYSAPI
-PVOID
-RtlImageDirectoryEntryToData32 (
-    IN PVOID Base,
-    IN BOOLEAN MappedAsImage,
-    IN USHORT DirectoryEntry,
-    OUT PULONG Size
-    );
-#else
     #define RtlImageDirectoryEntryToData32 RtlImageDirectoryEntryToData
-#endif
 
 NTSYSAPI
 PIMAGE_SECTION_HEADER
@@ -2232,53 +2207,11 @@ RtlCompareMemory (
 
 // end_ntndis end_winnt
 
-#if defined(_M_ALPHA)
-
-//
-// Guaranteed byte granularity memory copy function.
-//
-
-NTSYSAPI
-VOID
-NTAPI
-RtlCopyBytes (
-   PVOID Destination,
-   CONST VOID *Source,
-   SIZE_T Length
-   );
-
-//
-// Guaranteed byte granularity memory zero function.
-//
-
-NTSYSAPI
-VOID
-NTAPI
-RtlZeroBytes (
-   PVOID Destination,
-   SIZE_T Length
-   );
-
-//
-// Guaranteed byte granularity memory fill function.
-//
-
-NTSYSAPI
-VOID
-NTAPI
-RtlFillBytes (
-    PVOID Destination,
-    SIZE_T Length,
-    UCHAR Fill
-    );
-
-#else
 
 #define RtlCopyBytes RtlCopyMemory
 #define RtlZeroBytes RtlZeroMemory
 #define RtlFillBytes RtlFillMemory
 
-#endif
 
 // end_ntddk end_wdm end_nthal
 
@@ -2511,7 +2444,6 @@ DbgUnLoadImageSymbols(
 // Large integer add - 64-bits + 64-bits -> 64-bits
 //
 
-#if !defined(MIDL_PASS)
 
 __inline
 LARGE_INTEGER
@@ -2622,7 +2554,6 @@ RtlLargeIntegerSubtract (
     return Difference;
 }
 
-#endif
 
 //
 // Extended large integer magic divide - 64-bits / 32-bits -> 64-bits
@@ -3337,17 +3268,10 @@ RtlSetActiveTimeBias(
 //
 //--
 
-#ifdef _WIN64
-
-#define RtlStoreUlongPtr(ADDRESS,VALUE)                         \
-         RtlStoreUlonglong(ADDRESS,VALUE)
-
-#else
 
 #define RtlStoreUlongPtr(ADDRESS,VALUE)                         \
          RtlStoreUlong(ADDRESS,VALUE)
 
-#endif
 
 //++
 //

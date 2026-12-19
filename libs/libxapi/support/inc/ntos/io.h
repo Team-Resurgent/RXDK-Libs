@@ -563,11 +563,7 @@ NTSTATUS
 
 #include "pshpack4.h"
 
-#if defined(_WIN64)
-#define POINTER_ALIGNMENT DECLSPEC_ALIGN(8)
-#else
 #define POINTER_ALIGNMENT
-#endif
 
 typedef struct _IO_STACK_LOCATION {
     UCHAR MajorFunction;

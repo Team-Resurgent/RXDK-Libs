@@ -3323,7 +3323,7 @@ void WINAPI D3DDevice_BlockUntilVerticalBlank()
         DXGRIP("Possible deadlock, blocked for more than %d ms.", D3D__DeadlockTimeOutVal);
     }
 
-#else !DBG
+#else
 
     KeWaitForSingleObject(&pDevice->m_Miniport.m_VerticalBlankEvent,
                           UserRequest,
@@ -3680,16 +3680,6 @@ void WINAPI D3DDevice_SetTile(
             DPF_ERR("Size must be a multiple of D3DTILE_ALIGNMENT (16k)");
         }
 
-#if 0
-        // Not true.  The memory allocations can be padded in such a way that
-        // the area to be tiled is not a multiple of the interesting pitch.
-        // Try 620x240 field rendering with 2 back buffers, for example.
-        //
-        if ((tile.Size % tile.Pitch) != 0)
-        {
-            DPF_ERR("Size should be a multiple of Pitch");
-        }
-#endif
 
         for (i = 0; i < ARRAYSIZE(g_TilePitches); i++)
         {

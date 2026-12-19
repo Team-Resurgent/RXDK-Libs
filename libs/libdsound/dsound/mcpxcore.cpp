@@ -89,7 +89,7 @@ CMcpxCore::~CMcpxCore
 
     Reset();
 
-#else // MCPX_BOOT_LIB
+#else
 
     //
     // We're assuming the derived object already called Reset
@@ -353,7 +353,7 @@ CMcpxCore::SetupFrontEndProcessor
 
     rInterruptMask.DeltaWarning = NV_PAPU_IEN_DWINTEN_ENABLED;
 
-#else // MCPX_ENABLE_DELTA_WARNINGS
+#else
 
     rInterruptMask.DeltaWarning = NV_PAPU_IEN_DWINTEN_DISABLED;
 

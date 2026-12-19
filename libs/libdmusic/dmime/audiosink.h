@@ -68,7 +68,7 @@ public:
 
     STDMETHODIMP SetChannelVolume(LPCDSCHANNELVOLUME pVolume) ;
 
-#else // SILVER
+#else
 
     STDMETHODIMP SetPitch(LONG lPitch);
     STDMETHODIMP SetLFO(LPCDSLFODESC pLFODesc);

@@ -41,33 +41,6 @@
 #define D3DX_INSTANTIATE_INTERFACE  ::new
 #define D3DX_DESTROY_INTERFACE      ::delete
 
-#if 0 // Debug memory allocator.  See below for the trivial non-debug version.
-
-#define DPF_SHOWALLOCSTATS      DPF_ShowAllocStats
-#define DPF_LISTUNFREEDMEMORY   DPF_ListUnfreedMemory
-
-typedef struct _ALLOC_STUB
-{
-    LPVOID              pvMem;       // allocated memory
-    DWORD               dwSize;       // size allocated
-    DWORD               dwAllocationNumber; // allocation number 
-                                            // (first allocation is allocation 1)
-                              // This can help track down the source of unfreed memory.
-    _ALLOC_STUB*        pNext;
-} ALLOC_STUB;
-
-void DPF_ListUnfreedMemory();
-void DPF_ShowAllocStats();
-
-class CD3duAlloc
-{
-public:
-    CD3duAlloc();
-    void* operator new(size_t size);
-    void operator delete(void* pv);
-};
-
-#else
 
 #define DPF_SHOWALLOCSTATS()
 #define DPF_LISTUNFREEDMEMORY()
@@ -86,7 +59,6 @@ public:
     }
 };
 
-#endif
 
 extern CD3duAlloc g_CD3duAlloc; 
 

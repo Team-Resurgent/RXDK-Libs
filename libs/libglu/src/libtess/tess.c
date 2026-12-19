@@ -593,13 +593,6 @@ gluTessEndPolygon( GLUtesselator *tess )
 
 
 /*XXXblythe unused function*/
-#if 0
-void GLAPIENTRY
-gluDeleteMesh( GLUmesh *mesh )
-{
-  __gl_meshDeleteMesh( mesh );
-}
-#endif
 
 
 

@@ -32,7 +32,7 @@
 DWORD &CMemoryManager::m_dwPoolMemoryUsage = g_dwDirectSoundPoolMemoryUsage;
 DWORD &CMemoryManager::m_dwPhysicalMemoryUsage = g_dwDirectSoundPhysicalMemoryUsage;
 
-#else // BUILDING_DSOUND
+#else
 
 DWORD CMemoryManager::m_dwPoolMemoryUsage = 0;
 DWORD CMemoryManager::m_dwPhysicalMemoryUsage = 0;
@@ -108,7 +108,7 @@ CMemoryManager::PoolAlloc
         }
     }
 
-#else // _XBOX
+#else
 
     if(pvBuffer = LocalAlloc(fZeroInit ? LPTR : LMEM_FIXED, cbBuffer))
     {
@@ -164,7 +164,7 @@ CMemoryManager::PoolFree
 
     ExFreePool(pvBuffer);
 
-#else // _XBOX
+#else
 
     cbBuffer = LocalSize(pvBuffer);
 
@@ -226,7 +226,7 @@ CMemoryManager::PhysicalAlloc
         }
     }
 
-#else // _XBOX
+#else
 
     if(pvBuffer = VirtualAlloc(NULL, cbBuffer, MEM_COMMIT, dwFlags))
     {
@@ -287,7 +287,7 @@ CMemoryManager::PhysicalFree
 
     MmFreeContiguousMemory(pvBuffer);
 
-#else // _XBOX
+#else
 
 #pragma TODO("Not able to query for size of VirtualAlloc'd buffer")
 
@@ -638,7 +638,7 @@ CMemoryManager::TrackingPoolAlloc
 
     static const ULONG      cbTracking  = PAGE_SIZE;
 
-#else // _XBOX
+#else
 
     static const ULONG      cbTracking  = sizeof(DSMEMTRACK);
 
@@ -1013,7 +1013,7 @@ CMemoryManager::DumpMemoryUsage
 
     if(m_dwPoolMemoryUsage || m_dwPhysicalMemoryUsage || CMcpxSlopMemoryHeap::m_dwAvailable || CMcpxSlopMemoryHeap::m_dwUsed)
 
-#else // ENABLE_SLOP_MEMORY_RECOVERY
+#else
 
     if(m_dwPoolMemoryUsage || m_dwPhysicalMemoryUsage)
 

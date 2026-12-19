@@ -262,7 +262,7 @@ extern "C" {
                                                         DEF_INFOLEVEL );    \
         extern EXTRNC char *comp##InfoLevelString = #comp;
 
-# else
+#else
 
 // Simple initialisation
 #  define DECLARE_INFOLEVEL(comp) \
@@ -311,7 +311,7 @@ extern "C" {
         comp##InlineDebugOut(_ulFlags, "Exiting %s\n", _pszName);\
     }
 
-# else  // ! __cplusplus
+#else
 
 #  define DECLARE_DEBUG(comp) \
     extern EXTRNC unsigned long comp##InfoLevel; \
@@ -330,7 +330,7 @@ extern "C" {
 
 # endif // ! __cplusplus
 
-#else  // DBG == 0
+#else
 
 //
 // NO DEBUG -- NO DEBUG -- NO DEBUG -- NO DEBUG -- NO DEBUG

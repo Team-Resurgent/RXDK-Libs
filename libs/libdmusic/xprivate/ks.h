@@ -33,7 +33,7 @@
 #if defined(__cplusplus) && _MSC_VER >= 1100
 #define DEFINE_GUIDSTRUCT(g, n) struct __declspec(uuid(g)) n
 #define DEFINE_GUIDNAMED(n) __uuidof(struct n)
-#else // !defined(__cplusplus)
+#else
 #define DEFINE_GUIDSTRUCT(g, n) DEFINE_GUIDEX(n)
 #define DEFINE_GUIDNAMED(n) n
 #endif // !defined(__cplusplus)
@@ -240,7 +240,7 @@ typedef union {
 #if defined(_NTDDK_)
         ULONGLONG   UnsignedMinimum;
         ULONGLONG   UnsignedMaximum;
-#else // !_NTDDK_
+#else
         DWORDLONG   UnsignedMinimum;
         DWORDLONG   UnsignedMaximum;
 #endif // !_NTDDK_
@@ -256,7 +256,7 @@ typedef struct {
 typedef struct {
 #if defined(_NTDDK_)
     ULONGLONG                   SteppingDelta;
-#else // !_NTDDK_
+#else
     DWORDLONG                   SteppingDelta;
 #endif // !_NTDDK_
     KSPROPERTY_BOUNDS_LONGLONG  Bounds;
@@ -1492,7 +1492,7 @@ typedef struct {
     };
 #if defined(_NTDDK_)
     POOL_TYPE   PoolType;
-#else // !_NTDDK_
+#else
     ULONG       PoolType;
 #endif // !_NTDDK_
     ULONG       Frames;     // total number of allowable outstanding frames
@@ -1852,9 +1852,6 @@ typedef struct {
     ULONG       DataUsed;
     PVOID       Data;
     ULONG       OptionsFlags;
-#if _WIN64
-    ULONG       Reserved;
-#endif
 } KSSTREAM_HEADER, *PKSSTREAM_HEADER;
 
 #define STATIC_KSPROPSETID_StreamInterface\
@@ -3076,9 +3073,7 @@ struct KSAUTOMATION_TABLE_ {
     ULONG EventSetsCount;
     ULONG EventItemSize;
     const KSEVENT_SET* EventSets;
-#if !defined(_WIN64)
     PVOID Alignment;
-#endif // !defined(_WIN64)
 };
 
 #define DEFINE_KSAUTOMATION_TABLE(table)\
@@ -3166,9 +3161,7 @@ struct _KSDEVICE_DESCRIPTOR {
     const KSDEVICE_DISPATCH* Dispatch;
     ULONG FilterDescriptorsCount;
     const KSFILTER_DESCRIPTOR*const* FilterDescriptors;
-#if !defined(_WIN64)
     PVOID Alignment;
-#endif //!defined(_WIN64)
 };
 
 struct _KSFILTER_DESCRIPTOR {
@@ -3279,18 +3272,11 @@ struct _KSNODE_DESCRIPTOR {
     const KSAUTOMATION_TABLE* AutomationTable;
     const GUID* Type;
     const GUID* Name;
-#if !defined(_WIN64)
     PVOID Alignment;
-#endif // !defined(_WIN64)
 };
 
-#if !defined(_WIN64)
 #define DEFINE_NODE_DESCRIPTOR(automation,type,name) \
     { (automation), (type), (name), NULL }
-#else // !defined(_WIN64)
-#define DEFINE_NODE_DESCRIPTOR(automation,type,name) \
-    { (automation), (type), (name) }
-#endif // !defined(_WIN64)
 
 struct _KSDEVICE {
     const KSDEVICE_DESCRIPTOR* Descriptor;
@@ -3347,12 +3333,10 @@ struct _KSSTREAM_POINTER_OFFSET
         PUCHAR Data;
         PKSMAPPING Mappings;
     };
-#else // !defined(_NTDDK_)
+#else
     PUCHAR Data;
 #endif // !defined(_NTDDK_)
-#if !defined(_WIN64)
     PVOID Alignment;
-#endif // !defined(_WIN64)
     ULONG Count;
     ULONG Remaining;
 };
@@ -3517,7 +3501,7 @@ extern "C" {
 
 #ifdef _KSDDK_
 #define KSDDKAPI
-#else // !_KSDDK_
+#else
 #define KSDDKAPI DECLSPEC_IMPORT
 #endif // _KSDDK_
 
@@ -5357,7 +5341,7 @@ KsDeviceRegisterIdleDetection(
     );
 
 // @@END_DDKSPLIT
-#else // !defined(_NTDDK_)
+#else
 
 #if !defined( KS_NO_CREATE_FUNCTIONS )
 

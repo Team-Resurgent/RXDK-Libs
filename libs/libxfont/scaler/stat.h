@@ -34,7 +34,6 @@
   #define STAT_OFF_CALLBACK
 #endif
 
-#if 1
 
 #define STAT_ON_NEWSFNT         STAT_ON
 #define STAT_OFF_NEWSFNT        STAT_OFF
@@ -55,28 +54,6 @@
 #define STAT_ON_CALCORIG
 #define STAT_OFF_CALCORIG
 
-#else
-
-#define STAT_ON_NEWSFNT
-#define STAT_OFF_NEWSFNT
-#define STAT_ON_NEWTRAN
-#define STAT_OFF_NEWTRAN
-#define STAT_ON_NEWGLYPH
-#define STAT_OFF_NEWGLYPH
-#define STAT_ON_GRIDFIT         STAT_ON         
-#define STAT_OFF_GRIDFIT        STAT_OFF         
-#define STAT_ON_FINDBMS   
-#define STAT_OFF_FINDBMS  
-#define STAT_ON_SCAN            
-#define STAT_OFF_SCAN           
-#define STAT_ON_FNTEXEC
-#define STAT_OFF_FNTEXEC
-#define STAT_ON_IUP
-#define STAT_OFF_IUP
-#define STAT_ON_CALCORIG
-#define STAT_OFF_CALCORIG
-
-#endif
 
 /*********************************************************************/
 

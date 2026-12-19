@@ -126,10 +126,6 @@ enum
 
 #define SHADER_VALIDATOR_LOG_ERRORS  0x1
 
-#if 0
-typedef HRESULT (WINAPI* LPVALIDATEPIXELSHADER)(DWORD*, D3DCAPS8*, DWORD, char**);
-typedef HRESULT (WINAPI* LPVALIDATEVERTEXSHADER)(DWORD*, DWORD*, D3DCAPS8*, DWORD, char**);
-#endif
 
 CD3DXAssembler* CD3DXAssembler::s_pAsm = NULL;
 
@@ -284,50 +280,6 @@ CD3DXAssembler::Assemble(LPCVOID pv, UINT cb, LPCSTR pszFile, UINT iLine,
     }
 
 
-#if 0 // TODO: Implement this
-    if(!m_bFail && !(dwFlags & D3DXASM_SKIPVALIDATION))
-    {
-        HINSTANCE hD3D8;
-
-        if((hD3D8 = (HINSTANCE) GetModuleHandle("d3d8.dll")) ||
-           (hD3D8 = (HINSTANCE) LoadLibrary("d3d8.dll")))
-        {
-            char *psz = NULL;
-            char **ppsz = ppErrors ? &psz : NULL;
-            DWORD dwLog = ppErrors ? SHADER_VALIDATOR_LOG_ERRORS : 0;
-
-
-            if(m_bPixel)
-            {
-                LPVALIDATEPIXELSHADER pfnPS;
-
-                if((pfnPS = (LPVALIDATEPIXELSHADER) GetProcAddress(hD3D8, "ValidatePixelShader")))
-                    hr = pfnPS((DWORD *) pCode->GetBufferPointer(), NULL, dwLog, ppsz);
-            }
-            else
-            {
-                LPVALIDATEVERTEXSHADER pfnVS;
-
-                if((pfnVS = (LPVALIDATEVERTEXSHADER) GetProcAddress(hD3D8, "ValidateVertexShader")))
-                    hr = pfnVS((DWORD *) pCode->GetBufferPointer(), NULL, NULL, dwLog, ppsz);
-            }
-
-            if(FAILED(hr))
-                m_bFail = TRUE;
-
-
-            if(psz)
-            {
-                m_Errors.Push(psz);
-
-                m_cErrors++;
-                m_cbErrors += strlen(psz) + 1;
-
-                HeapFree(GetProcessHeap(), 0, psz);
-            }
-        }
-    }
-#endif // if 0
     
     if(m_bFail)
     {
@@ -1288,10 +1240,6 @@ CD3DXAssembler::DecodeOpcode()
         else if(!lstrcmpiA(sz, "texm3x2depth"))  { dwOpcode = D3DSIO_TEXM3x2DEPTH; nTok = T_OP2; }
         else if(!lstrcmpiA(sz, "texbrdf"))       { dwOpcode = D3DSIO_TEXBRDF;      nTok = T_OP1; }
 #endif
-#if 0 // not implemented for now
-        else if(!lstrcmpiA(sz, "texdp3"))        { dwOpcode = D3DSIO_TEXDP3;       nTok = T_OP2; }
-        else if(!lstrcmpiA(sz, "texreg2rgb"))    { dwOpcode = D3DSIO_TEXREG2RGB;   nTok = T_OP2; }
-#endif // 0
     }
 
 

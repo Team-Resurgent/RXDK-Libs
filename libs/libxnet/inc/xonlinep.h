@@ -3329,7 +3329,7 @@ public:
     #ifdef _XBOX
         __forceinline CXOnline(char * pszXbox = NULL) : CXNet(pszXbox) {}
         #define _XONAPI_ WINAPI
-    #else
+#else
         __forceinline CXOnline(char * pszXbox = NULL) : CXNet(pszXbox) { _pXo = NULL; }
         __forceinline CXo *  GetXo()    { return(_pXo); }
         __forceinline CXo ** GetXoRef() { return(&_pXo); }
@@ -3344,7 +3344,7 @@ public:
     #ifdef _XBOX
         #define XONAPI(ret, fname, arglist, paramlist) __forceinline ret fname arglist { return(::fname paramlist); }
         #define XONAPI_(ret, fname, arglist, paramlist) __forceinline ret fname arglist { return(::fname paramlist); }
-    #else
+#else
         #define XONAPI(ret, fname, arglist, paramlist) ret fname arglist;
         #define XONAPI_(ret, fname, arglist, paramlist) ret fname arglist;
     #endif

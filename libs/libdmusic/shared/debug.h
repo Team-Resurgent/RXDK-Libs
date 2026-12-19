@@ -29,7 +29,7 @@ struct MSG;
 typedef MSG* LPMSG;
 #endif
 #include <ole2.h>
-#else // XBOX
+#else
 #include <windows.h>
 #endif // XBOX
 
@@ -76,10 +76,10 @@ extern void DebugAssert(LPSTR szExp, LPSTR szFile, ULONG ulLine);
         Trace(0, "Error: Accessing object after it has been garbage collected. "); \
         return DMUS_S_GARBAGE_COLLECTED; \
     } 
-#else // DBG
+#else
 #define CHECK_ZOMBIE(exp) // Do nothing with XBOX retail.
 #endif // !DBG
-#else // XBOX
+#else
 #define CHECK_ZOMBIE(exp) \
     if (exp) \
     { \

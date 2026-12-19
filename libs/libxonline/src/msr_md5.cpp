@@ -160,16 +160,6 @@ static tBool msr_MD5_block(msr_MD5_CTX *ctx)
     ctx->partial_hash[1] += b;
     ctx->partial_hash[2] += c;
     ctx->partial_hash[3] += d;
-#if 0
-    for (i = 0; i != 16; i++) {
-        printf("%8lx ", msg16[i]);
-        if ((i & 7) == 7) printf("\n");
-    }
-    printf("a, b, c, d = %08lx %08lx %08lx %08lx\n", a, b, c, d);
-    printf("Partial hash = %08lx %08lx %08lx %08lx\n",
-        (long)ctx->partial_hash[0], (long)ctx->partial_hash[1],
-        (long)ctx->partial_hash[2], (long)ctx->partial_hash[3]);
-#endif 
     return OK;
 } // end MD5_block
 

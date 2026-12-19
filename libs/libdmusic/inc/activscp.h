@@ -432,7 +432,7 @@ EXTERN_C const IID IID_IActiveScriptSite;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptSiteVtbl
     {
@@ -667,7 +667,7 @@ EXTERN_C const IID IID_IActiveScriptError;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptErrorVtbl
     {
@@ -802,7 +802,7 @@ EXTERN_C const IID IID_IActiveScriptSiteWindow;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptSiteWindowVtbl
     {
@@ -910,7 +910,7 @@ EXTERN_C const IID IID_IActiveScriptSiteInterruptPoll;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptSiteInterruptPollVtbl
     {
@@ -1052,7 +1052,7 @@ EXTERN_C const IID IID_IActiveScript;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptVtbl
     {
@@ -1420,7 +1420,7 @@ EXTERN_C const IID IID_IActiveScriptParse;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptParseVtbl
     {
@@ -1601,7 +1601,7 @@ EXTERN_C const IID IID_IActiveScriptParseProcedureOld;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptParseProcedureOldVtbl
     {
@@ -1716,7 +1716,7 @@ EXTERN_C const IID IID_IActiveScriptParseProcedure;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptParseProcedureVtbl
     {
@@ -1821,7 +1821,7 @@ EXTERN_C const IID IID_IActiveScriptParseProcedure2;
     public:
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptParseProcedure2Vtbl
     {
@@ -1923,7 +1923,7 @@ EXTERN_C const IID IID_IActiveScriptEncode;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptEncodeVtbl
     {
@@ -2070,7 +2070,7 @@ EXTERN_C const IID IID_IActiveScriptHostEncode;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptHostEncodeVtbl
     {
@@ -2167,7 +2167,7 @@ EXTERN_C const IID IID_IBindEventHandler;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IBindEventHandlerVtbl
     {
@@ -2268,7 +2268,7 @@ EXTERN_C const IID IID_IActiveScriptStats;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptStatsVtbl
     {
@@ -2409,7 +2409,7 @@ EXTERN_C const IID IID_IActiveScriptProperty;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct IActiveScriptPropertyVtbl
     {
@@ -2529,7 +2529,7 @@ EXTERN_C const IID IID_ITridentEventSink;
         
     };
     
-#else 	/* C style interface */
+#else
 
     typedef struct ITridentEventSinkVtbl
     {

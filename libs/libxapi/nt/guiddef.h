@@ -12,11 +12,7 @@
  */
 #ifndef GUID_DEFINED
 #define GUID_DEFINED
-#ifdef __midl
-typedef struct {
-#else
 typedef struct _GUID {
-#endif
     unsigned long  Data1;
     unsigned short Data2;
     unsigned short Data3;
@@ -138,7 +134,6 @@ typedef FMTID *LPFMTID;
 
 #endif // !__IID_DEFINED__
 
-#if !defined (__midl)
 #if !defined (_SYS_GUID_OPERATORS_)
 #define _SYS_GUID_OPERATORS_
 #include <string.h>
@@ -159,7 +154,7 @@ __inline int IsEqualGUID(REFGUID rguid1, REFGUID rguid2)
     return !memcmp(&rguid1, &rguid2, sizeof(GUID));
 }
 
-#else   // ! __cplusplus
+#else
 
 #define InlineIsEqualGUID(rguid1, rguid2)  \
         (((unsigned long *) rguid1)[0] == ((unsigned long *) rguid2)[0] &&   \
@@ -199,5 +194,4 @@ __inline int operator!=(REFGUID guidOne, REFGUID guidOther)
 #endif
 #endif  // _SYS_GUID_OPERATOR_EQ_
 #endif  // _SYS_GUID_OPERATORS_
-#endif  // __midl
 #endif  // _GUIDDEF_H_

@@ -1705,66 +1705,6 @@ HRESULT GXTri3Mesh<UINT_IDX,b16BitIndex,UNUSED>::GenerateAdjacency
 
 
     // N^2 algorithm to generate closest point info, needs a bit to generate point reps though
-#if 0
-    for (iVertex = 0; iVertex < m_cVertices; iVertex++)
-    {
-        pbVertexCur = pvVertices;
-        pvOuter = cfvf.PvGetPosition(cfvf.GetArrayElem(pbVertices, iVertex));
-
-        fDistMin = fEpsilonSq;
-        rgdwPointReps[iVertex] = iVertex;
-
-        for (iVertexInner = 0; iVertexInner < m_cVertices; iVertexInner++)
-        {
-            if (iVertex != iVertexInner)
-            {
-                pvInner = cfvf.PvGetPosition(pbVertexCur);
-
-                vDiff = *pvInner;
-                vDiff -= *pvOuter;
-                fDist = D3DXVec3LengthSq(&vDiff);
-
-                if (fDist < fDistMin)
-                {
-                    rgdwPointReps[iVertex] = iVertexInner;
-                }
-            }
-
-            pbVertexCur += cfvf.m_cBytesPerVertex;
-        }
-
-#if 0
-        if (rgdwPointReps[iVertex] == UNUSED32)
-        {
-            rgdwPointReps[iVertex] = iVertex;
-            rgfMinDist[iVertex] = 0.0f;
-
-            pbVertexCur = cfvf.GetArrayElem(pbVertices, iVertex);
-            pvOuter = cfvf.PvGetPosition(pbVertexCur);
-
-            for (iVertexInner = iVertex + 1; iVertexInner < m_cVertices; iVertexInner++)
-            {
-                pvInner = cfvf.PvGetPosition(pbVertexCur);
-
-                vDiff = *pvInner;
-                vDiff -= *pvOuter;
-                fDist = D3DXVec3LengthSq(&vDiff);
-
-                if (fDist < fEpsilonSq)
-                {
-                    if ((rgdwPointReps[iVertexInner] == UNUSED32) || (fDist < rgfMinDist[iVertex]))
-                    {
-                        rgdwPointReps[iVertexInner] = iVertex;
-                        rgfMinDist[iVertex] = fDist;
-                    }
-                }
-
-                pbVertexCur += cfvf.m_cBytesPerVertex;
-            }
-        }
-#endif
-    }
-#endif
 
     // Will be implemented in a follow up checkin
     hr = ConvertPointRepsToAdjacency(rgdwPointReps, rgdwNeighbors);

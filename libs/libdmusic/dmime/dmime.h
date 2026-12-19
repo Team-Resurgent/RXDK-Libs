@@ -18,7 +18,7 @@
 #ifdef XBOX
 #define NODSOUND
 #include <xtl.h>
-#else // XBOX
+#else
 #include <windows.h>
 #define COM_NO_WINDOWS_H
 #include <objbase.h>

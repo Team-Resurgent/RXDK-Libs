@@ -23,7 +23,7 @@
 #include "..\shared\dmusiccp.h"
 #include "..\shared\xsoundp.h" // For GUID_All_Objects
 extern "C" ULONG _cdecl DbgPrint(PCSTR Format, ...);
-#else // XBOX
+#else
 #include <windows.h>
 #include <objbase.h> // Need IClassFactory
 #include <mmsystem.h>
@@ -40,11 +40,7 @@ extern "C" ULONG _cdecl DbgPrint(PCSTR Format, ...);
 #include "dmscriptautguids.h"
 #include "smartref.h"
 #include "miscutil.h"
-#ifdef UNDER_CE
-#include "dragon.h"
-#else
 extern BOOL g_fIsUnicode;
-#endif
 #ifdef DXAPI
 #include <regstr.h>
 #include <share.h>

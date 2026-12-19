@@ -25,11 +25,6 @@
 // but Macintosh doesn't, so if we are using
 // Win32 Functions, we must do it here
 
-#ifdef _MAC
-#ifndef _WIN32
-#define _WIN32
-#endif
-#endif //_MAC
 
 #ifdef __cplusplus
 extern "C" {
@@ -108,18 +103,7 @@ typedef char *PSZ;
 #endif
 #endif
 
-#ifdef _MAC
-#define CALLBACK    PASCAL
-#define WINAPI      CDECL
-#define WINAPIV     CDECL
-#define APIENTRY    WINAPI
-#define APIPRIVATE  CDECL
-#ifdef _68K_
-#define PASCAL      __pascal
-#else
-#define PASCAL
-#endif
-#elif (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED)
+#if (_MSC_VER >= 800) || defined(_STDCALL_SUPPORTED)
 #define CALLBACK    __stdcall
 #define WINAPI      __stdcall
 #define WINAPIV     __cdecl
@@ -212,63 +196,37 @@ typedef HANDLE              HGLOBAL;
 typedef HANDLE              HLOCAL;
 typedef HANDLE              GLOBALHANDLE;
 typedef HANDLE              LOCALHANDLE;
-#ifndef _MAC
-#ifdef _WIN64
-typedef INT_PTR (FAR WINAPI *FARPROC)();
-typedef INT_PTR (NEAR WINAPI *NEARPROC)();
-typedef INT_PTR (WINAPI *PROC)();
-#else
 typedef int (FAR WINAPI *FARPROC)();
 typedef int (NEAR WINAPI *NEARPROC)();
 typedef int (WINAPI *PROC)();
-#endif  // _WIN64
-#else
-typedef int (CALLBACK *FARPROC)();
-typedef int (CALLBACK *NEARPROC)();
-typedef int (CALLBACK *PROC)();
-#endif
 
-#if !defined(_MAC) || !defined(GDI_INTERNAL)
 #ifdef STRICT
 typedef void NEAR* HGDIOBJ;
 #else
 DECLARE_HANDLE(HGDIOBJ);
 #endif
-#endif
 
 DECLARE_HANDLE(HKEY);
 typedef HKEY *PHKEY;
 
-#if !defined(_MAC) || !defined(WIN_INTERNAL)
 DECLARE_HANDLE(HACCEL);
-#endif
-#if !defined(_MAC) || !defined(GDI_INTERNAL)
 DECLARE_HANDLE(HBITMAP);
 DECLARE_HANDLE(HBRUSH);
-#endif
 #if(WINVER >= 0x0400)
 DECLARE_HANDLE(HCOLORSPACE);
 #endif /* WINVER >= 0x0400 */
-#if !defined(_MAC) || !defined(GDI_INTERNAL)
 DECLARE_HANDLE(HDC);
-#endif
 DECLARE_HANDLE(HGLRC);          // OpenGL
 DECLARE_HANDLE(HDESK);
 DECLARE_HANDLE(HENHMETAFILE);
-#if !defined(_MAC) || !defined(GDI_INTERNAL)
 DECLARE_HANDLE(HFONT);
-#endif
 DECLARE_HANDLE(HICON);
-#if !defined(_MAC) || !defined(WIN_INTERNAL)
 DECLARE_HANDLE(HMENU);
-#endif
 DECLARE_HANDLE(HMETAFILE);
 DECLARE_HANDLE(HINSTANCE);
 typedef HINSTANCE HMODULE;      /* HMODULEs can be used in place of HINSTANCEs */
-#if !defined(_MAC) || !defined(GDI_INTERNAL)
 DECLARE_HANDLE(HPALETTE);
 DECLARE_HANDLE(HPEN);
-#endif
 DECLARE_HANDLE(HRGN);
 DECLARE_HANDLE(HRSRC);
 DECLARE_HANDLE(HSTR);
@@ -277,19 +235,12 @@ DECLARE_HANDLE(HWINSTA);
 DECLARE_HANDLE(HKL);
 
 #if(WINVER >= 0x0500)
-#ifndef _MAC
 DECLARE_HANDLE(HMONITOR);
 DECLARE_HANDLE(HWINEVENTHOOK);
-#endif
 #endif /* WINVER >= 0x0500 */
 
-#ifndef _MAC
 typedef int HFILE;
 typedef HICON HCURSOR;      /* HICONs & HCURSORs are polymorphic */
-#else
-typedef short HFILE;
-DECLARE_HANDLE(HCURSOR);    /* HICONs & HCURSORs are not polymorphic */
-#endif
 
 typedef DWORD   COLORREF;
 typedef DWORD   *LPCOLORREF;
@@ -339,13 +290,8 @@ typedef SIZE               *PSIZEL, *LPSIZEL;
 
 typedef struct tagPOINTS
 {
-#ifndef _MAC
     SHORT   x;
     SHORT   y;
-#else
-    SHORT   y;
-    SHORT   x;
-#endif
 } POINTS, *PPOINTS, *LPPOINTS;
 
 /* mode selections for the device mode function */

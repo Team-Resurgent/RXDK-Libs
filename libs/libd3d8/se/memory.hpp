@@ -177,6 +177,37 @@ inline DWORD GetPhysicalOffset(
 
 
 //----------------------------------------------------------------------------
+// PadTiledRegion
+//
+// RXDK: the size a tiled frame or depth buffer must be given so the GPU's
+// writes stay inside it. The NV2A lays a tiled region out in units of a
+// number of rows that grows with the RAM chips' column bits: 16 rows with the
+// stock 128 Mbit chips (8 column bits), 32 with the 512 Mbit chips of 256 MB
+// upgrades (9). A region whose rows end part way through a unit has that last
+// unit written whole, past the end of its memory: on a 256 MB console a 720
+// line buffer (22.5 units) spilled up to 40 KB into the push buffer allocated
+// next to it, and the GPU then faulted on the overwritten commands. With the
+// stock chips the size is returned unchanged; with bigger chips it is rounded
+// up to whole units and to 64 KB.
+// NV_PFB_CFG1_COL (bits 15:12) holds the column bits the BIOS set up.
+//
+static __forceinline DWORD PadTiledRegion(DWORD Size, DWORD Pitch)
+{
+    DWORD col = (*(volatile DWORD *)0xFD100204 >> 12) & 0xF;   // NV_PFB_CFG1_COL
+
+    if (col <= 8 || col > 12 || Pitch == 0)
+    {
+        return Size;
+    }
+
+    DWORD unit = Pitch * (16 << (col - 8));
+
+    Size = ((Size + unit - 1) / unit) * unit;
+
+    return (Size + 0xFFFF) & ~0xFFFF;
+}
+
+//----------------------------------------------------------------------------
 // Allocate a chunk of contiguous memory for textures and whatnot.
 //
 static __forceinline void *AllocateContiguousMemory(

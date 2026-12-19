@@ -251,7 +251,7 @@ VOID CXo::DoMsgClientTaskClose(XONLINETASK_HANDLE hTask)
 //
 // Define the title data task states
 //
-enum XONTITLECACHE_STATE
+enum XONTITLECACHE_STATE : int
 {
     XONTITLECACHE_STATE_INITIALIZE = 0,
     XONTITLECACHE_STATE_DONE,

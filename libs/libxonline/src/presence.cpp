@@ -83,7 +83,7 @@ enum XPRESENCE_REQUESTTYPE
     LockoutlistGeneral                     // General type for all lockoutlist requests
 };
 
-enum XPRESENCE_CACHESTATE
+enum XPRESENCE_CACHESTATE : int
 {
     CacheDone = 0,
     CacheOpening,

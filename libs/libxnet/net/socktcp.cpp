@@ -349,10 +349,10 @@ Return Value:
 #ifdef XNET_FEATURE_IPCFG
     pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
                          synAck ? PKTF_POOLALLOC : 0, SYNTCPOPTLEN,
-                         sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+                         sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #else
     pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, synAck ? PKTF_POOLALLOC : 0, SYNTCPOPTLEN,
-                         sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+                         sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #endif
     if (!pkt)
     {
@@ -464,9 +464,9 @@ Return Value:
     ICHECK(SOCK, UDPC);
 #ifdef XNET_FEATURE_IPCFG
     CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
-                                    0, 0, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+                                    0, 0, sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #else
-    CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, 0, 0, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+    CPacket * ppkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, 0, 0, sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #endif
     if (!ppkt) return NETERR_MEMORY;
     TcpQueueSegment(pTcpSocket, ppkt, TCP_ACK|TCP_FIN, 0);
@@ -2777,9 +2777,9 @@ Note:
 
 #ifdef XNET_FEATURE_IPCFG
         pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, pTcpSocket->_ipportSrc, pTcpSocket->_ipportDst,
-                             uiFlags, segsize, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+                             uiFlags, segsize, sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #else
-        pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, uiFlags, segsize, sizeof(CTcpSendBuf), (PFNPKTFREE)&CXnSock::TcpPacketFree);
+        pkt = TcpPacketAlloc(pTcpSocket, pTcpSocket->_ipaDst, uiFlags, segsize, sizeof(CTcpSendBuf), XN_PKTFREE(CXnSock, TcpPacketFree));
 #endif
 
         if (!pkt)

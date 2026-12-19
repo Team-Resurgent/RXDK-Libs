@@ -353,7 +353,7 @@ NTSTATUS CXnIp::DhcpInit()
     ICHECK(IP, USER);
 
     _state = STATE_NONE;
-    _timerDhcp.Init((PFNTIMER)&CXnIp::DhcpTimer);
+    _timerDhcp.Init(XN_TIMER(CXnIp, DhcpTimer));
     _dwXidNext = RandLong();
 
     return(NETERR_OK);

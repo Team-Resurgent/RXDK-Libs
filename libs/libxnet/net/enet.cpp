@@ -45,7 +45,7 @@ NTSTATUS CXnEnet::EnetInit(XNetInitParams * pxnip)
 
 #ifdef XNET_FEATURE_ARP
     _paeLast = _aae;
-    _timerArp.Init((PFNTIMER)&CXnEnet::ArpTimer);
+    _timerArp.Init(XN_TIMER(CXnEnet, ArpTimer));
 #endif
 
     return(NETERR_OK);

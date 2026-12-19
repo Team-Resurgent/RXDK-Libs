@@ -2946,11 +2946,11 @@ void CXnIp::FragRecv(CPacket * ppkt, CIpHdr * pIpHdr, UINT cbHdrLen, UINT cbLen)
 #ifdef XNET_FEATURE_IPCFG
         ppktFrag = (CFragPacket *)PacketAlloc(PTAG_CFragPacket, PKTF_TYPE_ENET|PKTF_POOLALLOC,
                                               cfgIpFragMaxPacketDiv256 * 256, 0,
-                                              cbPkt, (PFNPKTFREE)&CXnIp::FragFree);
+                                              cbPkt, XN_PKTFREE(CXnIp, FragFree));
 #else
         ppktFrag = (CFragPacket *)PacketAlloc(PTAG_CFragPacket, PKTF_TYPE_ENET|PKTF_POOLALLOC,
                                               cfgIpFragMaxPacketDiv256 * 256,
-                                              cbPkt, (PFNPKTFREE)&CXnIp::FragFree);
+                                              cbPkt, XN_PKTFREE(CXnIp, FragFree));
 #endif
 
         if (ppktFrag == NULL)
@@ -2966,7 +2966,7 @@ void CXnIp::FragRecv(CPacket * ppkt, CIpHdr * pIpHdr, UINT cbHdrLen, UINT cbLen)
         }
 #endif
 
-        ppktFrag->_timer.Init((PFNTIMER)&CXnIp::FragTimer);
+        ppktFrag->_timer.Init(XN_TIMER(CXnIp, FragTimer));
         ppktFrag->_ipaSrc    = pIpHdr->_ipaSrc;
         ppktFrag->_ipaDst    = pIpHdr->_ipaDst;
         ppktFrag->_dwProtoId = dwProtoId;
@@ -3943,7 +3943,7 @@ CXnIp::CSecReg * CXnIp::SecRegAlloc()
         return(NULL);
     }
 
-    pSecReg->_timer.Init((PFNTIMER)&CXnIp::SecRegTimer);
+    pSecReg->_timer.Init(XN_TIMER(CXnIp, SecRegTimer));
 
     if (++_wSecRegUniq == 0)
         ++_wSecRegUniq;
@@ -4717,7 +4717,7 @@ void CXnIp::IpSetEventTimer(CEventTimer * pEventTimer, WSAEVENT hEvent, DWORD dw
 
     if (pEventTimer->IsNull())
     {
-        pEventTimer->Init((PFNTIMER)&CXnIp::EventTimer);
+        pEventTimer->Init(XN_TIMER(CXnIp, EventTimer));
     }
 
     // Release the reference to the existing event.

@@ -552,8 +552,28 @@ class NOVTABLE CXnVoid
 // CTimer
 // ---------------------------------------------------------------------------------------
 
-typedef void (CXnVoid::*PFNPKTFREE)(class CPacket * ppkt);
-typedef void (CXnVoid::*PFNTIMER)(class CTimer * pt);
+// Packet-free and timer callbacks are plain function pointers that take the owning CXnVoid
+// object explicitly, not pointers to member functions. A pointer to member function is 4 bytes
+// with the MSVC C++ ABI but 8 with the Itanium ABI, which changed sizeof(CTimer), CPacket and
+// every class containing one. XN_TIMER / XN_PKTFREE make the callback for a member function; the
+// layout is the same on every ABI. The owning class must derive from CXnVoid.
+typedef void (*PFNPKTFREE)(CXnVoid * pxn, class CPacket * ppkt);
+typedef void (*PFNTIMER)(CXnVoid * pxn, class CTimer * pt);
+
+template <class C, void (C::*M)(class CPacket *)>
+struct XnPktFreeThunk
+{
+    static void Call(CXnVoid * pxn, class CPacket * ppkt) { (static_cast<C *>(pxn)->*M)(ppkt); }
+};
+
+template <class C, void (C::*M)(class CTimer *)>
+struct XnTimerThunk
+{
+    static void Call(CXnVoid * pxn, class CTimer * pt) { (static_cast<C *>(pxn)->*M)(pt); }
+};
+
+#define XN_PKTFREE(C, M)    (&XnPktFreeThunk<C, &C::M>::Call)
+#define XN_TIMER(C, M)      (&XnTimerThunk<C, &C::M>::Call)
 
 class CTimer
 {
@@ -1183,7 +1203,7 @@ public:
 
     INLINE void Complete(CXnVoid * pXnVoid)
     {
-        (pXnVoid->*_pfn)(this);
+        _pfn(pXnVoid, this);
     }
 
     // Member Functions ------------------------------------------------------------------
@@ -1318,7 +1338,7 @@ public:
 
     INLINE void Complete(CXnVoid * pXnVoid)
     {
-        (pXnVoid->*_pfn)(this);
+        _pfn(pXnVoid, this);
     }
 
     // Member Functions ------------------------------------------------------------------
@@ -4012,7 +4032,7 @@ INLINE void CTcpSocket::TcpInit(CXnBase * pXnBase)
     InitializeListHead(&_le);
 
     Assert(!_timer.IsActive());
-    _timer.Init((PFNTIMER)&CXnSock::TcpTimer);   /* RXDK: clang requires & for pointer-to-member */
+    _timer.Init(XN_TIMER(CXnSock, TcpTimer));   /* RXDK: clang requires & for pointer-to-member */
 }
 
 // ---------------------------------------------------------------------------------------

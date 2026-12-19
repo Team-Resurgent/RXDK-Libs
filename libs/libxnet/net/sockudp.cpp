@@ -657,7 +657,7 @@ checksize:
     }
 
     CSendBuf * pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, cbDat, cbVoi,
-                                                  sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+                                                  sizeof(CSendBuf), XN_PKTFREE(CXnSock, UdpPacketFree));
 
     if (pSendBuf == NULL)
     {
@@ -749,10 +749,10 @@ NTSTATUS CXnSock::UdpSend(CSocket* pSocket, CSendReq * pSendReq, UINT uiFlags)
 
 #ifdef XNET_FEATURE_IPCFG
     pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, pSendReq->sendtotal, 0,
-                                       sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+                                       sizeof(CSendBuf), XN_PKTFREE(CXnSock, UdpPacketFree));
 #else
     pSendBuf = (CSendBuf *)PacketAlloc(PTAG_CUdpPacket, uiFlags, pSendReq->sendtotal,
-                                       sizeof(CSendBuf), (PFNPKTFREE)&CXnSock::UdpPacketFree);
+                                       sizeof(CSendBuf), XN_PKTFREE(CXnSock, UdpPacketFree));
 #endif
 
     if (pSendBuf == NULL)

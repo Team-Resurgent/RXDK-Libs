@@ -205,7 +205,7 @@ void CXnIp::IpQosPktFree(CQosPkt * pQosPkt)
             // PacketFree when the NIC is done with it.
 
             pQosPkt->_pvQos = NULL;
-            pQosPkt->SetPfn((PFNPKTFREE)&CXnBase::PacketFree);
+            pQosPkt->SetPfn(XN_PKTFREE(CXnBase, PacketFree));
         }
     }
 }

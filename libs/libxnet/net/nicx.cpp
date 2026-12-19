@@ -1024,7 +1024,7 @@ void CXnNic::HalShutdownNotification(HAL_SHUTDOWN_REGISTRATION * pHalShutdownReg
 
 void CXnNic::StatInit()
 {
-    _timerStats.Init((PFNTIMER)&CXnNic::StatTimer);
+    _timerStats.Init(XN_TIMER(CXnNic, StatTimer));
 }
 
 void CXnNic::StatTerm()

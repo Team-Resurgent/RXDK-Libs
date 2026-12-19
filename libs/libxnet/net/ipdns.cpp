@@ -407,7 +407,7 @@ INT CXnIp::IpDnsLookup(const char * pszHost, WSAEVENT hEvent, XNDNS ** ppxndns)
 
     pdnsreg->_wId = HTONS(GetNextDgramId());
     pdnsreg->_pdnsname = (CDnsName *)(pdnsreg + 1);
-    pdnsreg->_timer.Init((PFNTIMER)&CXnIp::IpDnsTimer);
+    pdnsreg->_timer.Init(XN_TIMER(CXnIp, IpDnsTimer));
     pdnsreg->_fPending = TRUE;
     pdnsreg->_xndns.iStatus = WSAEINPROGRESS;
 

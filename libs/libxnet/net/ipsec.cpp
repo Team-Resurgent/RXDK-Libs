@@ -185,7 +185,7 @@ CXnIp::CSecReg * CXnIp::SecRegAlloc()
         pSecReg = pSecRegOld;
     }
 
-    pSecReg->_timer.Init((PFNTIMER)&CXnIp::SecRegTimer);
+    pSecReg->_timer.Init(XN_TIMER(CXnIp, SecRegTimer));
 
     if (++_wSecRegUniq == 0)
         _wSecRegUniq = 1;

@@ -253,7 +253,7 @@ void CXnSock::SockReleaseSendBuf(CSendBuf * pSendBuf)
     if (pSendBuf->Release() == 0)
         PacketFree(pSendBuf);
     else
-        pSendBuf->SetPfn((PFNPKTFREE)&CXnBase::PacketFree);
+        pSendBuf->SetPfn(XN_PKTFREE(CXnBase, PacketFree));
 }
 
 //

@@ -816,7 +816,7 @@ DWORD CXnIp::IpConfigXnAddrFlags()
 
 LONG CXnIp::IpConfigInit()
 {
-    _timerConfig.Init((PFNTIMER)&CXnIp::IpConfigTimer);
+    _timerConfig.Init(XN_TIMER(CXnIp, IpConfigTimer));
     _dwConfigXid = RandLong();
     return(0);
 }

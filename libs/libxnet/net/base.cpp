@@ -770,7 +770,7 @@ CPacket * CXnBase::PacketAlloc(ULONG tag, UINT uiFlags, UINT cbDat, UINT cbVoi, 
     }
 
     ppkt->Init(uiFlags | PKTF_ALLOCATED, (BYTE *)ppkt + cbPtr, cbTotal - cbPtr,
-               pfn ? pfn : (PFNPKTFREE)&CXnBase::PacketFree);
+               pfn ? pfn : XN_PKTFREE(CXnBase, PacketFree));
 
     return(ppkt);
 }
@@ -1036,7 +1036,7 @@ CPacket * CXnBase::PacketAlloc(ULONG tag, UINT uiFlags, UINT cbPayload, UINT cbP
 
     if (ppkt)
     {
-        ppkt->Init(uiFlags, (BYTE *)ppkt + cbPtr, cbPkt - cbPtr, pfn ? pfn : (PFNPKTFREE)&CXnBase::PacketFree);
+        ppkt->Init(uiFlags, (BYTE *)ppkt + cbPtr, cbPkt - cbPtr, pfn ? pfn : XN_PKTFREE(CXnBase, PacketFree));
 
         // If this is an [ESP] packet, we need to store the _bPadLen field now since
         // we just went through a lot of trouble to compute it.
@@ -1586,18 +1586,7 @@ void CXnBase::TimerPush()
         pt->_le.Flink = NULL;
         pt->_dwTick = TIMER_INFINITE;
 
-        {
-            DWORD * pdw = (DWORD *)&pt->_pfn;
-            int ii, jj;
-            for (jj = 0; jj < (int)(sizeof(PFNTIMER) / 4); ++jj)
-                for (ii = 28; ii >= 0; ii -= 4)
-                {
-                    unsigned char nb = (unsigned char)((pdw[jj] >> ii) & 15);
-                    nb = nb < 10 ? '0' + nb : 'a' + nb - 10;
-                    __asm__ volatile("outb %0,%1"::"a"(nb),"Nd"((unsigned short)0x3f8));
-                }
-        }
-        (this->*(pt->_pfn))(pt);
+        pt->_pfn(this, pt);
     }
 
     SecRegProbe();

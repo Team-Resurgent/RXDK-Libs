@@ -10,7 +10,7 @@
  * <share.h> - the standard C runtime file-sharing mode flags (_SH_*) passed to
  * _fsopen / _sopen. The DirectMusic loader/synth reference _SH_DENYNO and
  * _SH_DENYWR. Vendored so RXDK is self-contained under the LLVM toolchain (which
- * provides no Windows share.h); previously zig's bundled copy resolved it. See
+ * provides no Windows share.h). See
  * docs/llvm-toolchain-plan.md.
  */
 #ifndef __RXDK_SHARE_H__

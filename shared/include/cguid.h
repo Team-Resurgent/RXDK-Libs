@@ -13,8 +13,8 @@
  * that references GUID_NULL, CLSID_StdMarshal, CLSID_StdGlobalInterfaceTable,
  * etc. compiles; the actual definitions are emitted by libxapi/uuid/cguid.c.
  *
- * The declaration list mirrors the (public-domain, mingw-w64) cguid.h that the
- * zig toolchain used to supply implicitly, so RXDK is self-contained under the
+ * The declaration list mirrors the (public-domain, mingw-w64) cguid.h vendored so
+ * RXDK is self-contained under the
  * LLVM toolchain (which provides no such Windows header). See
  * docs/llvm-toolchain-plan.md.
  */

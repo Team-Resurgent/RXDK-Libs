@@ -14,12 +14,11 @@
  * that override-detection mechanism to a section/alias scheme whose base symbol
  * (`__Znwj` / `__ZdlPv` on i686-windows-gnu) does not survive on this freestanding
  * target -- only the aligned (align_val_t) and nothrow overloads emit, so a plain
- * `new int` / `delete p` in title code links undefined. (zig's older clang did
- * emit them, which is why v1.2.3 linked.) Provide the standard malloc/free-backed
+ * `new int` / `delete p` in title code links undefined. Provide the standard malloc/free-backed
  * base set here as strong definitions; they override libc++abi's weak overloads
  * and satisfy the missing symbols. The aligned/nothrow variants stay libc++abi's.
  *
- * See docs/llvm-toolchain-plan.md (the LLVM migration surfaced this).
+ * See docs/llvm-toolchain-plan.md (the move to the LLVM toolchain surfaced this).
  */
 #include <new>
 #include <cstddef>

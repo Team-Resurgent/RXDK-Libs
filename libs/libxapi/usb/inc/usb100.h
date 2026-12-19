@@ -10,9 +10,8 @@
  * <usb100.h> - USB 1.1 standard descriptor layouts and spec constants used by
  * the Xbox USB stack (hcdi.h / usb.h / usbd). These are the fixed, byte-packed
  * descriptor structures and enumerated values from the USB 1.1 specification;
- * the Xbox-specific request/class machinery lives in hcdi.h. This header was
- * previously supplied implicitly by the zig toolchain's bundled Windows headers;
- * it is vendored here so RXDK is self-contained under the LLVM toolchain, which
+ * the Xbox-specific request/class machinery lives in hcdi.h. This header is
+ * vendored here so RXDK is self-contained under the LLVM toolchain, which
  * provides no such header. See docs/llvm-toolchain-plan.md.
  *
  * Assumes UCHAR/USHORT/WCHAR are already in scope (as in the Xbox DDK header),

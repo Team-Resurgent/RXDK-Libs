@@ -12,8 +12,8 @@
  * string literals in vestigial loader/synth code. RXDK's own dmusics.h already
  * defines REGSTR_PATH_SOFTWARESYNTHS; the guards below supply the standard
  * DirectMusic paths only if a prior header has not. Vendored so RXDK is
- * self-contained under the LLVM toolchain (which provides no Windows regstr.h);
- * previously zig's bundled copy resolved the include. See docs/llvm-toolchain-plan.md.
+ * self-contained under the LLVM toolchain (which provides no Windows regstr.h).
+ * See docs/llvm-toolchain-plan.md.
  */
 #ifndef __RXDK_REGSTR_H__
 #define __RXDK_REGSTR_H__

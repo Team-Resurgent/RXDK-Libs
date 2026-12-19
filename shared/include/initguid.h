@@ -13,8 +13,7 @@
  * this before the headers whose GUIDs it wants to define in this object.
  *
  * Vendored so RXDK is self-contained under the LLVM toolchain (which supplies no
- * Windows <initguid.h>); previously the zig toolchain's bundled copy resolved
- * it. See docs/llvm-toolchain-plan.md. (libdmusic has its own equivalent copy on
+ * Windows <initguid.h>). See docs/llvm-toolchain-plan.md. (libdmusic has its own equivalent copy on
  * its private include path.)
  */
 #ifndef INITGUID

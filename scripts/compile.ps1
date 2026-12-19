@@ -1,7 +1,6 @@
 # Build the RXDK-Libs distribution libraries with the RXDK LLVM toolchain, via the
-# .NET engine's `build-sdk` (RXDK-Tools). Replaces the old `zig build` path: the
-# engine compiles + archives every SDK lib (byte-identical to the previous zig-LLVM
-# build) from build/sdk/*.json, assembles libcompat, and stages the public headers.
+# .NET engine's `build-sdk` (RXDK-Tools). The
+# engine compiles + archives every SDK lib from build/sdk/*.json, assembles libcompat, and stages the public headers.
 param(
     [string]$Root = (Join-Path $PSScriptRoot '..'),
     [ValidateSet('libs')]

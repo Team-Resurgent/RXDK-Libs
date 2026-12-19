@@ -12,7 +12,7 @@
  * grab-bag of window/GDI message crackers irrelevant to the Xbox; only the
  * global-memory pointer helpers and MAKEPOINTS are referenced here. Vendored so
  * RXDK is self-contained under the LLVM toolchain (which provides no Windows
- * windowsx.h); previously zig's bundled copy resolved it. See
+ * windowsx.h). See
  * docs/llvm-toolchain-plan.md.
  */
 #ifndef __RXDK_WINDOWSX_H__

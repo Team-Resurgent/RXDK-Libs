@@ -1324,6 +1324,15 @@ HRESULT CDevice::InitializeFrameBuffers(
         // Create only one buffer at the expanded, pre-filter size:
     
         DWORD frameCount = (doAntiAlias) ? 1 : (backBufferCount + 1);
+
+        // RXDK: the buffers share one tile region, so with bigger RAM chips
+        // each must start on a whole tile unit (TileUnitStride). Not at 1920
+        // wide (1080i), which isn't tiled (see below).
+
+        if (width != 1920)
+        {
+            frameSize = TileUnitStride(frameSize, pitch);
+        }
             
         // The large 0x200 pitch alignment we gave to EncodeFormat should 
         // ensure that all surfaces are aligned to a 128 byte boundary:

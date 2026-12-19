@@ -188,7 +188,8 @@ inline DWORD GetPhysicalOffset(
 // line buffer (22.5 units) spilled up to 40 KB into the push buffer allocated
 // next to it, and the GPU then faulted on the overwritten commands. With the
 // stock chips the size is returned unchanged; with bigger chips it is rounded
-// up to whole units and to 64 KB.
+// up to whole units only, so the tile limit D3D sets from it ends on a unit
+// (a unit is a multiple of 16 KB, the alignment tiles need, for every pitch).
 // NV_PFB_CFG1_COL (bits 15:12) holds the column bits the BIOS set up.
 //
 static __forceinline DWORD PadTiledRegion(DWORD Size, DWORD Pitch)
@@ -202,9 +203,33 @@ static __forceinline DWORD PadTiledRegion(DWORD Size, DWORD Pitch)
 
     DWORD unit = Pitch * (16 << (col - 8));
 
-    Size = ((Size + unit - 1) / unit) * unit;
+    return ((Size + unit - 1) / unit) * unit;
+}
 
-    return (Size + 0xFFFF) & ~0xFFFF;
+//----------------------------------------------------------------------------
+// TileUnitStride
+//
+// RXDK: the spacing of frame buffers that share one tile region. The GPU
+// draws a tiled surface in whole units counted from the start of its region,
+// so every surface in it must start on a unit. With the stock chips a unit is
+// 16 rows and 720 or 480 line buffers packed back to back always do; with
+// 32-row units the second 720 line buffer starts half way into a unit and the
+// two buffers overwrite each other's rows there (garbage in the top lines of
+// one, misplaced blocks at the bottom of the other). With the stock chips the
+// size is returned unchanged; with bigger chips it is rounded up to whole units.
+//
+static __forceinline DWORD TileUnitStride(DWORD Size, DWORD Pitch)
+{
+    DWORD col = (*(volatile DWORD *)0xFD100204 >> 12) & 0xF;   // NV_PFB_CFG1_COL
+
+    if (col <= 8 || col > 12 || Pitch == 0)
+    {
+        return Size;
+    }
+
+    DWORD unit = Pitch * (16 << (col - 8));
+
+    return ((Size + unit - 1) / unit) * unit;
 }
 
 //----------------------------------------------------------------------------

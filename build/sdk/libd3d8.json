@@ -284,6 +284,7 @@
         "vendor/picolibc/libc/machine/x86"
       ],
       "sources": [
+        "libs/libd3d8/se/moviecapture.cpp",
         "libs/libd3d8/se/mpmode.cpp",
         "libs/libd3d8/se/overlay.cpp",
         "libs/libd3d8/se/patch.cpp",

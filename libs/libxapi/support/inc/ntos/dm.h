@@ -91,6 +91,21 @@ typedef struct _DMGD {
 #define VSSNAP_ERROR    0x84000000
 #define VSSNAP_DONE     0x85000000
 
+// Movie capture handshake.  D3D offers each frame with FRAMEREADY; DM answers
+// with SENDING and goes back to IDLE once the frame has been sent.  READREQ
+// ends the recording and plays back the cache file on the hard disk.
+
+#define MOVIE_IDLE       0x00000000
+#define MOVIE_BEGINREQ   0x21000000
+#define MOVIE_BEGINACK   0x22000000
+#define MOVIE_ENDREQ     0x23000000
+#define MOVIE_ENDACK     0x24000000
+#define MOVIE_ERROR      0x25000000
+#define MOVIE_FRAMEREADY 0x26000000
+#define MOVIE_SENDING    0x28000000
+#define MOVIE_READREQ    0x29000000
+#define MOVIE_READACK    0x2a000000
+
 #define XRAY_IDLE       0x00000000
 #define XRAY_BEGINREQ   0x11000000
 #define XRAY_BEGINACK   0x12000000

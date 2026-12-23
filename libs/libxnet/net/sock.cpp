@@ -472,6 +472,22 @@ int CXnSock::setsockopt(SOCKET s, int level, int optname, const char* optval, in
                 pSocket->SetFlags(val ? SOCKF_OPT_NONAGLE : 0, SOCKF_OPT_NONAGLE);
                 break;
 
+#ifdef XNET_FEATURE_XBDM_SERVER
+            // 5849 (prebuilt 0x4258e6): the debug monitor resets its connections with this
+            // before a reboot, instead of waiting for an orderly close.
+            case TCP_DMABORT:
+            {
+                RaiseToDpc();
+                CTcpSocket * pTcpSocket = (CTcpSocket *)pSocket;
+                if (pTcpSocket->IsSyncState())
+                {
+                    TcpResetPeer(pTcpSocket);
+                    TcpReset(pTcpSocket, NETERR_CONNRESET);
+                }
+                break;
+            }
+#endif
+
             default:
                 goto noopt;
             }

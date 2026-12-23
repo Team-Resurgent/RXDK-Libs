@@ -91,6 +91,39 @@ void CXnNic::NicStopXmitRecv()
     pCsr->mode = 0;
 }
 
+// 5849 (prebuilt 0x441d95): stop the hardware and return it to a quiescent state.
+// Called from both NicInit and NicStop; a quick reboot does not reset the chipset, so
+// the controller must not keep DMA ring addresses that the next kernel will reuse.
+
+void CXnNic::NicReset()
+{
+    ICHECK(NIC, USER|UDPC|SDPC);
+
+    PNICCSR pCsr = PNicCsr();
+
+    NicStopXmitRecv();
+
+    // Reset buffer management
+
+    pCsr->mode = MODE_RESET_BUFFERS;
+    KeStallExecutionProcessor(10);
+    pCsr->mode = 0;
+    KeStallExecutionProcessor(10);
+
+    pCsr->mintr_mk  = 0;
+    pCsr->intr_mk   = 0;
+    pCsr->pm_cntl   = 0;
+    pCsr->swtr_cntl = 0;
+    pCsr->tx_dadr   = 0;
+    pCsr->rx_dadr   = 0;
+    pCsr->tx_poll   = 0;
+    pCsr->rx_poll   = 0;
+    pCsr->tx_sta    = pCsr->tx_sta;
+    pCsr->rx_sta    = pCsr->rx_sta;
+    pCsr->mintr     = pCsr->mintr;
+    pCsr->intr      = pCsr->intr;
+}
+
 BOOLEAN CXnNic::NicIsr(PKINTERRUPT, PVOID pvContext)
 {
     return(((CXnNic *)pvContext)->NicProcessIsr());
@@ -636,25 +669,7 @@ NTSTATUS CXnNic::NicInit(XNetInitParams * pxnip)
     KeInitializeInterrupt(&s_InterruptObject, NicIsr, this, _ulIntrVector,
                           _irqlIntr, LevelSensitive, TRUE);
 
-    NicStopXmitRecv();
-
-    // Reset buffer management
-
-    pCsr->mode = MODE_RESET_BUFFERS;
-    KeStallExecutionProcessor(10);
-    pCsr->mode = 0;
-    KeStallExecutionProcessor(10);
-
-    pCsr->mintr_mk  = 0;
-    pCsr->intr_mk   = 0;
-    pCsr->pm_cntl   = 0;
-    pCsr->swtr_cntl = 0;
-    pCsr->tx_poll   = 0;
-    pCsr->rx_poll   = 0;
-    pCsr->tx_sta    = pCsr->tx_sta;
-    pCsr->rx_sta    = pCsr->rx_sta;
-    pCsr->mintr     = pCsr->mintr;
-    pCsr->intr      = pCsr->intr;
+    NicReset();
 
     _crdPool = cfgEnetReceiveQueueLength;
 
@@ -946,6 +961,8 @@ void CXnNic::NicStop()
         else
 #endif
         {
+            NicReset();
+
             if (s_InterruptObject.Connected)
             {
                 KeDisconnectInterrupt(&s_InterruptObject);
@@ -1169,6 +1186,16 @@ NTSTATUS CXnNic::CXbdmServer::InitClient(UINT cfgRecvQ, UINT cfgXmitQ, CEnetAddr
     Assert(pXnNic->_pXbdmClient == NULL);
     *pea = GetXnNic()->_eaClient;
     *pfLinkIsUp = GetXnNic()->TestInitFlag(INITF_CONNECTED_BOOT);
+
+    // 5849 (prebuilt 0x442d72): requeue our shutdown notification behind the ones
+    // already registered.
+
+    if (pXnNic->TestInitFlag(INITF_NIC_1) && !pXnNic->TestInitFlag(INITF_NIC_STOP))
+    {
+        HalRegisterShutdownNotification(&pXnNic->_HalShutdownReg, FALSE);
+        HalRegisterShutdownNotification(&pXnNic->_HalShutdownReg, TRUE);
+    }
+
     return(NETERR_OK);
 }
 
@@ -1224,6 +1251,15 @@ void CXnNic::CXbdmServer::SetEa(const BYTE * pbEa, CEnetAddr * pea)
     CXnNic * pXnNic = GetXnNic();
     pXnNic->NicSetEa(pbEa);
     *pea = pXnNic->_eaClient;
+}
+
+// 5849 (prebuilt 0x443682): the title stack flushes the shared transmit queue through this
+// when it shuts down.  It must stay the ninth virtual; titles call it by position.
+
+void CXnNic::CXbdmServer::NicFlush()
+{
+    Assert(GetXnNic()->_pXbdmClient != NULL);
+    GetXnNic()->NicFlush();
 }
 
 DWORD CXnNic::CXbdmServer::GetXnAddr(XNADDRXBDM * pxnaXbdm)

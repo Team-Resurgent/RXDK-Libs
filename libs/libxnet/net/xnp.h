@@ -397,6 +397,8 @@ enum { XNETPTAGLIST() };
 #define NETERR_ADDRCONFLICT     NETERR(ERROR_DHCP_ADDRESS_CONFLICT)
 #define NETERR_CONNRESET        NETERR(WSAECONNRESET)
 
+#define TCP_DMABORT             0x5001      // [XBDM] private IPPROTO_TCP option: reset the connection now
+
 #define IPPROTOCOL_SECMSG       0
 #define IPPROTOCOL_ICMP         1
 #define IPPROTOCOL_TCP          6

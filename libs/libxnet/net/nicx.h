@@ -148,6 +148,7 @@ private:
 
     void                NicStartXmitRecv();
     void                NicStopXmitRecv();
+    void                NicReset();
     static BOOLEAN      NicIsr(PKINTERRUPT, PVOID pvContext);
     BOOLEAN             NicProcessIsr();
     static void         NicDpc(PKDPC dpc, void * pvContext, void * pvArg1, void * pvArg2);
@@ -191,6 +192,7 @@ private:
         virtual void            Xmit(void * pvPkt, void * pv, UINT cb);
         virtual BOOL            XmitReady();
         virtual void            SetEa(const BYTE * pbEa, CEnetAddr * pea);
+        virtual void            NicFlush();
         DWORD                   _dwCookie;
         DWORD                   _dwCookieEx;
         DWORD                   _dwCaps;

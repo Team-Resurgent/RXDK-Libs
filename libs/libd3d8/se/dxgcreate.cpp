@@ -1313,6 +1313,15 @@ HRESULT CDevice::InitializeFrameBuffers(
         // Create only one buffer at the expanded, pre-filter size:
     
         DWORD frameCount = (doAntiAlias) ? 1 : (backBufferCount + 1);
+
+        // RXDK: the buffers share one tile region, so with bigger RAM chips
+        // each must start on a whole tile unit (TileUnitStride). Not at 1920
+        // wide (1080i), which isn't tiled (see below).
+
+        if (width != 1920)
+        {
+            frameSize = TileUnitStride(frameSize, pitch);
+        }
             
         // The large 0x200 pitch alignment we gave to EncodeFormat should 
         // ensure that all surfaces are aligned to a 128 byte boundary:
@@ -1323,9 +1332,18 @@ HRESULT CDevice::InitializeFrameBuffers(
     
         // Size must aligned on D3D_TILED_SURFACE_ALIGNMENT boundary as well.
     
-        allocationSize = (allocationSize + D3D_TILED_SURFACE_ALIGNMENT - 1) 
+        allocationSize = (allocationSize + D3D_TILED_SURFACE_ALIGNMENT - 1)
                        & ~(D3D_TILED_SURFACE_ALIGNMENT - 1);
-    
+
+        // RXDK: and whole tile units with bigger RAM chips (PadTiledRegion),
+        // so the GPU's writes to the last rows stay inside the buffer. Only
+        // when it is tiled: at 1920 wide (1080i) it isn't (see below).
+
+        if (width != 1920)
+        {
+            allocationSize = PadTiledRegion(allocationSize, pitch);
+        }
+
         BYTE* pFrame = (BYTE*) AllocateContiguousMemory(allocationSize,
                                                         D3D_TILED_SURFACE_ALIGNMENT);
         if (!pFrame)
@@ -1421,9 +1439,17 @@ HRESULT CDevice::InitializeFrameBuffers(
                                                      &format,
                                                      &size);
     
-            depthSize = (depthSize + D3D_TILED_SURFACE_ALIGNMENT - 1) 
+            depthSize = (depthSize + D3D_TILED_SURFACE_ALIGNMENT - 1)
                       & ~(D3D_TILED_SURFACE_ALIGNMENT - 1);
-    
+
+            // RXDK: whole tile units with bigger RAM chips, as the frame buffer
+            // (only when it is tiled: not at 1920 wide).
+
+            if (width != 1920)
+            {
+                depthSize = PadTiledRegion(depthSize, pitch);
+            }
+
             BYTE *pDepthBuffer 
                 = (BYTE *)AllocateContiguousMemory(depthSize, 
                                                    D3D_TILED_SURFACE_ALIGNMENT);

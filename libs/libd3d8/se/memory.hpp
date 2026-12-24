@@ -177,6 +177,62 @@ inline DWORD GetPhysicalOffset(
 
 
 //----------------------------------------------------------------------------
+// PadTiledRegion
+//
+// RXDK: the size a tiled frame or depth buffer must be given so the GPU's
+// writes stay inside it. The NV2A lays a tiled region out in units of a
+// number of rows that grows with the RAM chips' column bits: 16 rows with the
+// stock 128 Mbit chips (8 column bits), 32 with the 512 Mbit chips of 256 MB
+// upgrades (9). A region whose rows end part way through a unit has that last
+// unit written whole, past the end of its memory: on a 256 MB console a 720
+// line buffer (22.5 units) spilled up to 40 KB into the push buffer allocated
+// next to it, and the GPU then faulted on the overwritten commands. With the
+// stock chips the size is returned unchanged; with bigger chips it is rounded
+// up to whole units only, so the tile limit D3D sets from it ends on a unit
+// (a unit is a multiple of 16 KB, the alignment tiles need, for every pitch).
+// NV_PFB_CFG1_COL (bits 15:12) holds the column bits the BIOS set up.
+//
+static __forceinline DWORD PadTiledRegion(DWORD Size, DWORD Pitch)
+{
+    DWORD col = (*(volatile DWORD *)0xFD100204 >> 12) & 0xF;   // NV_PFB_CFG1_COL
+
+    if (col <= 8 || col > 12 || Pitch == 0)
+    {
+        return Size;
+    }
+
+    DWORD unit = Pitch * (16 << (col - 8));
+
+    return ((Size + unit - 1) / unit) * unit;
+}
+
+//----------------------------------------------------------------------------
+// TileUnitStride
+//
+// RXDK: the spacing of frame buffers that share one tile region. The GPU
+// draws a tiled surface in whole units counted from the start of its region,
+// so every surface in it must start on a unit. With the stock chips a unit is
+// 16 rows and 720 or 480 line buffers packed back to back always do; with
+// 32-row units the second 720 line buffer starts half way into a unit and the
+// two buffers overwrite each other's rows there (garbage in the top lines of
+// one, misplaced blocks at the bottom of the other). With the stock chips the
+// size is returned unchanged; with bigger chips it is rounded up to whole units.
+//
+static __forceinline DWORD TileUnitStride(DWORD Size, DWORD Pitch)
+{
+    DWORD col = (*(volatile DWORD *)0xFD100204 >> 12) & 0xF;   // NV_PFB_CFG1_COL
+
+    if (col <= 8 || col > 12 || Pitch == 0)
+    {
+        return Size;
+    }
+
+    DWORD unit = Pitch * (16 << (col - 8));
+
+    return ((Size + unit - 1) / unit) * unit;
+}
+
+//----------------------------------------------------------------------------
 // Allocate a chunk of contiguous memory for textures and whatnot.
 //
 static __forceinline void *AllocateContiguousMemory(

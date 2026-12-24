@@ -297,7 +297,10 @@ void flush_transforms(uint32_t dirty)
 
 static void load(const Mat4 &m)
 {
-    current_matrix() = m;
+    Mat4 &cur = current_matrix();
+    if (!memcmp(&cur, &m, sizeof(m)))
+        return;                        // the same matrix: nothing to send again
+    cur = m;
     mark_current_dirty();
 }
 

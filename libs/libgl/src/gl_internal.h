@@ -771,6 +771,8 @@ D3DFORMAT fbo_color_format();         // the bound framebuffer's colour image (U
 // gl_texture.cpp: the read buffer's w x h rectangle at window (x, y) drawn on
 // the GPU into dst at (dx, dy), dst's row r holding GL row y + r; alphaOne
 // writes alpha 1. False (nothing done) when only the CPU can copy it.
+bool gpu_copy_read_rect(D3DSurface *dst, bool alphaOne, GLint dx, GLint dy, GLsizei dw, GLsizei dh, bool bilinear,
+                        GLint x, GLint y, GLsizei w, GLsizei h);
 bool gpu_copy_read_rect(D3DSurface *dst, bool alphaOne, GLint dx, GLint dy, GLint x, GLint y, GLsizei w,
                         GLsizei h);  // bound FBO's colour/depth surface (+1 reference), or NULL
 bool fbo_texture_deleted(Texture *t);    // true: still attached to an unbound framebuffer (kept)
@@ -941,6 +943,7 @@ void flush_transforms(uint32_t dirty);
 void vertex_init();
 void vertex_shutdown();
 void send_current_attributes();       // re-send persistent attribute values
+void send_overwritten_attributes(uint32_t regs);   // after a draw whose streams wrote only these registers (gl_vertex.cpp)
 void set_vertex_shader(DWORD handle);
 
 // Textures (gl_texture.cpp)

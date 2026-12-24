@@ -117,6 +117,18 @@ void xglGetDrawableSize(int *width, int *height);
  * buffer (the default). */
 void xglSetWindowSize(int width, int height);
 
+/* glCopyTexSubImage2D with scaling: the width x height rectangle of the read
+ * buffer at (x, y) fills the texWidth x texHeight texels at (xoffset,
+ * yoffset) of the bound texture. filter GL_LINEAR blends the four nearest
+ * pixels: at exactly half size each texel is the average of a 2 x 2 block,
+ * which costs far less than a full copy for a post effect that shrinks the
+ * picture anyway. GL_NEAREST takes one pixel. The GPU does it, always:
+ * GL_INVALID_OPERATION where it cannot (a texture it does not render to, a
+ * multisampled read buffer, pixels outside the window, pixel transfer or an
+ * occlusion query on). */
+void xglCopyTexSubImage2DScaled(unsigned int target, int level, int xoffset, int yoffset, int texWidth, int texHeight,
+                                int x, int y, int width, int height, unsigned int filter);
+
 /* Time libgl has spent waiting for the GPU since the last call that reset it,
  * in microseconds: glFinish, readbacks, buffer and texture updates that had to
  * wait for draws still in flight, and the swap holding a frame back for the

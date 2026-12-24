@@ -3936,7 +3936,8 @@ void flush_textures()
         GLfloat aniso = t->maxAnisotropy;
         if (aniso > 1.0f && mn == D3DTEXF_LINEAR) {
             mn = D3DTEXF_ANISOTROPIC;
-            tss(st, D3DTSS_MAXANISOTROPY, aniso >= 4.0f ? 4 : (aniso >= 2.0f ? 2 : 1));
+            // D3D passes its value less one to a register that holds a power of two: 1, 2, 3, 4 give 1, 2, 4, 8 samples
+            tss(st, D3DTSS_MAXANISOTROPY, aniso >= 8.0f ? 4 : aniso >= 4.0f ? 3 : aniso >= 2.0f ? 2 : 1);
         }
         tss(st, D3DTSS_MAGFILTER, mag);
         tss(st, D3DTSS_MINFILTER, mn);
@@ -4892,6 +4893,13 @@ static void gpu_blit(D3DSurface *dst, D3DBaseTexture *srcView, bool bilinear, bo
 
 bool gpu_copy_read_rect(D3DSurface *dst, bool alphaOne, GLint dx, GLint dy, GLint x, GLint y, GLsizei w, GLsizei h)
 {
+    return gpu_copy_read_rect(dst, alphaOne, dx, dy, w, h, false, x, y, w, h);
+}
+
+// The same into a dw x dh rectangle, point or bilinear sampled.
+bool gpu_copy_read_rect(D3DSurface *dst, bool alphaOne, GLint dx, GLint dy, GLsizei dw, GLsizei dh, bool bilinear,
+                        GLint x, GLint y, GLsizei w, GLsizei h)
+{
     Context *c = g_ctx;
     if (transfer_rgba_active() || c->activeQuery)
         return false;
@@ -4918,12 +4926,12 @@ bool gpu_copy_read_rect(D3DSurface *dst, bool alphaOne, GLint dx, GLint dy, GLin
     UINT pitch = (((src->Size & D3DSIZE_PITCH_MASK) >> D3DSIZE_PITCH_SHIFT) + 1) * D3DTEXTURE_PITCH_ALIGNMENT;
     XGSetTextureHeader(sd.Width, sd.Height, 1, 0, srcFmt, D3DPOOL_DEFAULT, (IDirect3DTexture8 *)&view, 0, pitch);
     view.Data = src->Data;
-    // dst pixel (dx + i, dy + j) takes window pixel (x + i, y + j): linear
+    // Unscaled, dst pixel (dx + i, dy + j) takes window pixel (x + i, y + j): linear
     // textures take texel coordinates; the window's GL rows run bottom-up
     // on its surface.
     float v0 = c->flipY ? (float)(c->height - y) : (float)y;
     float v1 = c->flipY ? (float)(c->height - y - h) : (float)(y + h);
-    gpu_blit(dst, (D3DBaseTexture *)&view, false, alphaOne, (float)dx, (float)dy, (float)(dx + w), (float)(dy + h),
+    gpu_blit(dst, (D3DBaseTexture *)&view, bilinear, alphaOne, (float)dx, (float)dy, (float)(dx + dw), (float)(dy + dh),
              (float)x, v0, (float)(x + w), v1);
     D3DResource_Release((D3DResource *)src);
     return true;
@@ -5498,6 +5506,39 @@ void APIENTRY glCopyTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLi
                                   GLint x, GLint y, GLsizei width, GLsizei height)
 {
     copy_tex_sub_image(target, 2, level, xoffset, yoffset, 0, x, y, width, height);
+}
+
+// xgl.h: glCopyTexSubImage2D with scaling, by the GPU only.
+void xglCopyTexSubImage2DScaled(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei texWidth,
+                                GLsizei texHeight, GLint x, GLint y, GLsizei width, GLsizei height, GLenum filter)
+{
+    CHECK_NOT_IN_BEGIN();
+    CHECK_FRAMEBUFFER_COMPLETE();
+    if ((target != GL_TEXTURE_2D && target != GL_TEXTURE_RECTANGLE_ARB && !is_cube_face(target)) ||
+        (filter != GL_NEAREST && filter != GL_LINEAR))
+        GL_ERROR_RETURN(GL_INVALID_ENUM);
+    Texture *t = bound_texture(target);
+    int face = is_cube_face(target) ? (int)(target - GL_TEXTURE_CUBE_MAP_POSITIVE_X) : 0;
+    if (level < 0 || level >= kMaxTextureLevels)
+        GL_ERROR_RETURN(GL_INVALID_VALUE);
+    if (!t || !t->tex || !(t->definedLevels[face] & (1u << level)))
+        GL_ERROR_RETURN(GL_INVALID_OPERATION);
+    if (xoffset < 0 || yoffset < 0 || texWidth < 0 || texHeight < 0 || width < 0 || height < 0 ||
+        xoffset + texWidth > level_dim(t->width, level) || yoffset + texHeight > level_dim(t->height, level))
+        GL_ERROR_RETURN(GL_INVALID_VALUE);
+    if (!texWidth || !texHeight || !width || !height)
+        return;
+    if (!gpu_level_ok(t, level) || level_has_border(t, face, level))
+        GL_ERROR_RETURN(GL_INVALID_OPERATION);
+    D3DSurface *dst = level_surface(t, face, level);
+    bool ok = dst && gpu_copy_read_rect(dst, t->baseFormat == GL_RGB, xoffset, yoffset, texWidth, texHeight,
+                                        filter == GL_LINEAR, x, y, width, height);
+    if (dst)
+        D3DResource_Release((D3DResource *)dst);
+    if (!ok)
+        GL_ERROR_RETURN(GL_INVALID_OPERATION);
+    t->contentGen++;
+    texture_gpu_written(t);
 }
 
 void APIENTRY glCopyTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset,
@@ -6094,16 +6135,25 @@ static void tex_env(GLenum target, GLenum pname, const GLfloat *p)
     if (target != GL_TEXTURE_ENV)
         GL_ERROR_RETURN(GL_INVALID_ENUM);
     GLenum v = (GLenum)p[0];
+    // Setting what is set already leaves the stages as they are.
+    bool changed = false;
+    auto set = [&changed](GLenum &to, GLenum value) {
+        changed = to != value;
+        to = value;
+    };
     switch (pname) {
     case GL_TEXTURE_ENV_MODE:
         if (v != GL_MODULATE && v != GL_DECAL && v != GL_BLEND && v != GL_REPLACE &&
             v != GL_ADD && v != GL_COMBINE && v != GL_NONE && v != GL_COMBINE4_NV)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
-        tu.envMode = v;
+        set(tu.envMode, v);
         break;
     case GL_TEXTURE_ENV_COLOR:
-        for (int i = 0; i < 4; i++)
-            tu.envColor[i] = clampf(p[i], 0.0f, 1.0f);
+        for (int i = 0; i < 4; i++) {
+            GLfloat f = clampf(p[i], 0.0f, 1.0f);
+            changed = changed || !(tu.envColor[i] == f);
+            tu.envColor[i] = f;
+        }
         break;
     case GL_COMBINE_RGB:
     case GL_COMBINE_ALPHA: {
@@ -6113,7 +6163,7 @@ static void tex_env(GLenum target, GLenum pname, const GLfloat *p)
             ok = ok || v == GL_DOT3_RGB || v == GL_DOT3_RGBA || v == GL_DOT3_RGB_EXT || v == GL_DOT3_RGBA_EXT;
         if (!ok)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
-        (pname == GL_COMBINE_RGB ? tu.combineRGB : tu.combineAlpha) = v;
+        set(pname == GL_COMBINE_RGB ? tu.combineRGB : tu.combineAlpha, v);
         break;
     }
     case GL_SOURCE0_RGB: case GL_SOURCE1_RGB: case GL_SOURCE2_RGB: case GL_SOURCE3_RGB_NV:
@@ -6125,32 +6175,37 @@ static void tex_env(GLenum target, GLenum pname, const GLfloat *p)
         if (!ok)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
         if (pname <= GL_SOURCE3_RGB_NV)
-            tu.combineSrcRGB[pname - GL_SOURCE0_RGB] = v;
+            set(tu.combineSrcRGB[pname - GL_SOURCE0_RGB], v);
         else
-            tu.combineSrcAlpha[pname - GL_SOURCE0_ALPHA] = v;
+            set(tu.combineSrcAlpha[pname - GL_SOURCE0_ALPHA], v);
         break;
     }
     case GL_OPERAND0_RGB: case GL_OPERAND1_RGB: case GL_OPERAND2_RGB: case GL_OPERAND3_RGB_NV:
         if (v != GL_SRC_COLOR && v != GL_ONE_MINUS_SRC_COLOR &&
             v != GL_SRC_ALPHA && v != GL_ONE_MINUS_SRC_ALPHA)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
-        tu.combineOpRGB[pname - GL_OPERAND0_RGB] = v;
+        set(tu.combineOpRGB[pname - GL_OPERAND0_RGB], v);
         break;
     case GL_OPERAND0_ALPHA: case GL_OPERAND1_ALPHA: case GL_OPERAND2_ALPHA: case GL_OPERAND3_ALPHA_NV:
         if (v != GL_SRC_ALPHA && v != GL_ONE_MINUS_SRC_ALPHA)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
-        tu.combineOpAlpha[pname - GL_OPERAND0_ALPHA] = v;
+        set(tu.combineOpAlpha[pname - GL_OPERAND0_ALPHA], v);
         break;
     case GL_RGB_SCALE:
     case GL_ALPHA_SCALE:
         if (p[0] != 1.0f && p[0] != 2.0f && p[0] != 4.0f)
             GL_ERROR_RETURN(GL_INVALID_VALUE);
-        (pname == GL_RGB_SCALE ? tu.rgbScale : tu.alphaScale) = (int)p[0];
+        {
+            int &scale = pname == GL_RGB_SCALE ? tu.rgbScale : tu.alphaScale;
+            changed = scale != (int)p[0];
+            scale = (int)p[0];
+        }
         break;
     default:
         GL_ERROR_RETURN(GL_INVALID_ENUM);
     }
-    g_ctx->dirty |= DIRTY_TEXTURES;
+    if (changed)
+        g_ctx->dirty |= DIRTY_TEXTURES;
 }
 
 static bool env_vector(GLenum pname) { return pname == GL_TEXTURE_ENV_COLOR; }

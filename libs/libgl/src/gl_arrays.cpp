@@ -1035,9 +1035,16 @@ static void index_rebase(const IndexSource &src, GLsizei n, GLuint lo, WORD *out
     }
 }
 
+// The attribute registers the last draw_hw wrote through its streams (bits by
+// D3DVSDE_* register); all of them under a vertex program, whose generic
+// arrays share registers with the conventional attributes.
+static uint32_t s_hwRegs;
+static const uint32_t kAllRegs = 0xffffffffu;
+
 static bool draw_hw(GLenum mode, GLsizei count, const IndexSource &src)
 {
     Context *c = g_ctx;
+    s_hwRegs = 0;
     HwStream s[16];
     int texSize[kMaxUnits];
     const void *program;
@@ -1141,6 +1148,11 @@ static bool draw_hw(GLenum mode, GLsizei count, const IndexSource &src)
         }
     };
     set_streams(0);
+    if (program || vp_active())
+        s_hwRegs = kAllRegs;
+    else
+        for (int k = 0; k < n; k++)
+            s_hwRegs |= 1u << s[k].reg;
     D3DPRIMITIVETYPE pt = (D3DPRIMITIVETYPE)(mode + 1);
     // Runs of at most 65535 vertices: whole primitives for lists; strips
     // overlap by the vertices their next primitive shares (two for
@@ -1694,10 +1706,16 @@ static void draw(GLenum mode, GLsizei count, const IndexSource &src)
             return;
         }
     }
-    if (!draw_hw(mode, count, src))
+    if (!draw_hw(mode, count, src)) {
         draw_arrays_packed(mode, count, src);
-    if (streamed && !c->inBegin)
-        send_current_attributes();
+        s_hwRegs = kAllRegs;
+    }
+    if (streamed && !c->inBegin) {
+        if (s_hwRegs == kAllRegs)
+            send_current_attributes();
+        else
+            send_overwritten_attributes(s_hwRegs);
+    }
 }
 
 static bool valid_mode(GLenum mode) { return mode <= GL_POLYGON; }

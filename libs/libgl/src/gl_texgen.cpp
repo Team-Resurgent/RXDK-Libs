@@ -161,6 +161,8 @@ static void texgen(GLenum coord, GLenum pname, const GLfloat *p)
                   (k < 3 && (m == GL_NORMAL_MAP || m == GL_REFLECTION_MAP));
         if (!ok)
             GL_ERROR_RETURN(GL_INVALID_ENUM);
+        if (t.genMode[k] == m)
+            return;                    // as it is: nothing to send again
         t.genMode[k] = m;
         break;
     }

@@ -246,7 +246,7 @@ static bool query_more(GLenum pname, Value &r)
     case GL_MAX_3D_TEXTURE_SIZE: put_int(r, 512); return true;
     case GL_MAX_CUBE_MAP_TEXTURE_SIZE: put_int(r, kMaxTextureSize); return true;
     case GL_MAX_TEXTURE_LOD_BIAS: put_float(r, 15.0); return true;
-    case GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT: put_float(r, 4.0); return true;
+    case GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT: put_float(r, 8.0); return true;
     case GL_NUM_COMPRESSED_TEXTURE_FORMATS: put_int(r, 4); return true;
     case GL_COMPRESSED_TEXTURE_FORMATS: {
         GLint f[4] = { GL_COMPRESSED_RGB_S3TC_DXT1_EXT, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT,

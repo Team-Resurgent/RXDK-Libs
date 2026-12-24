@@ -205,15 +205,37 @@ void send_current_attributes()
     push_edge_flag(c->edgeFlag);
 }
 
+// The same after a draw whose hardware streams wrote only `regs` (bits by
+// D3DVSDE_* register): the other attributes still hold the current values.
+void send_overwritten_attributes(uint32_t regs)
+{
+    Context *c = g_ctx;
+    if (regs & (1u << D3DVSDE_DIFFUSE))
+        vertex_data4f(D3DVSDE_DIFFUSE, c->color[0], c->color[1], c->color[2], c->color[3]);
+    if (regs & (1u << D3DVSDE_BACKDIFFUSE))
+        vertex_data4f(D3DVSDE_BACKDIFFUSE, c->color[0], c->color[1], c->color[2], c->color[3]);
+    if (regs & (1u << D3DVSDE_SPECULAR))
+        vertex_data4f(D3DVSDE_SPECULAR, c->secondaryColor[0], c->secondaryColor[1], c->secondaryColor[2], 0.0f);
+    if (regs & (1u << D3DVSDE_FOG))
+        vertex_data4f(D3DVSDE_FOG, c->fogCoord, 0.0f, 0.0f, 0.0f);
+    if (regs & (1u << D3DVSDE_NORMAL))
+        vertex_data4f(D3DVSDE_NORMAL, c->normal[0], c->normal[1], c->normal[2], 0.0f);
+    if (regs & (0xFu << D3DVSDE_TEXCOORD0))
+        for (int u = 0; u < kMaxUnits; u++) {
+            const GLfloat *t = c->unit[u].current;
+            set_texcoord(u, t[0], t[1], t[2], t[3]);
+        }
+}
+
 // GL's edge flag: the NV2A's own per-vertex edge flag (NV097_SET_EDGE_FLAG),
 // which hides the edges that start at a vertex flagged FALSE in the line
 // and point polygon modes. D3D only ever sets it to TRUE.
 void push_edge_flag(bool on)
 {
-    DWORD *p = D3DDevice_BeginPush(2);
+    DWORD *p = D3DDevice_BeginState(2);     // as the attributes: D3D's lazy state is left for the next draw
     p[0] = (1u << 18) | 0x000016bc;
     p[1] = on ? 1u : 0u;
-    D3DDevice_EndPush(p + 2);
+    D3DDevice_EndState(p + 2);
 }
 
 // ---------------------------------------------------------------------------

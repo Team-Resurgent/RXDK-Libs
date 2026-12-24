@@ -1128,9 +1128,41 @@ GLenum primitive_draw_check(GLenum mode)
     return vp_draw_check();
 }
 
+// Whether glEnable/glDisable(cap) would leave a capability as it is, for the
+// ones games set around every object: setting one of these again changes
+// nothing, and marking its state dirty would send whole stages again.
+// Everything else is left to set_cap.
+static bool cap_unchanged(const Context *c, GLenum cap, bool on)
+{
+    const TexUnit &tu = c->unit[c->activeUnit];
+    switch (cap) {
+    case GL_ALPHA_TEST:   return c->alphaTest == on;
+    case GL_BLEND:        return c->blend == on;
+    case GL_CULL_FACE:    return c->cullEnabled == on;
+    case GL_DEPTH_TEST:   return c->depthTest == on;
+    case GL_FOG:          return c->fog == on;
+    case GL_SCISSOR_TEST: return c->scissorTest == on;
+    case GL_STENCIL_TEST: return c->stencilTest == on;
+    case GL_NORMALIZE:    return c->normalize == on;
+    case GL_LIGHTING:     return c->lighting == on;
+    case GL_TEXTURE_1D:   return tu.enabled[TEX_1D] == on;
+    case GL_TEXTURE_2D:   return tu.enabled[TEX_2D] == on;
+    case GL_TEXTURE_3D:   return tu.enabled[TEX_3D] == on;
+    case GL_TEXTURE_CUBE_MAP: return tu.enabled[TEX_CUBE] == on;
+    case GL_TEXTURE_RECTANGLE_ARB: return tu.enabled[TEX_RECT] == on;
+    }
+    if (cap >= GL_LIGHT0 && cap <= GL_LIGHT7)
+        return c->lightEnabled[cap - GL_LIGHT0] == on;
+    if (cap >= GL_TEXTURE_GEN_S && cap <= GL_TEXTURE_GEN_Q)
+        return tu.genEnabled[cap - GL_TEXTURE_GEN_S] == on;
+    return false;
+}
+
 static bool set_cap(GLenum cap, bool on)
 {
     Context *c = g_ctx;
+    if (cap_unchanged(c, cap, on))
+        return true;
     switch (cap) {
     case GL_ALPHA_TEST:     c->alphaTest = on; apply_alpha_test(); return true;
     case GL_BLEND:          c->blend = on; apply_blend(); return true;

@@ -13,6 +13,7 @@
  
 #include "precomp.hpp"
 #include <string.h>   // RXDK: memcpy, replacing the MSVC rep-movsd __asm loops below
+#include <xbox/memcpy_fast.h>
 
 #ifdef STARTUPANIMATION
 namespace D3DK
@@ -56,6 +57,27 @@ namespace D3D
 #endif
 
 //------------------------------------------------------------------------------
+// CopyToPush
+//
+// RXDK: copies dwCount dwords into the push buffer, which is write-combined.
+// Streaming SSE stores fill whole 32-byte lines; rep movs does not, and took
+// most of a title's index copy time. pDest must be on a 32-byte boundary for
+// that to pay. The copy reads ahead a line at a time, which would fetch
+// everything twice from memory that is not cached: a source in the physical
+// window (0x80000000 up, where XPhysicalAlloc memory is) is copied plainly.
+
+static __forceinline VOID CopyToPush(
+    VOID* pDest,
+    CONST VOID* pSource,
+    DWORD dwCount)
+{
+    if ((DWORD) pSource < 0x80000000)
+        memcpy_fast_nt(pDest, pSource, dwCount * sizeof(DWORD));
+    else
+        memcpy(pDest, pSource, dwCount * sizeof(DWORD));
+}
+
+//------------------------------------------------------------------------------
 // FastCopyToWC
 //
 // Helper function for copying from cacheable memory to write-combined memory.
@@ -67,12 +89,9 @@ VOID FastCopyToWC(
     DWORD* pSource,
     DWORD dwCount)
 {
-    // RXDK: the original hand-rolled MMX (movntq/prefetchnta) streaming copy
-    // clobbered registers the surrounding pusher code keeps live under clang
-    // (and its rep-movsd blocks assumed a clear direction flag). The streaming
-    // stores were a P3 write-combining perf tweak only; a plain dword copy
-    // produces byte-identical push-buffer data. Copies dwCount dwords to pPush.
-    memcpy((void *)pPush, pSource, dwCount * sizeof(DWORD));
+    // RXDK: the original was a hand-rolled MMX (movntq/prefetchnta) copy, which
+    // clang broke; the same thing is now a call, with SSE.
+    CopyToPush((VOID*) pPush, pSource, dwCount);
 }
 
 //------------------------------------------------------------------------------
@@ -582,14 +601,12 @@ __forceinline void MMXMemCpyDwordBlock(
     // This routine only handles block copies.
     ASSERT( !((count - 15) % 16) );
 
-    // RXDK: the original was a hand-rolled MMX (movntq/prefetchnta) streaming
-    // copy that wrote `count` dwords to pDst[1..count] (pDst[0] is the push
-    // header). Under clang the block clobbered registers the surrounding
-    // pusher loop keeps live (and its `dec ecx; jnz` spun ~4 billion times when
-    // the count made ecx start at 0), hanging DrawIndexedVertices on the second
-    // draw. The movntq stores were a P3 write-combining perf tweak only; a plain
-    // dword copy produces byte-identical push-buffer data.
-    memcpy((BYTE *)pDst + sizeof(DWORD), pSrc, count * sizeof(DWORD));
+    // RXDK: the original was hand-rolled MMX (movntq/prefetchnta) that wrote
+    // `count` dwords to pDst[1..count]; inlined under clang it clobbered the
+    // caller's registers. The same thing is now a call, with SSE. pDst[0] is
+    // the push header and starts a 32-byte line: fill that line first.
+    memcpy((BYTE *)pDst + sizeof(DWORD), pSrc, 7 * sizeof(DWORD));
+    CopyToPush((BYTE *)pDst + 32, (const BYTE *)pSrc + 7 * sizeof(DWORD), count - 7);
 }
 
 #pragma warning(pop)

@@ -17,7 +17,8 @@
  *                   destinations the CPU will not read back soon (vertex,
  *                   texture and framebuffer uploads)
  *
- * Both are memcpy, not memmove: the ranges must not overlap.
+ * Both are memcpy, not memmove: the ranges must not overlap. They are __cdecl
+ * also for code that is built with another default (libd3d8 is __stdcall).
  */
 #ifndef RXDK_MEMCPY_FAST_H
 #define RXDK_MEMCPY_FAST_H
@@ -28,8 +29,8 @@
 extern "C" {
 #endif
 
-void* memcpy_fast(void* dst, const void* src, size_t n);
-void* memcpy_fast_nt(void* dst, const void* src, size_t n);
+void* memcpy_fast(void* dst, const void* src, size_t n) __attribute__((__cdecl__));
+void* memcpy_fast_nt(void* dst, const void* src, size_t n) __attribute__((__cdecl__));
 
 #ifdef __cplusplus
 }

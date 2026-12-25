@@ -217,9 +217,44 @@ INT CXnIp::IpConfig(const XNetConfigParams * pxncp, DWORD dwFlags)
 INT CXnIp::IpGetConfigStatus(XNetConfigStatus * pxncs)
 {
     ICHECK(IP, USER);
-    TraceSz(Warning, "IpGetConfigStatus not yet implemented");
+
+    RaiseToDpc();
+
     memset(pxncs, 0, sizeof(XNetConfigStatus));
+
+#ifdef XNET_FEATURE_DHCP
+    if (ActiveDhcpAddr())
+    {
+        pxncs->dwFlags = XNET_STATUS_DHCP_CONFIGURED;
+
+        if (_options._gatewayCount > 0)
+            pxncs->dwFlags |= XNET_STATUS_DHCP_GATEWAY;
+
+        if (_options._dnsServerCount > 0)
+            pxncs->dwFlags |= XNET_STATUS_DHCP_DNS;
+    }
+    else if (!ActiveAutonetAddr() && !ActiveStaticAddr() && !ActiveNoAddr())
+    {
+        pxncs->dwFlags = XNET_STATUS_PENDING;
+        return(0);
+    }
+
+    pxncs->ina.s_addr     = _ipa;
+    pxncs->inaMask.s_addr = _ipaMask;
+
+    for (UINT i = 0; i < 4; ++i)
+    {
+        if (i < _options._gatewayCount)
+            pxncs->ainaGateways[i].s_addr = _options._gateways[i];
+
+        if (i < _options._dnsServerCount)
+            pxncs->ainaDnsServers[i].s_addr = _options._dnsServers[i];
+    }
+#else
+    // Without DHCP this stack has no way to configure itself.
     pxncs->dwFlags = XNET_STATUS_PENDING;
+#endif
+
     return(0);
 }
 

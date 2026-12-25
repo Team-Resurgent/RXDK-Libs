@@ -30,11 +30,20 @@ namespace D3D
 // (bits 0-2); the miniport's SoftwareMethod unpacks it as
 // method = arg & NVX_METHOD_MASK, data = arg >> NVX_METHOD_BITS.  The offset
 // is NOT stashed in NV097_SET_ZSTENCIL_CLEAR_VALUE.
+//
+// D3DRS_PRESENTATIONINTERVAL is looked at here, once a Present, so a title can
+// change it from one Present to the next.  An '_OR_IMMEDIATE' interval sets the
+// immediate flag too: the miniport then flips at once if the VBlank that the
+// flip was meant for is over, and waits for it otherwise.
 
 static __inline DWORD EncodeFlip(CDevice* pDevice, DWORD flipAddress)
 {
-    ULONG interval  = pDevice->m_Miniport.m_VBlanksBetweenFlips & NVX_FLIP_INTERVAL_MASK;
-    BOOL  immediate = (pDevice->m_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE);
+    DWORD presentation = D3D__RenderState[D3DRS_PRESENTATIONINTERVAL];
+    BOOL  immediate    = (presentation & D3DPRESENT_INTERVAL_IMMEDIATE) != 0;
+    ULONG interval     = presentation & 3;
+
+    if ((interval == 0) && (presentation != D3DPRESENT_INTERVAL_IMMEDIATE))
+        interval = 1;
 
     DWORD data = (flipAddress & NVX_FLIP_OFFSET_MASK)
                | interval
@@ -529,7 +538,7 @@ static VOID SwapCopy(
 
         pPush = pDevice->StartPush();
 
-        if (pDevice->m_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE)
+        if (D3D__RenderState[D3DRS_PRESENTATIONINTERVAL] == D3DPRESENT_INTERVAL_IMMEDIATE)
         {
             // 1.  Immediate flip
 
@@ -629,7 +638,7 @@ static VOID SwapCopy(
 
         DWORD flipAddress = pDevice->m_pFrameBuffer[1]->Data;
 
-        if (pDevice->m_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE)
+        if (D3D__RenderState[D3DRS_PRESENTATIONINTERVAL] == D3DPRESENT_INTERVAL_IMMEDIATE)
         {
             // 1.  Immediate flip
 
@@ -654,7 +663,13 @@ static VOID SwapCopy(
 
             Push1(pPush, NV097_NO_OPERATION, EncodeFlip(pDevice, flipAddress));
 
-            pPush += 2;
+            // As in SwapFlip, flip_write goes with flip_read:
+
+            Push1(pPush + 2, NV097_FLIP_INCREMENT_WRITE, 0);
+
+            Push1(pPush + 4, NV097_NO_OPERATION, 0);
+
+            pPush += 6;
         }
         else if (pDevice->m_FrameBufferCount < 3)
         {
@@ -738,21 +753,21 @@ static VOID SwapFlip(
           NV097_NO_OPERATION,
           EncodeFlip(pDevice, pDevice->m_pFrameBuffer[1]->Data));
 
-    if (pDevice->m_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE)
+    // The miniport advances flip_read for immediate flips too.  Always do the
+    // same to flip_write, so that they still match when a title goes from
+    // immediate flips to synchronized ones:
+
+    Push1(pPush + 4, NV097_FLIP_INCREMENT_WRITE, 0);
+
+    // Due to a bug, the hardware requires a NOP here, otherwise a stall
+    // may go through before the write:
+
+    Push1(pPush + 6, NV097_NO_OPERATION, 0);
+
+    pPush += 8;
+
+    if (D3D__RenderState[D3DRS_PRESENTATIONINTERVAL] != D3DPRESENT_INTERVAL_IMMEDIATE)
     {
-        pPush += 4;
-    }
-    else
-    {
-        Push1(pPush + 4, NV097_FLIP_INCREMENT_WRITE, 0);
-
-        // Due to a bug, the hardware requires a NOP here, otherwise a stall
-        // may go through before the write:
-
-        Push1(pPush + 6, NV097_NO_OPERATION, 0);
-
-        pPush += 8;
-
         // If the current render target is not a texture, then tell the
         // hardware the location of the new backbuffer:
 

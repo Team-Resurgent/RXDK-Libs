@@ -285,7 +285,7 @@ D3DCONST DWORD g_InitialRenderStates[] =
     D3DPATCHEDGE_DISCRETE,      // D3DRS_PATCHEDGESTYLE            
     F_ONE,                      // D3DRS_PATCHSEGMENTS             
     0xdeadbeef,                 // D3DRS_SWAPFILTER (already set)
-    D3DPRESENT_INTERVAL_DEFAULT,// D3DRS_PRESENTATIONINTERVAL
+    0xdeadbeef,                 // D3DRS_PRESENTATIONINTERVAL (already set)
     0,                          // D3DRS_DEFERRED_UNUSED8
     0,                          // D3DRS_DEFERRED_UNUSED7
     0,                          // D3DRS_DEFERRED_UNUSED6
@@ -398,10 +398,11 @@ VOID InitializeD3dState()
 
     for (i = D3DRS_PS_MAX; i < D3DRS_MAX; i++)
     {
-        // D3DRS_MULTISAMPLEMODE and D3DRS_SWAPFILTER are already 
-        // initialized at this point:
+        // D3DRS_MULTISAMPLEMODE, D3DRS_SWAPFILTER and 
+        // D3DRS_PRESENTATIONINTERVAL are already initialized at this point:
 
-        if ((i != D3DRS_MULTISAMPLEMODE) && (i != D3DRS_SWAPFILTER))
+        if ((i != D3DRS_MULTISAMPLEMODE) && (i != D3DRS_SWAPFILTER) &&
+            (i != D3DRS_PRESENTATIONINTERVAL))
         {
             pDevice->SetRenderState((D3DRENDERSTATETYPE) i, 
                                     g_InitialRenderStates[i - D3DRS_PS_MAX]);
@@ -1193,6 +1194,7 @@ HRESULT CDevice::InitializeFrameBuffers(
 
     D3D__RenderState[D3DRS_MULTISAMPLEMODE] = typeRenderState;
     D3D__RenderState[D3DRS_SWAPFILTER] = filterRenderState;
+    D3D__RenderState[D3DRS_PRESENTATIONINTERVAL] = m_PresentationInterval;
 
     if (pPresentationParams->BufferSurfaces[0] != NULL)
     {

@@ -1031,10 +1031,14 @@ static VOID SwapFinish(
 // D3DDevice_SwapWork
 //
 // The work of D3DDevice_Swap, which is only an entry (see there).
+//
+// __fastcall is needed: with its flags on the stack this function begins with
+// the same bytes as D3DDevice_Swap, and Cerbios hooks the first match in the
+// title. Titles that were linked with this one first crashed at their first Swap.
 
 extern "C"
 __attribute__((noinline, used))
-DWORD WINAPI D3DDevice_SwapWork(
+DWORD __fastcall D3DDevice_SwapWork(
     DWORD Flags)
 {
     CDevice* pDevice = g_pDevice;
@@ -1174,7 +1178,7 @@ DWORD WINAPI D3DDevice_Swap(
         test    eax, eax
         mov     ecx, 5                  ; D3DSWAP_COPY | D3DSWAP_FINISH
         cmovne  ecx, eax
-        push    eax
+        mov     ecx, eax                ; Flags, for the __fastcall
         call    D3DDevice_SwapWork
         add     esp, 22Ch
         pop     esi

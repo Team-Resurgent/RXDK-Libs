@@ -1028,10 +1028,13 @@ static VOID SwapFinish(
 }
 
 //------------------------------------------------------------------------------
-// D3DDevice_Swap
+// D3DDevice_SwapWork
+//
+// The work of D3DDevice_Swap, which is only an entry (see there).
 
 extern "C"
-DWORD WINAPI D3DDevice_Swap(
+__attribute__((noinline, used))
+DWORD WINAPI D3DDevice_SwapWork(
     DWORD Flags)
 {
     CDevice* pDevice = g_pDevice;
@@ -1136,6 +1139,50 @@ DWORD WINAPI D3DDevice_Swap(
 #endif
 
     return pDevice->m_SwapCount;
+}
+
+//------------------------------------------------------------------------------
+// D3DDevice_Swap
+//
+// Cerbios counts frames with a hook inside this function.  It finds the
+// function by its bytes, puts a jump over the "mov ebp, [...]" below, and its
+// code then takes the flags from EAX, loads EBP with &g_pDevice itself and
+// goes on at the instruction after it.  Compiled code matched that only as
+// long as the compiler happened to choose EBP: with any other register the
+// function went on with garbage and crashed at the first Swap.
+//
+// So the entry is written by hand, with the bytes that the hook was made for:
+// do not change the instructions up to the call.  The frame's size is a part
+// of them; nothing is kept in it.
+
+extern "C" __attribute__((used)) CDevice** const D3D__SwapDevice = &g_pDevice;
+
+extern "C"
+__declspec(naked)
+DWORD WINAPI D3DDevice_Swap(
+    DWORD Flags)
+{
+    __asm {
+        push    ebp
+        push    ebx
+        push    edi
+        push    esi
+        sub     esp, 22Ch
+        mov     eax, [esp+240h]         ; Flags
+        mov     ebp, D3D__SwapDevice    ; 8B 2D: the hook replaces this one
+        mov     ebx, [ebp]
+        test    eax, eax
+        mov     ecx, 5                  ; D3DSWAP_COPY | D3DSWAP_FINISH
+        cmovne  ecx, eax
+        push    eax
+        call    D3DDevice_SwapWork
+        add     esp, 22Ch
+        pop     esi
+        pop     edi
+        pop     ebx
+        pop     ebp
+        ret     4
+    }
 }
 
 //------------------------------------------------------------------------------

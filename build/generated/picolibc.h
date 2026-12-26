@@ -3,6 +3,10 @@
 
 #define __ATOMIC_UNGETC 1
 #define __FAST_STRCMP 1
+/* fread/fwrite pass requests of a buffer (BUFSIZ) or more straight to read/write
+   in one call. Without it they go a byte at a time through the 512-byte buffer,
+   and a 128 KB fwrite becomes 256 disk writes. */
+#define __FAST_BUFIO 1
 #define __PICOLIBC_ERRNO_FUNCTION __rxdk_errno
 #define __TINY_STDIO 1
 #define __HAVE_COMPLEX 1

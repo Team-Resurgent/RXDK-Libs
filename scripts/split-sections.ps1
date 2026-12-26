@@ -16,7 +16,9 @@
 # rebuilds build-out\lib\<lib>.lib from build-out\lib\<lib>.rsp the way the
 # engine archives (llvm-lib /NOLOGO, SOURCE_DATE_EPOCH fixed).
 param(
-    [string]$Root = (Join-Path $PSScriptRoot '..')
+    [string]$Root = (Join-Path $PSScriptRoot '..'),
+    # Only these libs (compile.ps1 -Lib); default every lib in build-out\lib.
+    [string[]]$Lib
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,6 +43,9 @@ function Resolve-LlvmLib {
 
 $libDir = Join-Path $Root 'build-out\lib'
 $rsps = @(Get-ChildItem -LiteralPath $libDir -Filter '*.rsp' -File | Sort-Object Name)
+if ($Lib) {
+    $rsps = @($rsps | Where-Object { $Lib -contains [IO.Path]::GetFileNameWithoutExtension($_.Name) })
+}
 if ($rsps.Count -eq 0) { throw "no lib response files in $libDir (run the SDK build first)" }
 
 $seen = @{}

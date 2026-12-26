@@ -10,7 +10,11 @@ param(
     [switch]$SkipSubmoduleCheck,
     [switch]$NoHeaders,
     # Leave the objects as clang wrote them (skip split-sections.ps1).
-    [switch]$NoSectionSplit
+    [switch]$NoSectionSplit,
+    # Build only these libs (names from build\sdk\sdk.json, e.g. -Lib libd3d8,libxapi) with the
+    # engine's build-sdk-lib, and split/re-archive only them; the others in build-out\lib stay as
+    # they are. libcompat and the staged headers are not redone (a full build does them).
+    [string[]]$Lib
 )
 
 $ErrorActionPreference = 'Stop'
@@ -59,19 +63,41 @@ $cli = Resolve-EngineCli -RepoRoot $Root
 $sdkArgs = @('build-sdk', '--repo-root', $Root, '--config', $cfg)
 if ($NoHeaders) { $sdkArgs += '--no-headers' }
 
-Write-Host "==> engine build-sdk --config $cfg" -ForegroundColor Cyan
-if ($cli.Kind -eq 'dll') {
-    & dotnet $cli.Path @sdkArgs
+function Invoke-Engine {
+    param([string[]]$EngineArgs)
+    if ($cli.Kind -eq 'dll') {
+        & dotnet $cli.Path @EngineArgs
+    }
+    else {
+        & dotnet run --project $cli.Path -- @EngineArgs
+    }
+}
+
+if ($Lib) {
+    $Lib = @($Lib | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($name in $Lib) {
+        $manifest = Join-Path $Root "build\sdk\$name.json"
+        if (-not (Test-Path -LiteralPath $manifest)) { throw "no manifest for '$name' ($manifest)" }
+        Write-Host "==> engine build-sdk-lib $name --config $cfg" -ForegroundColor Cyan
+        Invoke-Engine @('build-sdk-lib', '--repo-root', $Root, '--manifest', $manifest, '--config', $cfg)
+        if ($LASTEXITCODE -ne 0) { throw "engine build-sdk-lib $name failed (exit $LASTEXITCODE)" }
+    }
 }
 else {
-    & dotnet run --project $cli.Path -- @sdkArgs
+    Write-Host "==> engine build-sdk --config $cfg" -ForegroundColor Cyan
+    Invoke-Engine $sdkArgs
+    if ($LASTEXITCODE -ne 0) { throw "engine build-sdk failed (exit $LASTEXITCODE)" }
 }
-if ($LASTEXITCODE -ne 0) { throw "engine build-sdk failed (exit $LASTEXITCODE)" }
 
 # Per-function COMDATs for code_seg/data_seg code and data, so titles can drop unused
 # library functions (see split-sections.ps1); re-archives the libs.
 if (-not $NoSectionSplit) {
-    & (Join-Path $PSScriptRoot 'split-sections.ps1') -Root $Root
+    if ($Lib) {
+        & (Join-Path $PSScriptRoot 'split-sections.ps1') -Root $Root -Lib $Lib
+    }
+    else {
+        & (Join-Path $PSScriptRoot 'split-sections.ps1') -Root $Root
+    }
 }
 
-Write-Host "Done ($Target, $Optimize)." -ForegroundColor Green
+Write-Host "Done ($(if ($Lib) { $Lib -join ', ' } else { $Target }), $Optimize)." -ForegroundColor Green

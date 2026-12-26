@@ -48,7 +48,8 @@ static __inline DWORD EncodeFlip(CDevice* pDevice, DWORD flipAddress)
     DWORD flags = interval | (immediate ? NVX_FLIP_IMMEDIATE : 0);
 
 #ifndef STARTUPANIMATION
-    if (g_MovieFlip & MOVIE_FLIP_OVERRIDE)
+    if ((g_MovieFlip & MOVIE_FLIP_OVERRIDE) &&
+        (presentation != D3DPRESENT_INTERVAL_IMMEDIATE))
     {
         flags = g_MovieFlip & ~MOVIE_FLIP_OVERRIDE;
     }

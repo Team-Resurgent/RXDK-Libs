@@ -226,9 +226,9 @@ static VOID MovieFreeBuffer()
 // MovieFlipOverride
 //
 // Translates the requested present interval into flags for the flip command.
-// Only the command changes: which flip counters are used still follows the 
-// interval the title was created with, so that they always stay in step.  A 
-// title that never synchronizes doesn't use the counters, and is left alone.
+// Only the command changes: whether to wait for the flip still follows the 
+// title's own interval.  EncodeFlip leaves flips alone that the title doesn't
+// synchronize: it may change D3DRS_PRESENTATIONINTERVAL while recording.
 
 static DWORD MovieFlipOverride(
     DWORD Selection)
@@ -245,8 +245,7 @@ static DWORD MovieFlipOverride(
         NVX_FLIP_IMMEDIATE | 3,     // D3DPRESENT_INTERVAL_THREE_OR_IMMEDIATE
     };
 
-    if ((Selection == 0) || 
-        (g_pDevice->m_PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE))
+    if (Selection == 0)
     {
         return 0;
     }

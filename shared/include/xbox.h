@@ -525,9 +525,10 @@ XBOXAPI DWORD __attribute__((__stdcall__)) XMUSlotFromDriveLetterA(IN CHAR chDri
 XBOXAPI DWORD __attribute__((__stdcall__)) XMUNameFromDriveLetter(IN CHAR chDrive, OUT LPWSTR lpName, IN UINT cchName);
 
 // Low-level Memory Unit device objects (libxapi usb/mu). Port/Slot addressed.
-NTSTATUS MU_CreateDeviceObject(IN ULONG Port, IN ULONG Slot, IN POBJECT_STRING DeviceName);
-VOID MU_CloseDeviceObject(IN ULONG Port, IN ULONG Slot);
-PDEVICE_OBJECT MU_GetExistingDeviceObject(IN ULONG Port, IN ULONG Slot);
+// libxapi builds these __cdecl, so say so for code that defaults to __stdcall.
+NTSTATUS __attribute__((__cdecl__)) MU_CreateDeviceObject(IN ULONG Port, IN ULONG Slot, IN POBJECT_STRING DeviceName);
+VOID __attribute__((__cdecl__)) MU_CloseDeviceObject(IN ULONG Port, IN ULONG Slot);
+PDEVICE_OBJECT __attribute__((__cdecl__)) MU_GetExistingDeviceObject(IN ULONG Port, IN ULONG Slot);
 
 
 #define XINIT_MOUNT_UTILITY_DRIVE 0x00000001

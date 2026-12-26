@@ -77,4 +77,22 @@ void HandleShaderSnapshot_Clear(DWORD Count,
                                 D3DCOLOR Color,
                                 float Z,
                                 DWORD Stencil);
+
+//------------------------------------------------------------------------------
+// Movie capture
+
+#ifndef STARTUPANIMATION
+
+#define MOVIE_FLIP_OVERRIDE 0x80000000
+
+extern DWORD g_MovieFlip;
+
+void HandleMovieCapture();
+
+void SwapCopyScaled(
+    D3DSurface* pDestination,
+    FLOAT Scale,
+    D3DSurface* pSource);
+
+#endif
 } // end namespace

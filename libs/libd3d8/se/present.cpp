@@ -45,9 +45,16 @@ static __inline DWORD EncodeFlip(CDevice* pDevice, DWORD flipAddress)
     if ((interval == 0) && (presentation != D3DPRESENT_INTERVAL_IMMEDIATE))
         interval = 1;
 
-    DWORD data = (flipAddress & NVX_FLIP_OFFSET_MASK)
-               | interval
-               | (immediate ? NVX_FLIP_IMMEDIATE : 0);
+    DWORD flags = interval | (immediate ? NVX_FLIP_IMMEDIATE : 0);
+
+#ifndef STARTUPANIMATION
+    if (g_MovieFlip & MOVIE_FLIP_OVERRIDE)
+    {
+        flags = g_MovieFlip & ~MOVIE_FLIP_OVERRIDE;
+    }
+#endif
+
+    DWORD data = (flipAddress & NVX_FLIP_OFFSET_MASK) | flags;
 
     return (data << NVX_METHOD_BITS) | NVX_FLIP;
 }
@@ -700,6 +707,47 @@ static VOID SwapCopy(
 }
 
 
+#ifndef STARTUPANIMATION
+
+//------------------------------------------------------------------------------
+// SwapCopyScaled
+//
+// Copies a surface to a smaller one the way 'Swap' does, leaving all state as 
+// it was.  Used for movie capture.
+
+void SwapCopyScaled(
+    D3DSurface* pDestination,
+    FLOAT Scale,
+    D3DSurface* pSource)
+{
+    CDevice* pDevice = g_pDevice;
+    SwapSavedState savedState;
+
+    SwapSaveSurfaces(pDevice);
+
+    D3DDevice_SetRenderTarget(pDestination, NULL);
+    D3DDevice_SetTexture(0, (D3DTexture*) pSource);
+
+    SwapSaveState(&savedState);
+    SwapSetState(&savedState);
+
+    FLOAT saveScaleX = pDevice->m_AntiAliasScaleX;
+    FLOAT saveScaleY = pDevice->m_AntiAliasScaleY;
+
+    pDevice->m_AntiAliasScaleX = Scale;
+    pDevice->m_AntiAliasScaleY = Scale;
+
+    SwapCopyBlt(pDevice);
+
+    pDevice->m_AntiAliasScaleX = saveScaleX;
+    pDevice->m_AntiAliasScaleY = saveScaleY;
+
+    SwapRestoreState(&savedState);
+    SwapRestoreSurfaces(pDevice);
+}
+
+#endif // !STARTUPANIMATION
+
 //------------------------------------------------------------------------------
 // SwapFlip
 
@@ -1073,6 +1121,15 @@ DWORD WINAPI D3DDevice_Swap(
     {
         D3DPERF_PerfEventEnd(pD3DPerfEvent, TRUE);
         D3DPERF_HandlePresent();
+    }
+
+#endif
+
+#ifndef STARTUPANIMATION
+
+    if (Flags & D3DSWAP_FINISH)
+    {
+        HandleMovieCapture();
     }
 
 #endif

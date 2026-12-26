@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include "ms_printf.h"
 
 /* picolibc xboxog does not expose a few POSIX/BSD primitives this compat layer
  * forwards to (the xbox360 picolibc branch has them). Provide file-local
@@ -107,8 +108,43 @@ int _finite(double x) { return __builtin_isfinite(x); }
 int _isnan(double x)  { return __builtin_isnan(x); }
 
 /* ---- narrow/wide bounded + unbounded printf spellings ---- */
+/*
+ * These take MSVC format strings, where a bare %s in a wide format means a wide
+ * string, so they translate before handing over to picolibc.
+ */
+static int ms_vswprintf(wchar_t *buf, size_t n, const wchar_t *fmt, va_list ap) {
+    wchar_t stack[RXDK_MS_FORMAT_STACK];
+    wchar_t *heap;
+    const wchar_t *use = __rxdk_ms_wformat(fmt, stack, RXDK_MS_FORMAT_STACK, &heap);
+    int r = vswprintf(buf, n, use, ap);
+    __rxdk_ms_format_free(heap);
+    return r;
+}
 int _vswprintf(wchar_t *buf, const wchar_t *fmt, va_list ap) {   /* old, no size */
-    return vswprintf(buf, (size_t)-1, fmt, ap);
+    return ms_vswprintf(buf, (size_t)-1, fmt, ap);
+}
+int _swprintf(wchar_t *buf, const wchar_t *fmt, ...) {           /* old, no size */
+    va_list ap; va_start(ap, fmt);
+    int r = ms_vswprintf(buf, (size_t)-1, fmt, ap);
+    va_end(ap); return r;
+}
+
+/* MSVC's two-argument wcstok keeps its place between calls itself. Unlike
+ * MSVC's, the place is shared by all threads: threads that tokenise at the same
+ * time need wcstok_s. */
+wchar_t *_wcstok(wchar_t *s, const wchar_t *delim) {
+    static wchar_t *ctx;
+    return wcstok(s, delim, &ctx);
+}
+
+/* iswctype with MSVC's class bits (_UPPER, _LOWER, ...), which its wctype_t
+ * values are built from; picolibc's are unrelated numbers. */
+int is_wctype(wint_t c, unsigned short mask) {
+    return ((mask & 0x0001) && iswupper(c)) || ((mask & 0x0002) && iswlower(c)) ||
+           ((mask & 0x0004) && iswdigit(c)) || ((mask & 0x0008) && iswspace(c)) ||
+           ((mask & 0x0010) && iswpunct(c)) || ((mask & 0x0020) && iswcntrl(c)) ||
+           ((mask & 0x0040) && iswblank(c)) || ((mask & 0x0080) && iswxdigit(c)) ||
+           ((mask & 0x0100) && iswalpha(c));
 }
 int _vswprintf_c_l(wchar_t *buf, size_t n, const wchar_t *fmt, void *loc, va_list ap) {
     (void)loc; return vswprintf(buf, n, fmt, ap);               /* locale ignored */
@@ -446,7 +482,7 @@ int _vsnprintf_s(char *buf, size_t n, size_t count, const char *fmt, va_list ap)
     (void)count; return vsnprintf(buf, n, fmt, ap);
 }
 int _vsnwprintf(wchar_t *buf, size_t n, const wchar_t *fmt, va_list ap) {
-    return vswprintf(buf, n, fmt, ap);
+    return ms_vswprintf(buf, n, fmt, ap);
 }
 int swprintf_s(wchar_t *buf, size_t n, const wchar_t *fmt, ...) {
     va_list ap; va_start(ap, fmt);

@@ -75,13 +75,19 @@ FORCEINLINE BOOL XapiIsXapiThread()
 //
 // Prototypes
 //
+// libxapi is built __cdecl by default and libxonline __stdcall, so each
+// prototype states the convention libxapi defines it with (see
+// libxapi/internal/precompile.h).
+//
 
 VOID
+__cdecl
 XapiInitProcess(
     VOID
     );
 
 VOID
+__cdecl
 XapiBootToDash(
     DWORD dwReason,
     DWORD dwParameter1,
@@ -102,6 +108,7 @@ XapiFormatFATVolumeEx(
     );
 
 NTSTATUS
+__cdecl
 XapiGetCachePartitions(
     IN PX_CACHE_DB_ENTRY pCacheEntriesBuffer,
     IN UINT cbBufferSize,
@@ -109,22 +116,26 @@ XapiGetCachePartitions(
     );
 
 VOID
+__cdecl
 XapiDeleteCachePartition(
     IN DWORD dwTitleId
     );
 
 NTSTATUS
+__cdecl
 XapiValidateDiskPartition(
     POBJECT_STRING PartitionName
     );
 
 NTSTATUS
+__cdecl
 XapiValidateDiskPartitionEx(
     POBJECT_STRING PartitionName,
     ULONG BytesPerCluster
     );
 
 NTSTATUS
+__cdecl
 XapiMapLetterToDirectory(
     PCOBJECT_STRING pcDriveString,
     PCOBJECT_STRING pcPathString,
@@ -135,12 +146,14 @@ XapiMapLetterToDirectory(
     );
 
 BOOL
+__cdecl
 XapiDeleteValueInMetaFile(
     HANDLE hMetaFile,
     LPCWSTR pszTag
     );
 
 void
+__cdecl
 XapiInitAutoPowerDown();
 
 #define CONSTANT_OBJECT_STRING(s)   { sizeof( s ) - sizeof( OCHAR ), sizeof( s ), s }
@@ -158,6 +171,7 @@ XapiInitAutoPowerDown();
 //  used only by XAPI.
 //
 NTSTATUS
+__cdecl
 MU_CreateDeviceObject(
     IN  ULONG            Port,
     IN  ULONG            Slot,
@@ -165,12 +179,14 @@ MU_CreateDeviceObject(
     );
 
 VOID
+__cdecl
 MU_CloseDeviceObject(
     IN  ULONG  Port,
     IN  ULONG  Slot
     );
 
 PDEVICE_OBJECT
+__cdecl
 MU_GetExistingDeviceObject(
     IN  ULONG  Port,
     IN  ULONG  Slot

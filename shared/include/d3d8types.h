@@ -2586,6 +2586,24 @@ enum PS_CHANNEL {
 };
 
 
+// A combiner input byte is the OR of one value from each of PS_REGISTER,
+// PS_CHANNEL and PS_INPUTMAPPING.  C++20 deprecates the built-in OR between two
+// enumeration types, so C++ gets operators with the same int result.
+#if defined(__cplusplus) && __cplusplus >= 201103L
+extern "C++" {
+#define RXDK_PS_OR(A, B) \
+    __inline__ __attribute__((__always_inline__)) constexpr int operator|(A a, B b) \
+    { return static_cast<int>(a) | static_cast<int>(b); }
+RXDK_PS_OR(PS_REGISTER, PS_CHANNEL)
+RXDK_PS_OR(PS_CHANNEL, PS_REGISTER)
+RXDK_PS_OR(PS_REGISTER, PS_INPUTMAPPING)
+RXDK_PS_OR(PS_INPUTMAPPING, PS_REGISTER)
+RXDK_PS_OR(PS_CHANNEL, PS_INPUTMAPPING)
+RXDK_PS_OR(PS_INPUTMAPPING, PS_CHANNEL)
+#undef RXDK_PS_OR
+}
+#endif
+
 enum PS_FINALCOMBINERSETTING {
     PS_FINALCOMBINERSETTING_CLAMP_SUM = 0x80, // V1+R0 sum clamped to [0,1]
 

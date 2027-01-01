@@ -64,7 +64,7 @@ XOnlineStartup(
 XBOXAPI
 HRESULT
 WINAPI
-XOnlineCleanup();
+XOnlineCleanup(void);
 
 
 //
@@ -658,13 +658,13 @@ XOnlineChangeLogonUsersTaskGetResults(
 XBOXAPI
 PXONLINE_USER
 WINAPI
-XOnlineGetLogonUsers();
+XOnlineGetLogonUsers(void);
 
 // The console's detected NAT classification (see XONLINE_NAT_TYPE).
 XBOXAPI
 XONLINE_NAT_TYPE
 WINAPI
-XOnlineGetNatType();
+XOnlineGetNatType(void);
 
 // Look up the endpoint for one requested service after logon; fills pServiceInfo.
 XBOXAPI

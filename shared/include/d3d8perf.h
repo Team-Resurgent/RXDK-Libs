@@ -631,11 +631,11 @@ typedef struct _D3DPUSHBUFFERINFO {
 // Returns the performance structure which is statically allocated and should
 // never be freed.
 //
-D3DPERF* WINAPI D3DPERF_GetStatistics();
+D3DPERF* WINAPI D3DPERF_GetStatistics(void);
 
 // Returns an array of names which is statically allocated.
 //
-D3DPERFNAMES* WINAPI D3DPERF_GetNames();
+D3DPERFNAMES* WINAPI D3DPERF_GetNames(void);
 
 // Returns information on the pushbuffer
 //
@@ -643,15 +643,15 @@ void WINAPI D3DPERF_GetPushBufferInfo(D3DPUSHBUFFERINFO* pPushBufferInfo);
 
 // Dumps current frame rate information.
 //
-void WINAPI D3DPERF_DumpFrameRateInfo();
+void WINAPI D3DPERF_DumpFrameRateInfo(void);
 
 // Reset all of the perf counters to zero.
 //
-void WINAPI D3DPERF_Reset();
+void WINAPI D3DPERF_Reset(void);
 
 // Trivial dumper of all statistics to the debug output.
 //
-void WINAPI D3DPERF_Dump();
+void WINAPI D3DPERF_Dump(void);
 
 
 // D3D Perf states
@@ -672,9 +672,9 @@ HRESULT WINAPI D3DPERF_SetState(D3DPERFSTATETYPE State, DWORD Value);
 // profiler interrupt run every 100ns which checks the current busy/idle
 // status of the gpu.
 //
-BOOL WINAPI D3DPERF_StartPerfProfile();
-void WINAPI D3DPERF_StopPerfProfile();
-void WINAPI D3DPERF_DumpPerfProfCounts();
+BOOL WINAPI D3DPERF_StartPerfProfile(void);
+void WINAPI D3DPERF_StopPerfProfile(void);
+void WINAPI D3DPERF_DumpPerfProfCounts(void);
 
 // Routine to spew current list of performance monitoring events.
 // Setting D3DPERF_DUMP_FPS_PERFEVENTS will cause D3DPERF_DumpFrameRateInfo to
@@ -699,7 +699,7 @@ void WINAPI D3DPERF_DumpPerfProfCounts();
 // CpuPut: where the CpuPut pushbuffer pointer was at start of event
 // Gpu%: Gpu busy percentage since last event with more than 15 samples
 //
-void WINAPI D3DPERF_DumpPerfEvents();
+void WINAPI D3DPERF_DumpPerfEvents(void);
 
 /*
  * Helper routines to set up various d3dperf members to dump

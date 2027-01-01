@@ -18,7 +18,7 @@
  * Ensure structures are packed consistently.
  */
 
-#include <pshpack4.h>
+#pragma pack(push, 4)
 
 /*
  * Default: include function prototypes, don't include function typedefs.
@@ -1510,7 +1510,7 @@ typedef struct timeval FAR *LPTIMEVAL;
 
 // XBox Secure Network Library -----------------------------------------------------------
 
-#include <pshpack1.h>
+#pragma pack(push, 1)
 
 //
 // XNetStartup is called to load the XBox Secure Network Library.  It takes an optional
@@ -1723,10 +1723,10 @@ typedef struct {
     XNQOSINFO   axnqosinfo[1];                  // Vector of Qos results
 } XNQOS;
 
-#include <poppack.h>
+#pragma pack(pop)
 
 INT   WSAAPI XNetStartup(const XNetStartupParams * pxnsp);
-INT   WSAAPI XNetCleanup();
+INT   WSAAPI XNetCleanup(void);
 
 INT   WSAAPI XNetRandom(BYTE * pb, UINT cb);
 
@@ -1793,7 +1793,7 @@ DWORD WSAAPI XNetGetDebugXnAddr(XNADDR * pxna);
 #define XNET_GET_XNADDR_TROUBLESHOOT    0x8000  // Network configuration requires troubleshooting
 #define XNET_GET_XNADDR_ONLINE          0x80    // Host is currently connected to online service
 
-DWORD WSAAPI XNetGetEthernetLinkStatus();
+DWORD WSAAPI XNetGetEthernetLinkStatus(void);
 
 #define XNET_ETHERNET_LINK_ACTIVE       0x01    // Ethernet cable is connected and active
 #define XNET_ETHERNET_LINK_100MBPS      0x02    // Ethernet link is set to 100 Mbps
@@ -1819,7 +1819,7 @@ INT WSAAPI WSACancelOverlappedIO(SOCKET s);
 }
 #endif
 
-#include <poppack.h>
+#pragma pack(pop)
 
 #endif  /* _WINSOCK2API_ */
 

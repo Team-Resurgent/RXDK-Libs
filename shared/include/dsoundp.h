@@ -489,7 +489,7 @@ typedef struct _DSFX_RAW_EFFECT_DESCRIPTION {
     };
 } DSFX_RAW_EFFECT_DESCRIPTION, *LPDSFX_RAW_EFFECT_DESCRIPTION, *PDSFX_RAW_EFFECT_DESCRIPTION;
 
-#include <pshpack1.h>
+#pragma pack(push, 1)
 
 // Parameter block for the WMA XMO decoder factory XWmaDecoderCreateMediaObject.
 typedef struct _WMAXMODECODERPARAMETERS {
@@ -514,7 +514,7 @@ typedef struct _WMAXMOFileContDesc {
     WCHAR* pRating;
 } WMAXMOFileContDesc, *LPWMAXMOFileContDesc;
 
-#include <poppack.h>
+#pragma pack(pop)
 
 typedef struct _WMAXMOFileHeader {
     DWORD dwVersion;

@@ -904,7 +904,7 @@ XCalculateSignatureEnd(
 XBOXAPI
 ULONG 
 WINAPI
-XAutoPowerDownTimeRemaining();
+XAutoPowerDownTimeRemaining(void);
 
 #ifdef __cplusplus
 }

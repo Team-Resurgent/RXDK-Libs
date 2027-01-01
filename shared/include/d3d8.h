@@ -1576,17 +1576,17 @@ D3D_CopyContiguousMemoryToVideo(
 /* Direct3D */
 
 D3DINLINE ULONG WINAPI
-Direct3D_AddRef()
+Direct3D_AddRef(void)
 {
     return 1;
 }
 D3DINLINE ULONG WINAPI
-Direct3D_Release()
+Direct3D_Release(void)
 {
     return 1;
 }
 D3DINLINE UINT WINAPI
-Direct3D_GetAdapterCount()
+Direct3D_GetAdapterCount(void)
 {
     return 1;
 }
@@ -1767,8 +1767,8 @@ D3DSurface* WINAPI D3DDevice_CreateSurface2(DWORD Width, DWORD Height, DWORD Usa
 D3DVertexBuffer* WINAPI D3DDevice_CreateVertexBuffer2(UINT Length);
 D3DIndexBuffer* WINAPI D3DDevice_CreateIndexBuffer2(UINT Length);
 D3DPalette* WINAPI D3DDevice_CreatePalette2(D3DPALETTESIZE Size);
-D3DSurface* WINAPI D3DDevice_GetRenderTarget2();
-D3DSurface* WINAPI D3DDevice_GetDepthStencilSurface2();
+D3DSurface* WINAPI D3DDevice_GetRenderTarget2(void);
+D3DSurface* WINAPI D3DDevice_GetDepthStencilSurface2(void);
 D3DBaseTexture* WINAPI D3DDevice_GetTexture2(DWORD Stage);
 D3DPalette* WINAPI D3DDevice_GetPalette2(DWORD Stage);
 D3DVertexBuffer* WINAPI D3DDevice_GetStreamSource2(UINT StreamNumber, UINT* pStride);
@@ -1776,8 +1776,8 @@ D3DIndexBuffer* WINAPI D3DDevice_GetIndices2(UINT* pBaseVertexIndex);
 D3DFixup* WINAPI D3DDevice_CreateFixup2(UINT Size);
 D3DPushBuffer* WINAPI D3DDevice_CreatePushBuffer2(UINT Size, BOOL RunUsingCpuCopy);
 
-ULONG WINAPI D3DDevice_AddRef();
-ULONG WINAPI D3DDevice_Release();
+ULONG WINAPI D3DDevice_AddRef(void);
+ULONG WINAPI D3DDevice_Release(void);
 void WINAPI D3DDevice_GetDirect3D(Direct3D** ppD3D8);
 void WINAPI D3DDevice_GetDeviceCaps(D3DCAPS8* pCaps);
 void WINAPI D3DDevice_GetDisplayMode(D3DDISPLAYMODE* pMode);
@@ -1793,10 +1793,10 @@ void WINAPI D3DDevice_SetCopyRectsState(CONST D3DCOPYRECTSTATE* pCopyRectState, 
 void WINAPI D3DDevice_GetCopyRectsState(D3DCOPYRECTSTATE* pCopyRectState, D3DCOPYRECTROPSTATE* pCopyRectRopState);
 void WINAPI D3DDevice_SetRenderTarget(D3DSurface* pRenderTarget, D3DSurface* pNewZStencil);
 D3DINLINE void WINAPI
-D3DDevice_BeginScene()
+D3DDevice_BeginScene(void)
 {}
 D3DINLINE void WINAPI
-D3DDevice_EndScene()
+D3DDevice_EndScene(void)
 {}
 void WINAPI D3DDevice_Clear(DWORD Count, CONST D3DRECT* pRects, DWORD Flags, D3DCOLOR Color, float Z, DWORD Stencil);
 void WINAPI D3DDevice_SetTransform(D3DTRANSFORMSTATETYPE State, CONST D3DMATRIX* pMatrix);
@@ -1852,7 +1852,7 @@ void WINAPI D3DDevice_SetTextureState_TexCoordIndex(DWORD Stage, DWORD Value);
 void WINAPI D3DDevice_SetTextureState_BorderColor(DWORD Stage, DWORD Value);
 void WINAPI D3DDevice_SetTextureState_ColorKeyColor(DWORD Stage, DWORD Value);
 #if D3DCOMPILE_BEGINSTATEBLOCK
-void WINAPI D3DDevice_BeginStateBlock();
+void WINAPI D3DDevice_BeginStateBlock(void);
 HRESULT WINAPI D3DDevice_EndStateBlock(DWORD* pToken);
 #endif
 void WINAPI D3DDevice_ApplyStateBlock(DWORD Token);
@@ -1902,23 +1902,23 @@ HRESULT WINAPI D3DDevice_DrawTriPatch(UINT Handle, CONST float* pNumSegs, CONST 
 void WINAPI D3DDevice_DeletePatch(UINT Handle);
 void WINAPI D3DDevice_UpdateOverlay(D3DSurface* pSurface, CONST RECT* SrcRect, CONST RECT* DstRect, BOOL EnableColorKey, D3DCOLOR ColorKey);
 void WINAPI D3DDevice_EnableOverlay(BOOL Enable);
-void WINAPI D3DDevice_BeginVisibilityTest();
+void WINAPI D3DDevice_BeginVisibilityTest(void);
 HRESULT WINAPI D3DDevice_EndVisibilityTest(DWORD Index);
 HRESULT WINAPI D3DDevice_GetVisibilityTestResult(DWORD Index, UINT* pResult, ULONGLONG* pTimeStamp);
-BOOL WINAPI D3DDevice_IsBusy();
-void WINAPI D3DDevice_BlockUntilIdle();
-void WINAPI D3DDevice_KickPushBuffer();
+BOOL WINAPI D3DDevice_IsBusy(void);
+void WINAPI D3DDevice_BlockUntilIdle(void);
+void WINAPI D3DDevice_KickPushBuffer(void);
 void WINAPI D3DDevice_SetVerticalBlankCallback(D3DVBLANKCALLBACK pCallback);
 void WINAPI D3DDevice_SetSwapCallback(D3DSWAPCALLBACK pCallback);
-void WINAPI D3DDevice_BlockUntilVerticalBlank();
-DWORD WINAPI D3DDevice_InsertFence();
+void WINAPI D3DDevice_BlockUntilVerticalBlank(void);
+DWORD WINAPI D3DDevice_InsertFence(void);
 BOOL WINAPI D3DDevice_IsFencePending(DWORD Fence);
 VOID WINAPI D3DDevice_BlockOnFence(DWORD Fence);
 void WINAPI D3DDevice_InsertCallback(D3DCALLBACKTYPE Type, D3DCALLBACK pCallback, DWORD Context);
-void WINAPI D3DDevice_FlushVertexCache();
-HRESULT WINAPI D3DDevice_PersistDisplay();
-D3DSurface* WINAPI D3DDevice_GetPersistedSurface2();
-BOOL WINAPI D3DDevice_GetOverlayUpdateStatus();
+void WINAPI D3DDevice_FlushVertexCache(void);
+HRESULT WINAPI D3DDevice_PersistDisplay(void);
+D3DSurface* WINAPI D3DDevice_GetPersistedSurface2(void);
+BOOL WINAPI D3DDevice_GetOverlayUpdateStatus(void);
 void WINAPI D3DDevice_GetDisplayFieldStatus(D3DFIELD_STATUS* pFieldStatus);
 void WINAPI D3DDevice_SetVertexData2f(INT Register, float a, float b);
 void WINAPI D3DDevice_SetVertexData4f(INT Register, float a, float b, float c, float d);
@@ -1927,12 +1927,12 @@ void WINAPI D3DDevice_SetVertexData4s(INT Register, SHORT a, SHORT b, SHORT c, S
 void WINAPI D3DDevice_SetVertexData4ub(INT Register, BYTE a, BYTE b, BYTE c, BYTE d);
 void WINAPI D3DDevice_SetVertexDataColor(INT Register, D3DCOLOR Color);
 void WINAPI D3DDevice_Begin(D3DPRIMITIVETYPE PrimitiveType);
-void WINAPI D3DDevice_End();
+void WINAPI D3DDevice_End(void);
 void WINAPI D3DDevice_BeginPushBuffer(D3DPushBuffer* pPushBuffer);
-HRESULT WINAPI D3DDevice_EndPushBuffer();
+HRESULT WINAPI D3DDevice_EndPushBuffer(void);
 void WINAPI D3DDevice_RunPushBuffer(D3DPushBuffer* pPushBuffer, D3DFixup* pFixup);
 void WINAPI D3DDevice_GetPushBufferOffset(DWORD* pOffset);
-void WINAPI D3DDevice_Nop();
+void WINAPI D3DDevice_Nop(void);
 void WINAPI D3DDevice_GetProjectionViewportMatrix(D3DMATRIX* pProjectionViewport);
 void WINAPI D3DDevice_SetModelView(CONST D3DMATRIX* pModelView, CONST D3DMATRIX* pInverseModelView, CONST D3DMATRIX* pComposite);
 HRESULT WINAPI D3DDevice_GetModelView(D3DMATRIX* pModelView);
@@ -1957,7 +1957,7 @@ void WINAPI D3DDevice_GetBackBufferScale(float* pX, float* pY);
 void WINAPI D3DDevice_SetScreenSpaceOffset(float x, float y);
 void WINAPI D3DDevice_GetScreenSpaceOffset(float* pX, float* pY);
 void WINAPI D3DDevice_SetOverscanColor(D3DCOLOR Color);
-D3DCOLOR WINAPI D3DDevice_GetOverscanColor();
+D3DCOLOR WINAPI D3DDevice_GetOverscanColor(void);
 void WINAPI D3DDevice_SetDepthClipPlanes(float Near, float Far, DWORD Flags);
 void WINAPI D3DDevice_GetDepthClipPlanes(float* pNear, float* pFar, DWORD Flags);
 void WINAPI D3DDevice_GetViewportOffsetAndScale(D3DVECTOR4* pOffset, D3DVECTOR4* pScale);
@@ -1966,7 +1966,7 @@ void WINAPI D3DDevice_GetStipple(DWORD* pPattern);
 void WINAPI D3DDevice_SetWaitCallback(D3DWAITCALLBACK pCallback);
 DWORD WINAPI D3DDevice_GetPushDistance(DWORD Handle);
 HRESULT WINAPI D3DDevice_SetTimerCallback(ULONGLONG Time, D3DCALLBACK pCallback, DWORD Context);
-DWORD* WINAPI D3DDevice_MakeSpace();
+DWORD* WINAPI D3DDevice_MakeSpace(void);
 void WINAPI D3DDevice_BeginStateParameterCheck(DWORD Count);
 void WINAPI D3DDevice_EndStateParameterCheck(DWORD* pPush);
 DWORD* WINAPI D3DDevice_BeginStateBig(DWORD Count);
@@ -1974,7 +1974,7 @@ void WINAPI D3DDevice_SetRenderTargetFast(D3DSurface* pRenderTarget, D3DSurface*
 
 #ifdef _DEBUG
 DWORD WINAPI D3DDevice_SetDebugMarker(DWORD Marker);
-DWORD WINAPI D3DDevice_GetDebugMarker();
+DWORD WINAPI D3DDevice_GetDebugMarker(void);
 #else
 D3DINLINE DWORD WINAPI
 D3DDevice_SetDebugMarker(DWORD Marker)
@@ -1982,7 +1982,7 @@ D3DDevice_SetDebugMarker(DWORD Marker)
     return 0;
 }
 D3DINLINE DWORD WINAPI
-D3DDevice_GetDebugMarker()
+D3DDevice_GetDebugMarker(void)
 {
     return 0;
 }

@@ -25,7 +25,7 @@ struct MSG;
 typedef struct MSG* LPMSG;
 #endif
 #include <xobjbase.h>
-#include <pshpack8.h>
+#pragma pack(push, 8)
 
 #ifdef __cplusplus
 extern "C" {
@@ -1146,7 +1146,7 @@ HRESULT WINAPI DirectMusicCreateDefaultPhysicalHeap(IDirectMusicHeap** ppHeap);
 HRESULT WINAPI DirectMusicCreateFixedSizeHeap(DWORD cbSize, IDirectMusicHeap** ppHeap);
 HRESULT WINAPI DirectMusicCreateFixedSizePhysicalHeap(DWORD cbSize, IDirectMusicHeap** ppHeap);
 
-HRESULT WINAPI DirectMusicInitialize();
+HRESULT WINAPI DirectMusicInitialize(void);
 HRESULT WINAPI DirectMusicInitializeEx(IDirectMusicHeap* pNormalHeap,
     IDirectMusicHeap* pPhysicalHeap,
     LPDIRECTMUSICFACTORYFN pFactory);
@@ -1158,10 +1158,10 @@ HRESULT WINAPI DirectMusicInitializeFixedSizeHeaps(DWORD cbNormalHeapSize,
 }; /* extern "C" */
 #endif
 
-#include <poppack.h>
+#pragma pack(pop)
 
 long WINAPI DirectMusicMemCheck(DWORD dwMemType, char** ppName);
-void WINAPI DirectMusicMemDump();
+void WINAPI DirectMusicMemDump(void);
 void WINAPI DirectMusicSetDebugLevel(int iDebugLevel, int iRIPLevel);
 
 #endif /* #ifndef _DMUSICI_ */

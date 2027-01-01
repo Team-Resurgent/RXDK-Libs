@@ -94,7 +94,7 @@ typedef double DOUBLE;
 #define EXTERN_GUID(itf, l1, s1, s2, c1, c2, c3, c4, c5, c6, c7, c8) EXTERN_C const IID itf
 #endif
 
-#include <pshpack8.h>
+#pragma pack(push, 8)
 
 #define WINOLEAPI EXTERN_C DECLSPEC_IMPORT HRESULT STDAPICALLTYPE
 #define WINOLEAPI_(type) EXTERN_C DECLSPEC_IMPORT type STDAPICALLTYPE
@@ -1046,6 +1046,6 @@ interface IPersistStream
 #include <cguid.h>
 #endif
 
-#include <poppack.h>
+#pragma pack(pop)
 
 #endif // _XOBJBASE_H_

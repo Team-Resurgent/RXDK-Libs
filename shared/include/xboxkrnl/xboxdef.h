@@ -140,7 +140,7 @@ typedef struct _CONTEXT {
  * EXCEPTION_MAXIMUM_PARAMETERS code-specific parameters. Chains via
  * ExceptionRecord for nested exceptions. */
 typedef struct _EXCEPTION_RECORD {
-    NTSTATUS ExceptionCode;
+    DWORD ExceptionCode;
     ULONG ExceptionFlags;
     struct _EXCEPTION_RECORD* ExceptionRecord;
     PVOID ExceptionAddress;

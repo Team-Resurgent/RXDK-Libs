@@ -341,7 +341,7 @@ XBOXAPI BOOL __attribute__((__stdcall__)) XGetDeviceChanges(IN PXPP_DEVICE_TYPE 
 #define XDEVICE_ENUMERATION_IDLE 0
 #define XDEVICE_ENUMERATION_BUSY 1
 
-XBOXAPI DWORD __attribute__((__stdcall__)) XGetDeviceEnumerationStatus();
+XBOXAPI DWORD __attribute__((__stdcall__)) XGetDeviceEnumerationStatus(void);
 
 
 //========================================================================
@@ -871,7 +871,7 @@ XBOXAPI DWORD __attribute__((__stdcall__)) XCalculateSignatureUpdate(IN HANDLE h
 
 XBOXAPI DWORD __attribute__((__stdcall__)) XCalculateSignatureEnd(IN HANDLE hCalcSig, OUT PVOID pSignature);
 
-XBOXAPI ULONG __attribute__((__stdcall__)) XAutoPowerDownTimeRemaining();
+XBOXAPI ULONG __attribute__((__stdcall__)) XAutoPowerDownTimeRemaining(void);
 
 
 #define STATS_OFFLINE_LOCALUSERNAME_MAX_LENGTH MAX_NICKNAME

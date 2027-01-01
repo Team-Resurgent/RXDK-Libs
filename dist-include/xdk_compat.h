@@ -291,6 +291,10 @@ _vsnwprintf(wchar_t* buffer, size_t count, const wchar_t* format, va_list ap)
     return __rxdk_ms_vsnwprintf(buffer, count, format, ap);
 }
 #endif
+// picolibc's wchar.h declares it only where _WIN32 is defined, which titles undefine.
+#ifndef _wtol
+extern "C" long __cdecl _wtol(const wchar_t* str);
+#endif
 #ifndef _i64tow
 // The one body is libc's.
 extern "C" wchar_t* __cdecl _i64tow(long long value, wchar_t* str, int radix);

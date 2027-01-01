@@ -275,41 +275,16 @@ char* __cdecl fcvt(double value, int ndigit, int* decpt, int* sign);
 #define _wcsnicmp wcsncasecmp
 #endif
 
-// MSVC wide CRT helpers the samples call. _snwprintf/_vsnwprintf map to C99 vswprintf (same arg
-// shape); _itow/_i64tow are small base-radix conversions (picolibc has no _itow/_i64tow).
+// MSVC wide CRT helpers the samples call. _snwprintf/_vsnwprintf come from libc's wchar.h;
+// _itow/_i64tow are small base-radix conversions (picolibc has no _itow/_i64tow).
 //
 // MSVC's format spellings (%S, %I64, a wide %s) are read by libc's printf engine itself.
 #ifdef __cplusplus
 #include <wchar.h> // vswprintf
 #include <stdarg.h>
-// Microsoft's rule for text of exactly the buffer's length lives in libc.
-extern "C" int __cdecl __rxdk_ms_vsnwprintf(wchar_t* buf, size_t n, const wchar_t* fmt, va_list ap);
-#ifndef _vsnwprintf
-static inline int
-_vsnwprintf(wchar_t* buffer, size_t count, const wchar_t* format, va_list ap)
-{
-    return __rxdk_ms_vsnwprintf(buffer, count, format, ap);
-}
-#endif
-// picolibc's wchar.h declares it only where _WIN32 is defined, which titles undefine.
-#ifndef _wtol
-extern "C" long __cdecl _wtol(const wchar_t* str);
-#endif
 #ifndef _i64tow
 // The one body is libc's.
 extern "C" wchar_t* __cdecl _i64tow(long long value, wchar_t* str, int radix);
-#endif
-#ifndef _snwprintf
-static inline int
-_snwprintf(wchar_t* buffer, size_t count, const wchar_t* format, ...)
-{
-    va_list ap;
-    int r;
-    va_start(ap, format);
-    r = __rxdk_ms_vsnwprintf(buffer, count, format, ap);
-    va_end(ap);
-    return r;
-}
 #endif
 #ifndef _itow
 static inline wchar_t*

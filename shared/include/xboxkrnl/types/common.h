@@ -43,7 +43,11 @@
 #define RESTRICTED_POINTER __restrict__
 #define CONST const
 #ifndef NULL
+#ifdef __cplusplus
+#define NULL 0 /* void* does not convert to other pointer types in C++ */
+#else
 #define NULL ((PVOID)0)
+#endif
 #endif
 #ifndef TRUE
 #define TRUE 1
